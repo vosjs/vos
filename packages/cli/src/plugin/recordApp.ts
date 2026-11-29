@@ -27,7 +27,11 @@
  * This file owns the verb; the helper, its protocol and its permissions are
  * `@vosjs/driver`'s.
  */
-import { grantReach, scriptedDesktopProblem } from './scriptReach'
+import {
+  foreignModuleProblem,
+  grantReach,
+  scriptedDesktopProblem,
+} from './scriptReach'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
@@ -88,6 +92,8 @@ const BOOLEAN_FLAGS = new Set([
   'dry-run',
   'stage',
   'float',
+  // A script or module in someone else's directory runs on this word.
+  'trust-script',
 ])
 
 const USAGE =
@@ -337,6 +343,13 @@ export async function cmdRecordApp(
       throw new UsageError(
         '--seconds is a performed take’s length; a played take ends when its program returns (--max-duration caps it)',
       )
+    // The module runs in Node as soon as it is loaded: someone else's is
+    // refused before that, not after.
+    const foreignModule = foreignModuleProblem(
+      playPath,
+      flags['trust-script'] === true,
+    )
+    if (foreignModule) throw new UsageError(foreignModule)
     play = await loadPlay(resolve(playPath))
     actions = play.take
     // A program's take reads the shell by the same grant a script does.

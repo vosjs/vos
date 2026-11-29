@@ -6,6 +6,7 @@
  * the motion: each scene carries a TODO where the agent translates it, with
  * the vos-port skill's tables open.
  */
+import { inertLine } from './inert'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -450,7 +451,7 @@ function programSource(p: {
     // TODO: draw what no element can (grain, a blended HUD, noise blobs, masks)
     tex.needsUpdate = true`
     : ''
-  return `// Scaffolded by \`vos port scaffold\` from ${p.source}.
+  return `// Scaffolded by \`vos port scaffold\` from ${inertLine(String(p.source))}.
 // Every word and colour is in \`data\`, bound to an element or read by a
 // painter; the knobs sit over them. What is left is the MOTION: translate each
 // scene where it says TODO, with the vos-port skill's tables open. Then:

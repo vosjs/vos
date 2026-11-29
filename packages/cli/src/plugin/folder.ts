@@ -38,6 +38,7 @@
  * the next one of a series knows where it goes, and the rest of the
  * arrangement is the person's.
  */
+import { inertLine } from './inert'
 import { mkdir } from 'node:fs/promises'
 import { safePathName } from './pathName'
 import { writeFileSafe } from './safeWrite'
@@ -57,7 +58,7 @@ import {
   platformOrigin,
   credentialFlags,
   requireCredential,
-  syncIdentity,
+  ownedIdentity,
   writeSyncState,
 } from './platform'
 import type { StoredAccount } from './accounts'
@@ -519,7 +520,9 @@ export function recipeLine(filename: string, body: string): string {
       : '',
     h.seed ? `starts from ${h.seed}` : '',
   ].filter(Boolean)
-  return `${filename}${facts.length ? `  (${facts.join(' · ')})` : ''}`
+  return inertLine(
+    `${filename}${facts.length ? `  (${facts.join(' · ')})` : ''}`,
+  )
 }
 
 async function cmdPull(argv: string[]): Promise<number> {
@@ -549,12 +552,24 @@ async function cmdPull(argv: string[]): Promise<number> {
 
   const lines: string[] = []
   const recipes: { path: string; line: string }[] = []
+  // A recipe is words: only a `.md` file is written, whatever the server
+  // names, so a pull never lays down something this machine would run.
+  const skipped: string[] = []
+  const isRecipeName = (name: string | undefined) => /\.md$/i.test(name ?? '')
   for (const rec of payload.recipes) {
+    if (!isRecipeName(rec.filename)) {
+      skipped.push(rec.filename ?? rec.id)
+      continue
+    }
     const path = join(out, 'recipes', safeName(rec.filename, rec.id))
     await writeFileSafe(path, rec.body ?? '')
     recipes.push({ path, line: recipeLine(rec.filename, rec.body ?? '') })
   }
   for (const rec of payload.inheritedRecipes) {
+    if (!isRecipeName(rec.filename)) {
+      skipped.push(rec.filename ?? rec.id)
+      continue
+    }
     const from = safeName(rec.folderSlug ?? 'inherited', 'inherited')
     await mkdir(join(out, 'recipes', '_inherited', from), { recursive: true })
     const path = join(
@@ -610,26 +625,33 @@ async function cmdPull(argv: string[]): Promise<number> {
       versionId: v.currentVersionId ?? null,
       title: v.title,
       ...(v.slug ? { slug: v.slug } : {}),
-      ...(await syncIdentity(origin, key)),
+      // A pull of the account's own shelf: its members are its own.
+      ...(await ownedIdentity(origin, key)),
     })
     members.push({ dir, id: v.id, title: v.title, take })
   }
 
   const assets = payload.assets.filter((a) => a.category !== 'recipe')
   const summary = [
-    `Pulled ${folder.name} (${folder.slug}) → ${out}/`,
+    `Pulled ${inertLine(folder.name)} (${folder.slug}) → ${out}/`,
     ...(folder.id && payload.folder.description
-      ? [`  ${payload.folder.description}`]
+      ? [`  ${inertLine(payload.folder.description)}`]
       : []),
     `  recipes (${recipes.length}) — read EVERY one:`,
     ...recipes.map((x) => `    ${x.line}`),
+    ...(skipped.length
+      ? [
+          `  not written (a recipe is a .md file): ${skipped.map(inertLine).join(', ')}`,
+        ]
+      : []),
     `  members (${members.length}):`,
     ...members.map(
-      (m) => `    ${m.title}${m.take ? '  [take]' : ''}  → ${m.dir}/`,
+      (m) =>
+        `    ${inertLine(m.title)}${m.take ? '  [take]' : ''}  → ${m.dir}/`,
     ),
     ...(assets.length
       ? [
-          `  assets (${assets.length}): ${assets.map((a) => a.filename).join(', ')}`,
+          `  assets (${assets.length}): ${assets.map((a) => inertLine(a.filename)).join(', ')}`,
         ]
       : []),
     ...(payload.subfolders.length

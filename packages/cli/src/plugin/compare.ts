@@ -19,7 +19,7 @@ import { configDuration, loadVosConfig } from '../loadConfig'
 import { parseTimes } from '../outputs'
 import { programAssets } from '../programAssets'
 import { reencodeStill, renderStill } from '../render'
-import { platformOrigin, resolveCredential } from './platform'
+import { keyForDirectory, platformOrigin, resolveCredential } from './platform'
 
 const BOOLEAN_FLAGS = new Set(['json', 'help'])
 
@@ -105,14 +105,16 @@ export async function cmdCompare(argv: string[]): Promise<number> {
   for (const w of loaded.warnings) r.log(`note: ${w}`)
   const config = loaded.config as Record<string, unknown>
   const duration = configDuration(config) ?? 5
+  const baseDir = /^https?:\/\//.test(source)
+    ? null
+    : existsSync(source) && statSync(source).isDirectory()
+      ? source
+      : dirname(source)
   const assets = await programAssets(config, {
-    baseDir: /^https?:\/\//.test(source)
-      ? null
-      : existsSync(source) && statSync(source).isDirectory()
-        ? source
-        : dirname(source),
+    baseDir,
     origin: platformOrigin({}),
-    key: resolveCredential(),
+    // Someone else's directory, or a config from a URL, reads as a visitor.
+    key: keyForDirectory(baseDir, resolveCredential()),
     log: (line) => r.log(line),
   })
 

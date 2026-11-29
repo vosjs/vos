@@ -324,6 +324,19 @@ export async function syncIdentity(
   }
 }
 
+/**
+ * What a push, or a pull of the account's own shelf, writes into vos.json:
+ * `syncIdentity`, and the account as the OWNER, since what it pushed or
+ * keeps on its shelf is its own.
+ */
+export async function ownedIdentity(
+  origin: string,
+  key: string | null | undefined,
+): Promise<Pick<SyncState, 'origin' | 'account' | 'owner'>> {
+  const identity = await syncIdentity(origin, key)
+  return identity.account ? { ...identity, owner: identity.account } : identity
+}
+
 function noSuchAccount(
   store: Store,
   origin: string,
@@ -571,6 +584,52 @@ export interface SyncState {
    * an organization pushes as it from any terminal that has it stored.
    */
   account?: { id: string; handle: string | null }
+  /**
+   * WHOSE the vos is: the owner the server named at the fetch, or the
+   * account itself after a push or a pull of its own shelf. Beside `account`
+   * it says whether this directory is someone else's (`isForeign`).
+   * Absent in a directory written before it, which is then not judged.
+   */
+  owner?: { id: string; handle: string | null }
+}
+
+/**
+ * Is this directory someone else's work? Its owner is not the account
+ * that fetched it, or it was fetched with no account at all. A directory
+ * from before the stamp is not judged: the flags every script needs still
+ * hold there, and so do they for a file copied out of its directory.
+ */
+export function isForeign(state: SyncState | null): boolean {
+  if (!state?.owner) return false
+  if (!state.account) return true
+  return state.owner.id !== state.account.id
+}
+
+/**
+ * The key a program's hosted files are read with from a directory:
+ * none for a config with no directory (one loaded from a URL) or one in
+ * someone else's directory, which reads its files as a visitor does; the
+ * key otherwise.
+ */
+export function keyForDirectory(
+  dir: string | null,
+  key: string | null,
+): string | null {
+  if (!key || dir === null) return null
+  return isForeign(readSyncState(dir)) ? null : key
+}
+
+/** The owner a server's vos read names, or nothing when it names none. */
+export function ownerFromRead(
+  vos: Record<string, unknown>,
+): Pick<SyncState, 'owner'> {
+  if (typeof vos.ownerId !== 'string' || !vos.ownerId) return {}
+  return {
+    owner: {
+      id: vos.ownerId,
+      handle: typeof vos.ownerUsername === 'string' ? vos.ownerUsername : null,
+    },
+  }
 }
 
 /** The `account` an answer or a file names, read defensively. */
@@ -631,6 +690,7 @@ export function readSyncState(dir: string): SyncState | null {
       ...(syncAccountOf(own.account)
         ? { account: syncAccountOf(own.account) }
         : {}),
+      ...(syncAccountOf(own.owner) ? { owner: syncAccountOf(own.owner) } : {}),
     }
   }
   const push = readJsonFile(join(dir, 'push.json'))

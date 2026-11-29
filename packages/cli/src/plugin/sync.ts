@@ -52,6 +52,9 @@ import {
   readSyncState,
   requireCredential,
   serverWarnings,
+  isForeign,
+  ownedIdentity,
+  ownerFromRead,
   syncIdentity,
   writeSyncState,
   detailLine,
@@ -497,7 +500,7 @@ export async function pushTake(
       pushedAt: new Date().toISOString(),
       title,
       slug,
-      ...(await syncIdentity(ctx.origin, ctx.key)),
+      ...(await ownedIdentity(ctx.origin, ctx.key)),
     })
     return { vosId: vos.id, versionId, versionNumber: 1 }
   }
@@ -555,7 +558,7 @@ export async function pushTake(
     vosId: state.vosId,
     versionId: version.id,
     pushedAt: new Date().toISOString(),
-    ...(await syncIdentity(ctx.origin, ctx.key)),
+    ...(await ownedIdentity(ctx.origin, ctx.key)),
   })
   return {
     vosId: state.vosId,
@@ -611,6 +614,13 @@ export async function pullTake(
       ?.currentVersionId ?? '',
   )
   if (!head) throw new Error('this vos has no versions')
+  // Whose it is: someone else's take brings its files home as a
+  // visitor reads them, never with this account's key.
+  const identity = await syncIdentity(ctx.origin, ctx.key)
+  const owner = ownerFromRead((meta.json.vos ?? {}) as Record<string, unknown>)
+  const mediaCtx = isForeign({ vosId, versionId: null, ...identity, ...owner })
+    ? { ...ctx, key: null }
+    : ctx
 
   if (base === head) {
     r.log(
@@ -635,7 +645,7 @@ export async function pullTake(
       const local = JSON.parse(
         await readFile(join(dir, 'doc.json'), 'utf8'),
       ) as ProjectDoc
-      media = await pullMedia(ctx, dir, local, r.log)
+      media = await pullMedia(mediaCtx, dir, local, r.log)
     }
     return {
       vosId,
@@ -717,7 +727,9 @@ export async function pullTake(
   // --media: the footage (and sidecars) come home beside the doc, so digest,
   // frames and render work on this directory as on a local take, and the
   // script that recorded it is written back, so it can be recorded again.
-  const media = flags.media ? await pullMedia(ctx, dir, doc, r.log) : undefined
+  const media = flags.media
+    ? await pullMedia(mediaCtx, dir, doc, r.log)
+    : undefined
   if (flags.media && (await writeScriptBeside(dir, doc))) {
     r.log('  actions.json written from the document')
   }
@@ -731,7 +743,8 @@ export async function pullTake(
     vosId,
     versionId: head,
     pushedAt: state?.pushedAt ?? new Date().toISOString(),
-    ...(await syncIdentity(ctx.origin, ctx.key)),
+    ...identity,
+    ...owner,
   })
   return {
     vosId,

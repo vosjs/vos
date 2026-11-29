@@ -940,7 +940,7 @@ export async function cmdLook(argv: string[]): Promise<number> {
   const steps = lookSteps(argv)
   const { positionals, flags, multi } = parseArgs(
     argv,
-    new Set(['json', 'headed', 'allow-js']),
+    new Set(['json', 'headed', 'allow-js', 'trust-script']),
     new Set(['click', 'type', 'header', 'browser-arg', 'env', 'allow-state']),
   )
   // Read here so the flag check knows they were used; the order is lookSteps'.

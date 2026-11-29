@@ -12,6 +12,7 @@
  * what cannot run on its own, and records where each function lives so an
  * error the engine reports as `createContent:12` can be found in the file.
  */
+import { foreignModuleProblem } from './scriptReach'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -278,7 +279,7 @@ function nonJson(value: unknown, path: string): string | null {
   return null
 }
 
-const BOOLEAN_FLAGS = new Set(['json', 'help'])
+const BOOLEAN_FLAGS = new Set(['json', 'help', 'trust-script'])
 
 export async function cmdBuild(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
@@ -286,6 +287,9 @@ export async function cmdBuild(argv: string[]): Promise<number> {
   if (!source)
     throw new UsageError('vos build <program.mjs> [--out config.json] [--json]')
   const r = createReporter(flags.json === true)
+  // A module in someone else's directory runs in Node only on the word.
+  const foreign = foreignModuleProblem(source, flags['trust-script'] === true)
+  if (foreign) throw new UsageError(foreign)
   const file = resolve(source)
   const text = readFileSync(file, 'utf8')
   // A query busts the module cache, so a second build in one process reads
