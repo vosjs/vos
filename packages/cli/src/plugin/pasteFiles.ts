@@ -50,6 +50,50 @@ export function pasteNames(script: unknown): string[] {
   return [...new Set(names)]
 }
 
+/**
+ * Names a pulled file may never take, whatever its type: the take's own
+ * files (a pasted one would be read in their place), a package's manifest,
+ * and the files a coding agent reads as instructions on entering a
+ * directory. Compared in lower case.
+ */
+const RESERVED_PULL_NAMES = new Set([
+  'actions.json',
+  'doc.json',
+  'config.json',
+  'config.backup.json',
+  'vos.json',
+  'push.json',
+  'meta.json',
+  'cursor.json',
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'agents.md',
+  'claude.md',
+  'gemini.md',
+  'copilot-instructions.md',
+])
+
+/**
+ * Why a file a document names may not be written by a PULL, or null. A
+ * fetched document is someone else's words, and so is the script that
+ * names its files: a pull writes data a paste takes, and never something
+ * this machine runs, a file the take keeps for itself, or one an agent
+ * reads as instructions. A recipe is CAPS by convention (`CUT.md`), so a
+ * markdown file named in capitals is refused too.
+ */
+export function pulledFileProblem(name: string): string | null {
+  const plain = fileNameProblem(name)
+  if (plain) return plain
+  if (!pasteTypeOf(name)) return 'is not a file type a paste takes'
+  if (RESERVED_PULL_NAMES.has(name.toLowerCase()))
+    return 'is a name the take or an agent keeps for itself'
+  const stem = name.slice(0, name.lastIndexOf('.'))
+  if (/\.md$/i.test(name) && /[A-Z]/.test(stem) && stem === stem.toUpperCase())
+    return 'is named like a recipe'
+  return null
+}
+
 /** A refusal the person can fix in the take: exit 2, said before any upload. */
 export class PasteFileRefusal extends Error {}
 
@@ -202,9 +246,16 @@ export async function pullPasteFiles(
   const result: PasteFilesPulled = { written: [], kept: [], hosted: [] }
   const wanted = new Set(pasteNames(doc.source.script))
   for (const [name, url] of listedFiles(doc)) {
-    if (!wanted.has(name) || fileNameProblem(name)) {
+    if (!wanted.has(name)) {
       log(
         `  skipped ${JSON.stringify(name).slice(0, 80)}: the document lists it as a pasted file, and its script pastes no file by that name`,
+      )
+      continue
+    }
+    const problem = pulledFileProblem(name)
+    if (problem) {
+      log(
+        `  skipped ${JSON.stringify(name).slice(0, 80)}: a pull writes it under no such name (it ${problem})`,
       )
       continue
     }

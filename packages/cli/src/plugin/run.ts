@@ -168,7 +168,12 @@ import { urlSchemeProblem } from '@vosjs/render-core/record'
 import { cmdActions } from './agentBrowser'
 import { cmdIngest } from './ingest'
 import { cmdRecordApp, isDesktopRecord, scriptApps } from './recordApp'
-import { grantReach, scriptEnv, scriptedDesktopProblem } from './scriptReach'
+import {
+  foreignModuleProblem,
+  grantReach,
+  scriptEnv,
+  scriptedDesktopProblem,
+} from './scriptReach'
 import { desktopProblems } from '@vosjs/render-core/record'
 import { driverSelectorProblem } from './desktopStage'
 import { cmdCheckVideo } from './checkVideo'
@@ -199,6 +204,7 @@ import {
   cmdWhoami,
 } from './machineCmd'
 import { cmdFeedback } from './feedback'
+import { inert } from './inert'
 import type { Backdrop, ProjectDoc } from '@vosjs/studio-core'
 import type { ActionsFile } from './actions'
 import type { ParsedArgs } from './args'
@@ -227,6 +233,8 @@ const BOOLEAN_FLAGS = new Set([
   'allow-wall',
   // A script's `js` checks run in the page only on this word (scriptReach.ts).
   'allow-js',
+  // A script or module in someone else's directory runs on this word.
+  'trust-script',
   'hosted',
   'claimable',
   'share',
@@ -3233,19 +3241,19 @@ export async function run(argv: string[]): Promise<number> {
       e instanceof PushRefusedError ||
       e instanceof PasteFileRefusal
     ) {
-      process.stderr.write(`${e.message}\n`)
+      process.stderr.write(`${inert(e.message)}\n`)
       return EXIT_USAGE
     }
     if (e instanceof WallError) {
-      process.stderr.write(`wall: ${e.message}\n`)
+      process.stderr.write(`wall: ${inert(e.message)}\n`)
       return EXIT_WALL
     }
     if (e instanceof BrowserUnavailableError) {
-      process.stderr.write(`${e.message}\n`)
+      process.stderr.write(`${inert(e.message)}\n`)
       return EXIT_NO_BROWSER
     }
     process.stderr.write(
-      `error: ${e instanceof Error ? e.message : String(e)}\n`,
+      `error: ${inert(e instanceof Error ? e.message : String(e))}\n`,
     )
     return EXIT_ERROR
   }
@@ -3369,6 +3377,12 @@ async function cmdSession(argv: string[]): Promise<number> {
       const size = viewport ? /^(\d+)x(\d+)$/.exec(viewport) : null
       if (viewport && !size)
         throw new UsageError('--viewport wants WxH, e.g. 1280x720')
+      // A module in someone else's directory runs in Node only on the word.
+      const foreignModule = foreignModuleProblem(
+        scriptPath,
+        flags['trust-script'] === true,
+      )
+      if (foreignModule) throw new UsageError(foreignModule)
       let script: ExecScript
       try {
         script = await loadExecScript(scriptPath)

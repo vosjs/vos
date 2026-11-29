@@ -156,7 +156,7 @@ export async function cmdLookApp(
   // --app may be given more than once: more than one is a stage (lookStage.ts).
   const { flags, multi } = parseArgs(
     argv,
-    new Set(['json', 'help', 'allow-js']),
+    new Set(['json', 'help', 'allow-js', 'trust-script']),
     new Set(['confirm', 'app', 'env', 'allow-state']),
   )
   const r = createReporter(flags.json === true)

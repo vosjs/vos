@@ -11,10 +11,11 @@
  * two I/O wrappers are a read and a write.
  */
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { ProjectDoc } from '@vosjs/studio-core'
+import { writeFileSafe } from './safeWrite'
 
 /** The script as an object, or null for anything that is not one. */
 export function scriptFromText(text: string): Record<string, unknown> | null {
@@ -112,7 +113,7 @@ export async function writeScriptBeside(
   const path = join(dir, 'actions.json')
   const text = scriptToWrite(doc, existsSync(path))
   if (text === null) return false
-  await writeFile(path, text, 'utf8')
+  await writeFileSafe(path, text)
   return true
 }
 

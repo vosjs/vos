@@ -7,7 +7,8 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fetchPublic } from './netAddress'
 
 export type MarkExt = 'svg' | 'png' | 'webp' | 'jpg'
 
@@ -101,7 +102,7 @@ function ratio(w: number, h: number): number | null {
 
 /**
  * Fetch the brand's marks into `<takeDir>/brand/` and read their aspects.
- * A role may be a URL or a path (relative to the take). Absent roles are
+ * A role may be a public URL or a path inside the take. Absent roles are
  * absent marks; a failed fetch or an unreadable file is a note, never an
  * error: the kit falls back to the wordmark in words.
  */
@@ -127,11 +128,22 @@ export async function fetchBrandMarks(
     let bytes: Uint8Array
     try {
       if (/^https?:/i.test(src)) {
-        const res = await fetch(src)
+        // A public address only, every redirect too: a brand file is often
+        // someone else's words (a project's recipes are copied with it), and
+        // it does not choose what this machine's network is asked.
+        const res = await fetchPublic(src)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         bytes = new Uint8Array(await res.arrayBuffer())
       } else {
-        const file = isAbsolute(src) ? src : resolve(takeDir, src)
+        // A path inside the take, never one outside it: the mark is copied
+        // into the take and pushed with it, so a brand file that could name
+        // any picture on this machine could publish it.
+        const file = resolve(takeDir, src)
+        const inside = relative(resolve(takeDir), file)
+        if (isAbsolute(src) || inside.startsWith('..') || isAbsolute(inside))
+          throw new Error(
+            'a mark on this machine is named by a path inside the take (copy it in, e.g. brand/logo.svg) or by a public https address',
+          )
         if (!existsSync(file)) throw new Error('no such file')
         bytes = new Uint8Array(await readFile(file))
       }

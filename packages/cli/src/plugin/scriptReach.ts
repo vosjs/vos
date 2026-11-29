@@ -22,9 +22,12 @@
  *
  * Pure but for `scriptEnv`, which reads the shell through the grant.
  */
-import { isAbsolute, relative, resolve } from 'node:path'
-import { scriptEnvNames } from '@vosjs/render-core/record'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { scriptEnvNames, scriptFiles } from '@vosjs/render-core/record'
 import { UsageError } from './args'
+import { inertLine } from './inert'
+import { isForeign, readSyncState } from './platform'
+import type { SyncState } from './platform'
 
 const quoted = (names: readonly string[]) =>
   names.map((n) => `--app ${JSON.stringify(n)}`).join(' ')
@@ -174,6 +177,100 @@ export function peerStatePath(
 }
 
 /**
+ * What a script would do, in words a person can judge before it runs: the
+ * hosts it visits, the files it pastes or uploads, the shell names it
+ * reads, its `js` checks, the apps it drives. Read from the whole file, so
+ * a `setup`, a `teardown` and every step count.
+ */
+export function scriptSummary(actions: unknown): string[] {
+  const hosts = new Set<string>()
+  const apps = new Set<string>()
+  const walk = (v: unknown, key: string | null): void => {
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, key))
+    if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) walk(x, k)
+      return
+    }
+    if (typeof v !== 'string') return
+    if (key === 'app' || key === 'apps') apps.add(v)
+    else if (/^https?:\/\//i.test(v)) {
+      try {
+        hosts.add(new URL(v).host)
+      } catch {
+        /* not an address */
+      }
+    }
+  }
+  walk(actions, null)
+  const a = (actions ?? {}) as Parameters<typeof scriptEnvNames>[0] &
+    Parameters<typeof jsSteps>[0] & { steps?: unknown[] }
+  const env = scriptEnvNames(a)
+  const js = Array.isArray(a.steps) ? jsSteps(a) : []
+  const files = scriptFiles({ steps: (a.steps ?? []) as never }).map(
+    (f) => f.name,
+  )
+  const say = (xs: Iterable<string>) => [...xs].map(inertLine).join(', ')
+  return [
+    `visits: ${hosts.size ? say(hosts) : 'no address'}`,
+    ...(apps.size
+      ? [`drives the app${apps.size > 1 ? 's' : ''}: ${say(apps)}`]
+      : []),
+    ...(env.length ? [`reads the shell variables: ${say(env)}`] : []),
+    ...(js.length
+      ? [
+          `runs code in the page at step${js.length > 1 ? 's' : ''} ${js.join(', ')}`,
+        ]
+      : []),
+    ...(files.length ? [`pastes or uploads: ${say(new Set(files))}`] : []),
+  ]
+}
+
+/** Who a foreign directory belongs to, in words. */
+function ownerWords(state: SyncState | null): string {
+  return state?.owner?.handle
+    ? `@${inertLine(state.owner.handle)}`
+    : 'another account'
+}
+
+/**
+ * A script in someone else's directory (`vos.json`'s owner is not this
+ * account) runs only with `--trust-script`, after the person has read
+ * what it would do. The flags above still hold beside it: trusting a
+ * script does not grant it the desktop, the shell or code in the page.
+ * Null when it may run.
+ */
+export function foreignScriptProblem(
+  actions: unknown,
+  file: string,
+  trusted: boolean,
+): string | null {
+  if (trusted) return null
+  const state = readSyncState(dirname(resolve(file)))
+  if (!isForeign(state)) return null
+  return [
+    `${file} is ${ownerWords(state)}'s script, fetched with their vos. It would:`,
+    ...scriptSummary(actions).map((line) => `  ${line}`),
+    'Run it only if you would run it yourself: add --trust-script.',
+  ].join('\n')
+}
+
+/**
+ * A module the CLI imports in Node (`vos build`, `vos session exec`,
+ * `vos record --play`) that sits in someone else's directory runs only
+ * with `--trust-script`: it is a program with this machine's every power.
+ * Null when it may run.
+ */
+export function foreignModuleProblem(
+  file: string,
+  trusted: boolean,
+): string | null {
+  if (trusted) return null
+  const state = readSyncState(dirname(resolve(file)))
+  if (!isForeign(state)) return null
+  return `${file} sits in ${ownerWords(state)}'s directory, fetched with their vos, and runs in Node with everything this machine allows. Read it first; run it with --trust-script.`
+}
+
+/**
  * Settle what this run's script may reach, before anything is opened: the
  * shell variables it reads (`--env`) and the code it runs in the page
  * (`--allow-js`). Throws a usage error that names the flag which grants it.
@@ -185,6 +282,14 @@ export function grantReach(
   multi: Record<string, string[]>,
   file: string,
 ): void {
+  // Someone else's script first: the person reads what it would do before
+  // being asked for any flag it needs.
+  const foreign = foreignScriptProblem(
+    actions,
+    file,
+    flags['trust-script'] === true,
+  )
+  if (foreign) throw new UsageError(foreign)
   const names = multi.env ?? []
   const shape = envFlagProblem(names)
   if (shape) throw new UsageError(shape)

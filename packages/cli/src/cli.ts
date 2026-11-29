@@ -47,7 +47,11 @@ import {
   stillOutFor,
   videoFormat,
 } from './outputs'
-import { platformOrigin, resolveCredential } from './plugin/platform'
+import {
+  keyForDirectory,
+  platformOrigin,
+  resolveCredential,
+} from './plugin/platform'
 import { prepareOutput, writeOutput } from './plugin/safeWrite'
 
 const BOOLEAN_FLAGS = new Set(['json', 'help', 'version'])
@@ -117,7 +121,8 @@ function assetsFor(
     // A config loaded from a URL has no directory: it reads no local file.
     baseDir: baseDirOf(source),
     origin: platformOrigin({}),
-    key: resolveCredential(),
+    // Someone else's directory, or a config from a URL, reads as a visitor.
+    key: keyForDirectory(baseDirOf(source), resolveCredential()),
     log: (line) => log(line),
   })
 }
@@ -164,7 +169,7 @@ async function cmdRender(argv: string[]): Promise<number> {
         : dirname(source),
     duration,
     origin: platformOrigin({}),
-    key: resolveCredential(),
+    key: keyForDirectory(baseDirOf(source), resolveCredential()),
     log: (line) => r.log(line),
   })
   if (audio) r.log(`mixing ${audio.clips} sound${audio.clips === 1 ? '' : 's'}`)

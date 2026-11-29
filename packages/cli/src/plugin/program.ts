@@ -7,6 +7,7 @@
  * check pipeline); push runs a preflight (migrate → schema → function syntax,
  * all MIT @vosjs/core) so an obviously broken config never burns a request.
  */
+import { inertLine } from './inert'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { safePathName } from './pathName'
@@ -52,6 +53,9 @@ import {
   resolveCredential,
   mintAt,
   serverWarnings,
+  isForeign,
+  ownedIdentity,
+  ownerFromRead,
   syncIdentity,
   writeCredential,
   writeSyncState,
@@ -226,13 +230,23 @@ export async function cmdFetch(argv: string[]): Promise<number> {
     typeof vosMeta.currentVersionId === 'string'
       ? vosMeta.currentVersionId
       : null
-  writeSyncState(out, {
+  const state = writeSyncState(out, {
     vosId,
     versionId: head,
     ...(title ? { title } : {}),
     slug,
     ...(await syncIdentity(origin, key)),
+    ...ownerFromRead(vosMeta),
   })
+  // Someone else's vos: its files come home as a visitor reads them,
+  // never with this account's key, so its document cannot name a private
+  // file of this account and have it downloaded here.
+  const foreign = isForeign(state)
+  const mediaKey = foreign ? null : key
+  if (foreign)
+    r.log(
+      `note: this is ${state.owner?.handle ? `@${state.owner.handle}` : 'another account'}'s vos: its files are read as a visitor reads them, and its script and modules wait for --trust-script`,
+    )
 
   // A TAKE vos carries a doc beside its program: write it (and, with
   // --media, bring the footage home) so the directory is a take directory.
@@ -266,7 +280,12 @@ export async function cmdFetch(argv: string[]): Promise<number> {
         JSON.stringify(hosted, null, 2),
       )
       if (flags.media === true) {
-        const media = await pullMedia({ origin, key }, out, hosted, r.log)
+        const media = await pullMedia(
+          { origin, key: mediaKey },
+          out,
+          hosted,
+          r.log,
+        )
         await recordHostedMedia(out, vosId, media)
         // The script that recorded the take comes home with its footage,
         // so the take can be recorded again from this directory.
@@ -294,7 +313,12 @@ export async function cmdFetch(argv: string[]): Promise<number> {
       hostedAssetId(ref, [origin, 'https://vos.so', 'https://www.vos.so']),
     ).length
     if (hostedCount && flags.media === true) {
-      const pulled = await pullManifest({ origin, key }, out, written, r.log)
+      const pulled = await pullManifest(
+        { origin, key: mediaKey },
+        out,
+        written,
+        r.log,
+      )
       if (pulled) {
         await writeFileSafe(
           configPath,
@@ -303,7 +327,7 @@ export async function cmdFetch(argv: string[]): Promise<number> {
         assetsLine = `\n${pulled.files.length} declared file${pulled.files.length === 1 ? '' : 's'} in ${out}/assets`
       }
     } else if (hostedCount) {
-      assetsLine = `\n${hostedCount} declared file${hostedCount === 1 ? ' is' : 's are'} hosted (a render reads ${hostedCount === 1 ? 'it' : 'them'} with your key). Add --media to bring ${hostedCount === 1 ? 'it' : 'them'} home`
+      assetsLine = `\n${hostedCount} declared file${hostedCount === 1 ? ' is' : 's are'} hosted (a render reads ${hostedCount === 1 ? 'it' : 'them'} ${foreign ? 'as a visitor' : 'with your key'}). Add --media to bring ${hostedCount === 1 ? 'it' : 'them'} home`
     }
   }
 
@@ -317,11 +341,11 @@ export async function cmdFetch(argv: string[]): Promise<number> {
       take,
     },
     take
-      ? `Wrote ${out}/doc.json + config.json + vos.json${mediaLine} (${title || id}, a take)\n` +
+      ? `Wrote ${out}/doc.json + config.json + vos.json${mediaLine} (${inertLine(title || id)}, a take)\n` +
           (flags.media === true
             ? `Then: vos digest ${out} — look before you cut; edit doc.json; vos validate ${out}; vos push ${out}`
             : `Add --media to bring the recording home (digest/frames/render need it); then edit doc.json and vos push ${out}`)
-      : `Wrote ${out}/config.json + vos.json (${title || id})${assetsLine}\n` +
+      : `Wrote ${out}/config.json + vos.json (${inertLine(title || id)})${assetsLine}\n` +
           `Edit config.json, then: vos check ${out}/config.json && vos push ${out}/config.json`,
   )
   return EXIT_OK
@@ -717,7 +741,7 @@ export async function cmdPushProgram(argv: string[]): Promise<number> {
       writeSyncState(dir, {
         vosId,
         versionId: version.id,
-        ...(await syncIdentity(origin, key)),
+        ...(await ownedIdentity(origin, key)),
       })
     }
     const watchUrl = `${origin}/vos/${vosId}`
@@ -803,7 +827,7 @@ export async function cmdPushProgram(argv: string[]): Promise<number> {
     title,
     slug: created.slug,
     ...(remixOfId ? { remixOfId } : {}),
-    ...(await syncIdentity(origin, key)),
+    ...(await ownedIdentity(origin, key)),
   })
   const watchUrl = `${origin}/vos/${created.id}`
   const studioUrl = `${origin}/studio?vos=${created.id}`

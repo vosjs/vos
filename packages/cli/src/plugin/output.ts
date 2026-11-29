@@ -1,4 +1,5 @@
 /** Output conventions — logs on stderr, results on stdout, --json NDJSON. */
+import { inert, inertJson } from './inert'
 export const EXIT_OK = 0
 export const EXIT_ERROR = 1
 export const EXIT_USAGE = 2
@@ -20,25 +21,27 @@ export interface Reporter {
 }
 
 export function createReporter(json: boolean): Reporter {
+  // Everything printed passes through `inert` (a person's terminal) or
+  // `inertJson` (NDJSON): what the CLI prints is often a server's words.
   return {
     json,
     log: (msg) => {
-      if (!json) process.stderr.write(`${msg}\n`)
+      if (!json) process.stderr.write(`${inert(msg)}\n`)
     },
     warn: (msg) => {
       if (json) {
         process.stdout.write(
-          `${JSON.stringify({ event: 'warning', message: msg })}\n`,
+          `${inertJson({ event: 'warning', message: msg })}\n`,
         )
-      } else process.stderr.write(`warning ${msg}\n`)
+      } else process.stderr.write(`warning ${inert(msg)}\n`)
     },
     event: (obj) => {
-      if (json) process.stdout.write(`${JSON.stringify(obj)}\n`)
+      if (json) process.stdout.write(`${inertJson(obj)}\n`)
     },
     done: (obj, humanLine) => {
       if (json)
-        process.stdout.write(`${JSON.stringify({ event: 'done', ...obj })}\n`)
-      else process.stdout.write(`${humanLine}\n`)
+        process.stdout.write(`${inertJson({ event: 'done', ...obj })}\n`)
+      else process.stdout.write(`${inert(humanLine)}\n`)
     },
   }
 }
