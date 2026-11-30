@@ -27,9 +27,11 @@ import {
   LoginUnsupportedError,
   browserLogin,
   handoffLogin,
+  loginAsk,
   parseHandoffUrl,
 } from './login'
 import {
+  ACCOUNT_ENV,
   DEFAULT_STORE,
   accountFrom,
   accountLabel,
@@ -1054,16 +1056,28 @@ export async function cmdLogin(argv: string[]): Promise<number> {
   // Default: the browser device flow. Works TTY-less by design — that is
   // the agent path (print URL + code, the human approves, the poll lands).
   try {
+    // Read first, always: behind the TTY test it went unread wherever there
+    // is no terminal (an agent's run), and the flag check then reported a
+    // flag the verb honours as ignored, after a sign-in that worked.
+    const noBrowser = flags['no-browser'] === true
     const openBrowser =
+      !noBrowser &&
       process.stdout.isTTY === true &&
       !process.env.SSH_CONNECTION &&
       !process.env.SSH_TTY &&
-      flags.json !== true &&
-      flags['no-browser'] !== true
+      flags.json !== true
     const before = await nameActiveCredential(origin)
+    // Which account this terminal means: the approval page selects it.
+    const asked = loginAsk({
+      flag: strFlag(flags, 'account'),
+      env: process.env[ACCOUNT_ENV],
+      directory: readSyncState(process.cwd()),
+      origin,
+    })
     const { path, user, account } = await browserLogin(origin, r, {
       label: strFlag(flags, 'label'),
       openBrowser,
+      account: asked,
     })
     r.done(
       { path, origin, user, account, ...setAsideFacts(before, account) },

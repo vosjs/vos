@@ -10,7 +10,7 @@
  */
 import { hostname } from 'node:os'
 import { apiError, apiJson, mintAt, writeCredential } from './platform'
-import { accountFrom } from './accounts'
+import { accountFrom, originOf } from './accounts'
 import type { StoredAccount } from './accounts'
 import type { Reporter } from './output'
 
@@ -44,6 +44,12 @@ const MAX_INTERVAL_MS = 30_000
 export interface BrowserLoginOptions {
   /** Optional requester label shown on the approval page (--label). */
   label?: string
+  /**
+   * The account this terminal asks to sign in as (`loginAsk`). The
+   * approval page SELECTS it when the person may work as it; the person
+   * still chooses and approves. Without one, the page selects the person.
+   */
+  account?: string
   /** Attempt the OS browser launch (TTY, local, not --json/--no-browser). */
   openBrowser: boolean
   /** Injected for tests. */
@@ -74,6 +80,39 @@ export async function launchDefaultBrowser(url: string): Promise<void> {
   }
 }
 
+/** What an account handle or id may look like on the wire. */
+const ACCOUNT_REF = /^@?[A-Za-z0-9_-]{1,64}$/
+
+/**
+ * Which account `vos login` asks for, pure: `--account`, else
+ * `VOS_ACCOUNT`, else the account the current directory's `vos.json`
+ * remembers (when it was pushed to or fetched from this same origin). A
+ * reference that is not shaped like a handle or an id is not sent. The
+ * answer only selects an account on the approval page; it grants nothing.
+ */
+export function loginAsk(input: {
+  flag?: string
+  env?: string
+  directory?: {
+    origin?: string
+    account?: { id: string; handle: string | null }
+  } | null
+  origin: string
+}): string | undefined {
+  const pick = (value: string | undefined) => {
+    const v = value?.trim()
+    return v && ACCOUNT_REF.test(v) ? v.replace(/^@/, '') : undefined
+  }
+  const named = pick(input.flag) ?? pick(input.env)
+  if (named) return named
+  const dir = input.directory
+  if (!dir?.account) return undefined
+  if (dir.origin && originOf(dir.origin) !== originOf(input.origin)) {
+    return undefined
+  }
+  return pick(dir.account.handle ?? dir.account.id)
+}
+
 /** The address a sign-in may open: a page on the origin the CLI asked. */
 export function verifyUrlOk(verifyUrl: string, origin: string): boolean {
   try {
@@ -98,6 +137,7 @@ export async function browserLogin(
     body: {
       hostname: hostname().slice(0, 64),
       ...(opts.label ? { label: opts.label.slice(0, 64) } : {}),
+      ...(opts.account ? { account: opts.account } : {}),
     },
   })
   if (create.status === 404) throw new LoginUnsupportedError()
@@ -115,6 +155,9 @@ export async function browserLogin(
   // The agent relay: everything the human needs, nothing secret.
   r.event({ event: 'login_await', url: verifyUrl, code, expiresAt })
   r.log(`Confirm this code in the browser: ${code}`)
+  if (opts.account) {
+    r.log(`This terminal asks for @${opts.account.replace(/^@/, '')}.`)
+  }
   r.log(`Sign in at ${verifyUrl}`)
   if (opts.openBrowser && verifyUrlOk(verifyUrl, origin))
     void launchDefaultBrowser(verifyUrl)
