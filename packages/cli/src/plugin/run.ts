@@ -153,6 +153,7 @@ import { cmdFolder } from './folder'
 import { cmdAsset } from './asset'
 import { cmdDelete } from './remove'
 import { cmdRestore, cmdTrash } from './trash'
+import { cmdNote, cmdNotes } from './notes'
 import { cmdBuild } from './buildProgram'
 import { cmdCompare } from './compare'
 import { cmdPort } from './port'
@@ -439,6 +440,14 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
   vos trash restore --since <30m|1h|2d|ISO> [--by <key name>] [--json]
             undo everything this key (or the named one) moved to Trash
             since then
+  vos notes [<id|watch-url|take-dir>] [--state open,read] [--json]
+            the owner's notes on a hosted video: each one's id, where it is
+            (its second, the spot on the frame, the part it is about) and
+            its words, fenced as the owner's asks about the video. Reading
+            them marks them read, so the owner sees they were picked up
+  vos note reply <note-id> "<words>" [--vos <id|watch-url|take-dir>] [--json]
+            answer a note in words, for when no change can do what it asks;
+            the owner sees the reply under the note, answered
   vos pull  [dir|take] [--vos <id>] [--since versionId] [--check] [--media] [--json]
             what changed on vos.so since your base; syncs config.json (backup
             kept) or the take's doc.json. ALWAYS pull before editing pushed work.
@@ -3188,6 +3197,10 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdDelete(rest)
       case 'trash':
         return await cmdTrash(rest)
+      case 'notes':
+        return await cmdNotes(rest)
+      case 'note':
+        return await cmdNote(rest)
       case 'restore':
         return await cmdRestore(rest)
       case 'build':
