@@ -138,6 +138,21 @@ export const manifest: PluginManifest = {
         'sync what changed on vos.so since your base (--media brings a take’s footage home)',
     },
     {
+      name: 'notes',
+      summary:
+        'the owner’s notes on a hosted video: each one’s moment, spot and words, fenced as the owner’s asks (reading marks them read)',
+    },
+    {
+      name: 'note',
+      summary:
+        'answer one of the owner’s notes in words (vos note reply <note-id> "<words>"), with --offer to attach changes they can apply',
+    },
+    {
+      name: 'ask',
+      summary:
+        'ask the owner a question at a moment of the video, with two or three choices they can see on the picture before they press one',
+    },
+    {
       name: 'folder',
       summary:
         'list/create/pull folders, move voses and assets into them (pull = the context package on disk)',

@@ -7,6 +7,7 @@
  * check pipeline); push runs a preflight (migrate → schema → function syntax,
  * all MIT @vosjs/core) so an obviously broken config never burns a request.
  */
+import { noteIds } from './notes'
 import { inertLine } from './inert'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -685,6 +686,8 @@ export async function cmdPushProgram(argv: string[]): Promise<number> {
     const label = strFlag(flags, 'label')
     if (label) body.label = label
     if (overrides.length) body.overrides = overrides
+    const resolves = noteIds(strFlag(flags, 'resolves'))
+    if (resolves.length) body.resolves = resolves
     const res = await apiJson(origin, `/api/vos/${vosId}/versions`, {
       method: 'POST',
       key,

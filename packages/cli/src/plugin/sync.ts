@@ -269,6 +269,8 @@ export async function pushTake(
     note?: string
     folder?: string
     overrides?: string[]
+    /** The owner's notes this version answers (`--resolves n1,n2`). */
+    resolves?: string[]
     /** The prompt that made it, shown on its watch page (the person's words). */
     prompt?: string
     /** What the video shows, in a sentence: the watch page's description. */
@@ -515,6 +517,7 @@ export async function pushTake(
       ...(flags.label ? { label: flags.label } : {}),
       ...(flags.note ? { note: flags.note } : {}),
       ...(flags.overrides?.length ? { overrides: flags.overrides } : {}),
+      ...(flags.resolves?.length ? { resolves: flags.resolves } : {}),
     },
   })
   if (pushed.status === 409) {
