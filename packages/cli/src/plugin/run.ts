@@ -153,7 +153,7 @@ import { cmdFolder } from './folder'
 import { cmdAsset } from './asset'
 import { cmdDelete } from './remove'
 import { cmdRestore, cmdTrash } from './trash'
-import { cmdNote, cmdNotes } from './notes'
+import { cmdNote, cmdNotes, noteIds } from './notes'
 import { cmdBuild } from './buildProgram'
 import { cmdCompare } from './compare'
 import { cmdPort } from './port'
@@ -391,7 +391,7 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
   vos push  <config.json|take> [--vos id] [--title t] [--slug s] [--remix-of id]
             [--desc d] [--tags a,b] [--folder <folderId|slug>]
             [--note n] [--label l] [--base versionId] [--override <id>]... [--yes] [--json]
-            [--claimable] [--wait] [--still <seconds>] [--bake]
+            [--claimable] [--wait] [--still <seconds>] [--bake] [--resolves <note-id,...>]
             a take DIRECTORY (doc.json) pushes recording + doc; a config.json
             pushes the program. No --vos: create a PRIVATE vos; with --vos:
             add a version against the tracked base — a stale push 409s WITH
@@ -445,6 +445,11 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             (its second, the spot on the frame, the part it is about) and
             its words, fenced as the owner's asks about the video. Reading
             them marks them read, so the owner sees they were picked up
+  vos notes [<id|…>] --wait [--quiet 3] [--timeout 3600] [--json]
+            wait for the owner's new notes: polls the video's room (the
+            studio shows you listening), returns once they have been quiet
+            for --quiet seconds, and prints them. Stop in the studio ends
+            it. Push the answer with --resolves <note-id,...>
   vos note reply <note-id> "<words>" [--vos <id|watch-url|take-dir>] [--json]
             answer a note in words, for when no change can do what it asks;
             the owner sees the reply under the note, answered
@@ -3006,6 +3011,7 @@ async function cmdPush(argv: string[]): Promise<number> {
       note: strFlag(flags, 'note'),
       folder: strFlag(flags, 'folder'),
       overrides,
+      resolves: noteIds(strFlag(flags, 'resolves')),
       prompt: strFlag(flags, 'prompt'),
       description,
       bake: flags.bake === true,

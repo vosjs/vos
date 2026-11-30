@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { notesText, vosOf, whereLine } from '../notes'
+import { noteIds, notesText, quietEnough, vosOf, whereLine } from '../notes'
 import type { Note } from '../notes'
 
 const note = (over: Partial<Note> = {}): Note => ({
@@ -83,5 +83,31 @@ describe('vosOf', () => {
     const dir = mkdtempSync(join(tmpdir(), 'notes-'))
     mkdirSync(join(dir, 'x'))
     expect(() => vosOf(dir)).toThrow(/has not been pushed/)
+  })
+})
+
+describe('the wait', () => {
+  const at = '2026-11-29T10:00:10Z'
+  const room = (open: number, ago: number | null) => ({
+    at,
+    notes: {
+      open,
+      newestOpenAt:
+        ago === null
+          ? null
+          : new Date(Date.parse(at) - ago * 1000).toISOString(),
+    },
+  })
+  it('reads once the owner’s new notes have been quiet long enough', () => {
+    expect(quietEnough(room(1, 4), 3000)).toBe(true)
+    expect(quietEnough(room(2, 1), 3000)).toBe(false)
+    expect(quietEnough(room(0, null), 3000)).toBe(false)
+  })
+  it('measures quiet on the server’s clock, which the room names', () => {
+    expect(quietEnough(room(1, 3), 3000)).toBe(true)
+  })
+  it('takes note ids from --resolves', () => {
+    expect(noteIds(' n1, n2,,n3 ')).toEqual(['n1', 'n2', 'n3'])
+    expect(noteIds(undefined)).toEqual([])
   })
 })
