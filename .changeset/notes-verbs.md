@@ -9,3 +9,7 @@
 `vos note reply <note-id> "<words>" [--vos <id|watch-url|take-dir>]` answers a note in words, for when no change can do what it asks. The owner sees the reply under the note, which is then answered. The reply is named by the tool that wrote it, as a pushed version is.
 
 `vos push … --resolves <note-id,...>` names the owner's notes a version answers, on a take or a program; the studio shows each one done in that version.
+
+`vos ask [<id|watch-url|take-dir>] --at <s> "<question>" --choice "<label>=<ops>"` (two or three times) asks the owner a question with choices instead of guessing. Each choice is a label and the changes it makes, as inline JSON or a file: the differ's `modify` ops, each prop `[was, to]`. The owner points at a choice to see it played at that moment and presses one to apply it; nothing is applied until they do, and a choice the video no longer matches is refused. `vos notes` shows the question's choices and, once answered, which one the owner chose.
+
+`vos note reply … --offer <ops>` attaches a change to a reply, which the owner can apply with one press.

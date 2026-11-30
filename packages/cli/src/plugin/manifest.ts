@@ -145,7 +145,12 @@ export const manifest: PluginManifest = {
     {
       name: 'note',
       summary:
-        'answer one of the owner’s notes in words (vos note reply <note-id> "<words>")',
+        'answer one of the owner’s notes in words (vos note reply <note-id> "<words>"), with --offer to attach changes they can apply',
+    },
+    {
+      name: 'ask',
+      summary:
+        'ask the owner a question at a moment of the video, with two or three choices they can see on the picture before they press one',
     },
     {
       name: 'folder',

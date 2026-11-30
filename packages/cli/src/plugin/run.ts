@@ -153,7 +153,7 @@ import { cmdFolder } from './folder'
 import { cmdAsset } from './asset'
 import { cmdDelete } from './remove'
 import { cmdRestore, cmdTrash } from './trash'
-import { cmdNote, cmdNotes, noteIds } from './notes'
+import { cmdAsk, cmdNote, cmdNotes, noteIds } from './notes'
 import { cmdBuild } from './buildProgram'
 import { cmdCompare } from './compare'
 import { cmdPort } from './port'
@@ -450,9 +450,15 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             studio shows you listening), returns once they have been quiet
             for --quiet seconds, and prints them. Stop in the studio ends
             it. Push the answer with --resolves <note-id,...>
-  vos note reply <note-id> "<words>" [--vos <id|watch-url|take-dir>] [--json]
+  vos note reply <note-id> "<words>" [--offer <ops.json>] [--vos <id|watch-url|take-dir>] [--json]
             answer a note in words, for when no change can do what it asks;
-            the owner sees the reply under the note, answered
+            the owner sees the reply under the note, answered. --offer
+            attaches changes the owner can look at and apply with one press
+  vos ask [<id|watch-url|take-dir>] --at <seconds> "<question>" --choice "<label>=<ops.json>" (2 or 3)
+            where you were unsure, ask: a question at a moment of the video
+            with two or three choices, each its changes (modify ops, each
+            prop [was, to]). Nothing is applied by asking; the owner looks
+            at each on the picture and presses one, and vos notes says which
   vos pull  [dir|take] [--vos <id>] [--since versionId] [--check] [--media] [--json]
             what changed on vos.so since your base; syncs config.json (backup
             kept) or the take's doc.json. ALWAYS pull before editing pushed work.
@@ -3207,6 +3213,8 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdNotes(rest)
       case 'note':
         return await cmdNote(rest)
+      case 'ask':
+        return await cmdAsk(rest)
       case 'restore':
         return await cmdRestore(rest)
       case 'build':

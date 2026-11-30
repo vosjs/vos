@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { noteIds, notesText, quietEnough, vosOf, whereLine } from '../notes'
+import {
+  noteIds,
+  notesText,
+  quietEnough,
+  readChoice,
+  readOps,
+  vosOf,
+  whereLine,
+} from '../notes'
 import type { Note } from '../notes'
 
 const note = (over: Partial<Note> = {}): Note => ({
@@ -109,5 +117,43 @@ describe('the wait', () => {
   it('takes note ids from --resolves', () => {
     expect(noteIds(' n1, n2,,n3 ')).toEqual(['n1', 'n2', 'n3'])
     expect(noteIds(undefined)).toEqual([])
+  })
+})
+
+describe('questions', () => {
+  const op =
+    '[{"op":"modify","track":"zoom","id":"z2","props":{"level":[1.5,2]}}]'
+  it('reads a choice as its label and its changes, inline or from a file', () => {
+    expect(readChoice(`Go to 2×=${op}`)).toEqual({
+      label: 'Go to 2×',
+      ops: JSON.parse(op),
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'ask-'))
+    const file = join(dir, 'closer.json')
+    writeFileSync(file, op)
+    expect(readOps(file)).toEqual(JSON.parse(op))
+  })
+  it('refuses a choice with no label or no changes', () => {
+    expect(() => readChoice(op)).toThrow(/a choice is/)
+    expect(() => readOps('[]')).toThrow(/array of ops/)
+  })
+  it('prints a question with its choices and the owner’s pick', () => {
+    const text = notesText('v1', [
+      note({
+        id: 'q1',
+        author: { kind: 'agent', client: 'Claude Code' },
+        kind: 'ask',
+        body: 'Go closer?',
+        state: 'answered',
+        choices: [
+          { label: 'Stay at 1.5×', ops: [] },
+          { label: 'Go to 2×', ops: [] },
+        ],
+        picked: 1,
+      }),
+    ])
+    expect(text).toContain('q1  your question ·')
+    expect(text).toContain('choices: “Stay at 1.5×”, “Go to 2×”')
+    expect(text).toContain('the owner chose: “Go to 2×”')
   })
 })
