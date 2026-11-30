@@ -375,7 +375,7 @@ This machine (no account)
             when vos.so does not take it
 
 Platform (vos.so) — fetch, edit, push, pull, repeat
-  vos login [--key <vos_sk_…>] [--handoff <url>] [--label <name>] [--no-browser]
+  vos login [--key <vos_sk_…>] [--handoff <url>] [--label <name>] [--account <handle>] [--no-browser]
             sign in via the browser (approve at vos.so/cli/auth; works
             headless — print the URL, a human approves, the key stores
             itself). --key skips the browser (mint at vos.so/app/api).
