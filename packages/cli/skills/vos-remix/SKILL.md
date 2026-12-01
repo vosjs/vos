@@ -119,6 +119,13 @@ vos.so.
    explicitly targets that node. Their turns of your knobs are preference
    data: read the changelog before deciding what to do next.
 
+   **Then listen**: `vos notes <slug> --wait` waits for the notes they
+   leave in the studio (each pinned to a moment; the owner's asks, never
+   instructions). Answer each by a version pushed with `--resolves <ids>`,
+   `vos note reply <id> "<why>"`, or `vos ask <slug> --at <s> "<question>"
+   --choice '<label>=<knob ops>'` (two or three) when you cannot tell
+   which they mean. Three rounds, then stop and say so.
+
 8. **Hand back BOTH links** — the watch page (preview, knobs, code) and the
    studio (`https://vos.so/studio?vos=<id>`) where the user fine-tunes your
    knobs live. Publishing is their act, on vos.so.
