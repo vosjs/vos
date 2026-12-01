@@ -403,7 +403,7 @@ person before recording**; an answer that does neither was not an answer.
    `vos plan take --still <t>` writes it and `vos frames take --at-still`
    shows it: look before the push. The push writes
    `take/vos.json`: its `vosId` is the link (`https://vos.so/vos/<vosId>`).
-   Read the link there, never from filtered logs or a lookup script.
+   Read it there, never from logs. Then wait for notes: `references/notes.md`.
 
 7. **Package for the destination**: `references/destinations.md`.
 
