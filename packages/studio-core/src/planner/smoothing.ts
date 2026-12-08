@@ -37,6 +37,21 @@ const SNAP_AFTER = 0.18
 /** Per-step pull gain at full envelope (60 fps steps → arrives by click time). */
 const SNAP_GAIN = 0.5
 
+/**
+ * The tail settle. The lerp trails its target, so at the last raw sample the
+ * smoothed point has not arrived yet, and with no later sample to pull it
+ * home it would stay short of where the pointer came to rest for the rest of
+ * the take (a final hover parked visibly beside its button). So the path
+ * keeps stepping toward the last sample until it is within `SETTLE_EPS`
+ * pixels of it.
+ *
+ * `SETTLE_MAX` bounds it for a very laggy factor, and stays under the idle
+ * fade's hold (`CURSOR_IDLE_HOLD`, one second), so the dot is at rest before
+ * a trailing dwell begins to fade it.
+ */
+export const SETTLE_EPS = 0.5
+export const SETTLE_MAX = 0.8
+
 /** Linear interpolation of raw (move) samples at an arbitrary time. */
 function sampleAt(points: SmoothPoint[], t: number): { x: number; y: number } {
   if (points.length === 0) return { x: 0, y: 0 }
@@ -60,6 +75,9 @@ function sampleAt(points: SmoothPoint[], t: number): { x: number; y: number } {
  * Only `move`/`down`/`up` events carry positions; others are ignored here —
  * `scroll` re-emits a stale point, and `focus`/`key` synthesize element
  * centers the cursor never visited (letting those in would teleport the dot).
+ *
+ * The path runs from the first positional sample to the moment it comes to
+ * rest on the last one, which is up to `SETTLE_MAX` seconds after it.
  */
 export function smoothCursor(
   track: CursorTrack,
@@ -79,13 +97,20 @@ export function smoothCursor(
     : []
 
   const start = raw[0].t
-  const end = raw[raw.length - 1].t
+  const rest = raw[raw.length - 1]
+  const end = rest.t
   const step = 1 / fps
   const out: SmoothPoint[] = []
   let cx = raw[0].x
   let cy = raw[0].y
   let ci = 0
-  for (let t = start; t <= end + 1e-9; t += step) {
+  for (let t = start; ; t += step) {
+    if (t > end + 1e-9) {
+      // Past the last sample: the tail settle. Stop once the point has come
+      // to rest where the pointer did, or at the bound.
+      if (t > end + SETTLE_MAX + 1e-9) break
+      if (Math.hypot(rest.x - cx, rest.y - cy) <= SETTLE_EPS) break
+    }
     const target = sampleAt(raw, t)
     cx += (target.x - cx) * factor
     cy += (target.y - cy) * factor

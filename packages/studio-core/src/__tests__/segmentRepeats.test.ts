@@ -779,8 +779,12 @@ describe('byte parity for a forward cut', () => {
       hash.update(JSON.stringify(low.data))
       hash.update(JSON.stringify(low.stack))
     }
+    // Re-pinned once since: the cursor path now runs on until it comes to
+    // rest on its last sample, which adds points to the cursor arrays and
+    // moves nothing else (the same corpus with those arrays left out hashed
+    // the same before and after).
     expect(hash.digest('hex')).toBe(
-      'afb7986c77417be278e8c606bfdef50ab9cf4002f46da1580a5e6db092220c0d',
+      'bea9a5fce89844f1b034bb07171b6d5832be3e8bbf9555a597fd7454dd8f0ea6',
     )
   })
 })
