@@ -656,6 +656,9 @@ export async function cmdRecordApp(
             selector: m.selector,
             as: 'blur' as const,
             hits: matched?.[i]?.matched ?? 0,
+            ...(actions?.mask?.[i]?.optional
+              ? { optional: true as const }
+              : {}),
           })),
         }
       : {}
@@ -690,6 +693,9 @@ export async function cmdRecordApp(
                   hits:
                     (stopped as { masks?: { matched: number }[] }).masks?.[i]
                       ?.matched ?? 0,
+                  ...(actions?.mask?.[i]?.optional
+                    ? { optional: true as const }
+                    : {}),
                 })),
               }
             : {}),
@@ -721,10 +727,12 @@ export async function cmdRecordApp(
     notes.push('the take was interrupted before the script finished')
   const covered = (stopped as { masks?: { matched: number }[] }).masks ?? []
   masks?.forEach((m, i) => {
-    if (!covered[i]?.matched)
-      notes.push(
-        `the mask ${m.selector} matched nothing during the take, so whatever it was for may be showing`,
-      )
+    if (covered[i]?.matched) return
+    notes.push(
+      actions?.mask?.[i]?.optional
+        ? `the optional mask ${m.selector} matched nothing during the take: what it is for did not appear`
+        : `the mask ${m.selector} matched nothing during the take, so whatever it was for may be showing`,
+    )
   })
   for (const n of notes.slice(said)) r.log(`note: ${n}`)
 

@@ -363,9 +363,16 @@ export interface RecordingMeta {
   /**
    * What the script asked the recorder to hide before the camera rolled, and
    * how many elements each selector reached. `hits: 0` is a mask that hid
-   * nothing, so whatever it was for may be showing.
+   * nothing, so whatever it was for may be showing; unless the script
+   * marked it `optional` (something that may not appear in a given take),
+   * where reaching nothing is no miss.
    */
-  masks?: { selector: string; as: 'blur' | 'text'; hits: number }[]
+  masks?: {
+    selector: string
+    as: 'blur' | 'text'
+    hits: number
+    optional?: true
+  }[]
   /** The cuts `await` steps made, in order (CLI takes only). */
   skips?: RecordingSkip[]
   /** The files `download` steps kept (CLI takes only). */

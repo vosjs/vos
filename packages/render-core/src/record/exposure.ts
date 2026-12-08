@@ -37,6 +37,14 @@ export interface MaskRule {
   /** `blur` (default) blurs the element; `text` swaps its words for `text`. */
   as?: 'blur' | 'text'
   text?: string
+  /**
+   * For something that may not appear in a given take (a toast, a banner, a
+   * dialog one path opens): reaching no element is then no miss, and
+   * `--strict` does not fail on it. It is hidden the moment it does appear,
+   * like any mask. Never for what is always on the page: there a mask that
+   * reached nothing means the selector is wrong and the thing is showing.
+   */
+  optional?: boolean
 }
 
 /**
@@ -314,6 +322,12 @@ export const EXPOSURE_PROBE = `(() => {
  * MutationObserver re-applies it after a client-side re-render. A form
  * control is blurred even when `as: 'text'` was asked for: writing into an
  * input would change what the app submits.
+ *
+ * The blur's rule is keyed on the MARK alone (`data-vos-masked="blur"`),
+ * never on the mask's selector: a selector with a mark appended is a
+ * different selector when it is a list (`.toast, .banner` + the mark blurs
+ * every `.toast` marked or not, so one swapped for words was blurred too),
+ * and one a stylesheet cannot parse would drop the rule and blur nothing.
  */
 export function maskInitScript(masks: MaskRule[]): string {
   const rules = masks.map((m) => ({
@@ -325,7 +339,7 @@ export function maskInitScript(masks: MaskRule[]): string {
   const RULES = ${JSON.stringify(rules)}
   const hits = (window.__vosMaskHits = window.__vosMaskHits || {})
   for (const r of RULES) hits[r.selector] = hits[r.selector] || 0
-  const css = RULES.map((r) => r.selector + '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}').join('\\n')
+  const css = '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}'
   const paint = () => {
     const root = document.head || document.documentElement
     if (!root || document.getElementById('__vos-mask-style')) return
@@ -399,6 +413,7 @@ export class ExposureLog {
       selector: m.selector,
       as: m.as === 'text' ? 'text' : 'blur',
       hits: this.maskHits.get(m.selector) ?? 0,
+      ...(m.optional ? { optional: true as const } : {}),
     }))
   }
 }

@@ -764,7 +764,7 @@ function strictReason(rec: {
   skipped: unknown[]
   disabled?: unknown[]
   capped: boolean
-  masks?: { selector: string; hits: number }[]
+  masks?: { selector: string; hits: number; optional?: boolean }[]
   meta?: { steps?: { do: string; timedOut?: boolean }[] }
 }): string {
   const parts = [`${rec.skipped.length} skipped step(s)`]
@@ -776,7 +776,7 @@ function strictReason(rec: {
   const missed = maskMisses(rec)
   if (missed.length)
     parts.push(
-      `${missed.length} mask(s) that hid nothing (${missed.join(', ')}): whatever they were for may be showing`,
+      `${missed.length} mask(s) that hid nothing (${missed.join(', ')}): whatever they were for may be showing (one for something that may not appear, a toast or a banner, is marked "optional": true)`,
     )
   return parts.join(' + ')
 }
@@ -859,21 +859,40 @@ function pageSoundNote(rec: Pick<RecordResult, 'media'>): string {
   return `\n  page sound: ${heard.length} source(s) heard; ${kept.length} kept in page-sound/ and placed as audio clips (source "page")${lost.length ? `; not kept: ${lost.map((m) => `${m.src || 'a media element'} (${m.fetchError ?? 'no file'})`).join(', ')}` : ''}`
 }
 
-/** A mask whose selector never reached an element hid nothing. */
-function maskMisses(rec: {
-  masks?: { selector: string; hits: number }[]
+/**
+ * A mask whose selector never reached an element hid nothing. One the
+ * script marked `optional` (a toast that may not show in this take) is no
+ * miss: it is named apart, as information.
+ */
+export function maskMisses(rec: {
+  masks?: { selector: string; hits: number; optional?: boolean }[]
 }): string[] {
-  return (rec.masks ?? []).filter((m) => m.hits === 0).map((m) => m.selector)
+  return (rec.masks ?? [])
+    .filter((m) => m.hits === 0 && !m.optional)
+    .map((m) => m.selector)
+}
+
+/** The optional masks that reached nothing this take, in one line, or ''. */
+export function optionalMaskNote(rec: {
+  masks?: { selector: string; hits: number; optional?: boolean }[]
+}): string {
+  const idle = (rec.masks ?? []).filter((m) => m.hits === 0 && m.optional)
+  if (!idle.length) return ''
+  return `optional mask${idle.length === 1 ? '' : 's'} ${idle.map((m) => `"${m.selector}"`).join(', ')} reached nothing in this take: what ${idle.length === 1 ? 'it is' : 'they are'} for did not appear`
 }
 
 /** What the recorder noticed (the account's name, its recent items), in words: information, never a failure. */
 function noticeNote(rec: {
   notices: Parameters<typeof noticeLine>[0][]
+  masks?: { selector: string; hits: number; optional?: boolean }[]
 }): string {
-  if (!rec.notices.length) return ''
+  // An optional mask with nothing to hide is information too.
+  const idle = optionalMaskNote(rec)
+  const idleLine = idle ? `\n  ${idle}` : ''
+  if (!rec.notices.length) return idleLine
   return `\n  NOTICED in the frame (${rec.notices.length}):\n${rec.notices
     .map((n) => `    - ${noticeLine(n)}`)
-    .join('\n')}\n  ${noticeAdvice(rec.notices)}`
+    .join('\n')}\n  ${noticeAdvice(rec.notices)}${idleLine}`
 }
 
 /** What the frame shows, in words, for the end of a record or a rehearsal. */
@@ -2862,10 +2881,12 @@ async function cmdValidate(argv: string[]): Promise<number> {
   )
   if (notices.length) notices.push(noticeAdvice(take.meta.notices ?? []))
   for (const m of take.meta.masks ?? [])
-    if (m.hits === 0)
+    if (m.hits === 0 && !m.optional)
       warnings.push(
-        `mask "${m.selector}" reached no element, so it hid nothing: whatever it was for may be showing`,
+        `mask "${m.selector}" reached no element, so it hid nothing: whatever it was for may be showing (a mask for something that may not appear, a toast or a banner, is marked "optional": true)`,
       )
+  const idleMasks = optionalMaskNote({ masks: take.meta.masks })
+  if (idleMasks) notices.push(idleMasks)
   if (take.meta.wall)
     warnings.push(
       `recorded past a wall: asked for ${take.meta.wall.asked}, landed on ${take.meta.wall.landed}. This footage may be the wrong page`,
