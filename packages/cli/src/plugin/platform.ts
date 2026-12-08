@@ -461,6 +461,8 @@ export interface ApiResult {
   body: Record<string, unknown>
   /** The origin that answered. */
   origin?: string
+  /** The answering server's clock (its `Date` header), ms; absent when it sent none. */
+  serverNow?: number
 }
 
 export async function apiJson(
@@ -503,7 +505,16 @@ export async function apiJson(
   } catch {
     // non-JSON error bodies stay {}
   }
-  return { status: res.status, body, origin }
+  // A stand-in for fetch may hand back no headers at all: then no clock.
+  const serverNow = Date.parse(
+    (res.headers as Headers | undefined)?.get('date') ?? '',
+  )
+  return {
+    status: res.status,
+    body,
+    origin,
+    ...(Number.isNaN(serverNow) ? {} : { serverNow }),
+  }
 }
 
 /**

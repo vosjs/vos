@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { groupTrack, planAutoZoom } from '../planner/autoZoom'
-import { smoothCursor } from '../planner/smoothing'
+import { CURSOR_IDLE_HOLD } from '../lower/cursorIdle'
+import { SETTLE_EPS, SETTLE_MAX, smoothCursor } from '../planner/smoothing'
 import type { CursorTrack } from '../types'
 
 const W = 1920
@@ -873,5 +874,66 @@ describe('smoothCursor', () => {
       },
     ]
     expect(smoothCursor(withKeys)).toEqual(smoothCursor(withKeys.slice(0, 2)))
+  })
+
+  // A travel that ends the track, as a take's last hover does: a move per
+  // tick onto the target, and then nothing.
+  const travel = (px: number, ms: number): CursorTrack => {
+    const track: CursorTrack = []
+    for (let t = 0; t <= ms; t += 16)
+      track.push({ t, x: (px * t) / ms, y: 300, type: 'move' })
+    track.push({ t: ms, x: px, y: 300, type: 'move' })
+    return track
+  }
+
+  it('comes to rest on the last sample, with no later one to pull it there', () => {
+    for (const [px, ms] of [
+      [150, 250],
+      [300, 250],
+      [800, 560],
+      [1400, 800],
+    ]) {
+      const pts = smoothCursor(travel(px, ms))
+      const last = pts[pts.length - 1]
+      expect(Math.hypot(px - last.x, 300 - last.y)).toBeLessThanOrEqual(
+        SETTLE_EPS,
+      )
+      // it lags, and never passes where the pointer stopped
+      expect(Math.max(...pts.map((p) => p.x))).toBeLessThanOrEqual(px)
+    }
+  })
+
+  it('settles the same with a click to snap to, and stays on the click', () => {
+    const track: CursorTrack = [
+      ...travel(600, 420),
+      { t: 430, x: 600, y: 300, type: 'down' },
+      { t: 500, x: 600, y: 300, type: 'up' },
+    ]
+    const pts = smoothCursor(track, { clickSnap: true })
+    const last = pts[pts.length - 1]
+    expect(Math.hypot(600 - last.x, 300 - last.y)).toBeLessThanOrEqual(
+      SETTLE_EPS,
+    )
+  })
+
+  it('bounds the settle under the idle hold, however laggy the factor', () => {
+    expect(SETTLE_MAX).toBeLessThan(CURSOR_IDLE_HOLD)
+    const pts = smoothCursor(travel(1400, 800), { factor: 0.01 })
+    expect(pts[pts.length - 1].t).toBeLessThanOrEqual(0.8 + SETTLE_MAX + 1e-6)
+    // the default factor is home long before the bound
+    const home = smoothCursor(travel(1400, 800))
+    expect(home[home.length - 1].t).toBeLessThan(0.8 + SETTLE_MAX - 0.1)
+  })
+
+  it('adds nothing to a path already at rest when the track ends', () => {
+    const parked: CursorTrack = [
+      ...travel(300, 250),
+      { t: 3000, x: 300, y: 300, type: 'move' },
+    ]
+    const pts = smoothCursor(parked)
+    expect(pts[pts.length - 1].t).toBeCloseTo(3, 1)
+    expect(pts[pts.length - 1].t).toBeLessThanOrEqual(3 + 1e-6)
+    // and a lone sample is still one point
+    expect(smoothCursor([{ t: 400, x: 5, y: 5, type: 'move' }])).toHaveLength(1)
   })
 })

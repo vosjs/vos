@@ -15,8 +15,9 @@
  * resampled at a fixed cadence and linearly interpolates across gaps, so during
  * a park it creeps toward wherever the cursor goes next — ground truth for "the
  * user isn't moving" is the absence of raw events. The smoothing settle after
- * the last real move is bounded and well under `CURSOR_IDLE_HOLD`, so the dot
- * is always at rest before the fade begins.
+ * the last real move is bounded (`SETTLE_MAX`, and the path runs it out even
+ * when no later sample follows) and under `CURSOR_IDLE_HOLD`, so the dot is
+ * always at rest before the fade begins.
  *
  * Two things deliberately do NOT count as movement:
  *

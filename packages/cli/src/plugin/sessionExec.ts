@@ -91,6 +91,7 @@ export async function execInProfile(
     {
       headless: opts.headless ?? true,
       ...(opts.viewport ? { viewport: opts.viewport } : {}),
+      label: `session "${opts.name}"`,
     },
   )
 }

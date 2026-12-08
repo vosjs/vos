@@ -128,6 +128,7 @@ describe('browserLogin sends the ask', () => {
       openBrowser: false,
       sleep: () => Promise.resolve(),
       store: () => '/tmp/test-credentials',
+      pending: { read: () => null, write: () => {}, clear: () => {} },
       account: 'acme',
     })
     expect(bodies[0].account).toBe('acme')
@@ -140,6 +141,7 @@ describe('browserLogin sends the ask', () => {
       openBrowser: false,
       sleep: () => Promise.resolve(),
       store: () => '/tmp/test-credentials',
+      pending: { read: () => null, write: () => {}, clear: () => {} },
     })
     expect('account' in bodies[0]).toBe(false)
   })

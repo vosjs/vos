@@ -117,6 +117,7 @@ import {
   verdictLine,
 } from './session'
 import type { SessionVerdict } from './session'
+import { ProfileInUseError } from './profileLock'
 import { ExecScriptError, execInProfile, loadExecScript } from './sessionExec'
 import type { ExecScript } from './sessionExec'
 import type { Arrival, WallVerdict } from './wall'
@@ -289,7 +290,7 @@ Take pipeline
   vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <slug|url|none>] [--json]
             a take from a recording someone else made (a cloud agent's PR video, a Playwright run's video, a Loom export): the file becomes recording.<container>, meta.json from its own dimensions and duration, and a trace beside it becomes cursor.json so the planner has clicks to zoom on; without one, nothing is planned and the done event says so. Without a trace the file opens as FINISHED footage (a render from HyperFrames or Remotion, a film): no card, no browser bar, no drawn cursor, its own frame rate; --as take gives a screen demo the card
   vos join <take> <take|file.mp4>... --out <dir> [--keep-edits|--force] [--captions] [--zooms per-beat] [--mute <file>]... [--json]
-            several takes (and plain video files) as ONE take, cut in argument order: the first is the primary (its frame, cursor, export and sound), each next one a media m1, m2, … with its footage copied, its spans tagged and renamed, its layers moved to where it now starts; a file opens full-bleed and its own sound plays as an audio clip (--mute <file> leaves it out). --captions lands every step's caption anchored to its step, starting as the step begins (anchor.at "start"), each ending with its clip. --zooms per-beat keeps a beat's zoom on its steps marked "zoom": true (as vos plan --zooms per-beat). The result must pass vos validate before anything is written
+            several takes (and plain video files) as ONE take, cut in argument order: the first is the primary (its frame, cursor, export and sound), each next one a media m1, m2, … with its footage copied, its spans tagged and renamed, its layers moved to where it now starts, and the sound its page played placed over its footage (m1-page-…; it stops where its footage gives way to the next input; --mute <take> leaves it out; the sound ADDED to a later input stays behind); a file opens full-bleed and its own sound plays as an audio clip (--mute <file> leaves it out). --captions lands every step's caption anchored to its step, starting as the step begins (anchor.at "start"), each ending with its clip. --zooms per-beat keeps a beat's zoom on its steps marked "zoom": true (as vos plan --zooms per-beat). The result must pass vos validate before anything is written
             --keep-edits joins again over an edited joined take and keeps its edits: inputs are matched to their media by source file (join.json records each input's path and footage hash), a kept input keeps its id and everything on it (segments in their edited order, spans, rejections, anchored layers, its sound), the frame, export, styles and still stay, a new input is joined fresh under a new id (and only it is captioned or re-planned), a re-recorded input (changed footage at its path, or the same script at a new one) keeps its edits re-timed by its steps as vos plan --reuse does, and an input that is gone takes its edits with it, each named. A new input's segments go before the next kept input's; reordering the kept inputs regroups the segments in argument order. The first input must stay the primary. --force replaces the take instead
   vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]
             the library as an agent reads it, one line per track: slug, genre, length, tempo (a ? on an uncertain beat), vocals, loops, the sentence a person wrote. The facts are GET /api/music's
@@ -379,7 +380,9 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
   vos login [--key <vos_sk_…>] [--handoff <url>] [--label <name>] [--account <handle>] [--no-browser]
             sign in via the browser (approve at vos.so/cli/auth; works
             headless — print the URL, a human approves, the key stores
-            itself). --key skips the browser (mint at vos.so/app/api).
+            itself). The code lasts 15 minutes; a login that was stopped
+            goes on with the same code when run again.
+            --key skips the browser (mint at vos.so/app/api).
             Additive: the person picks the account on the approval page,
             and every account signed in stays stored (vos switch).
             --handoff https://vos.so/h/… exchanges the setup link a
@@ -3266,7 +3269,8 @@ export async function run(argv: string[]): Promise<number> {
       e instanceof RecordRefusedError ||
       e instanceof PlatformBehindError ||
       e instanceof PushRefusedError ||
-      e instanceof PasteFileRefusal
+      e instanceof PasteFileRefusal ||
+      e instanceof ProfileInUseError
     ) {
       process.stderr.write(`${inert(e.message)}\n`)
       return EXIT_USAGE
@@ -3428,6 +3432,8 @@ async function cmdSession(argv: string[]): Promise<number> {
           ...(size ? { viewport: { width: +size[1], height: +size[2] } } : {}),
         })
       } catch (e) {
+        // The session never opened, so nothing of the script ran.
+        if (e instanceof ProfileInUseError) throw e
         r.done(
           {
             name: arg,

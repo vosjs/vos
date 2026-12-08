@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path'
 import { chromium } from 'playwright'
 import { UsageError, parseArgs, strFlag } from './args'
 import { agentGuide, hostGuide } from './guide'
+import { filePendingStore, forgetPendingLogins } from './loginPending'
 import {
   BROWSER_INSTALL,
   SETUP_UNDO,
@@ -993,6 +994,8 @@ export function cmdLogout(argv: string[]): number {
     : 'vos login when you next need hosting'
   if (flags.all === true) {
     const { had } = removeAll(store)
+    // A sign-in still waiting on its approval would land a key after this.
+    forgetPendingLogins()
     r.done(
       {
         path: CREDENTIALS_PATH,
@@ -1031,6 +1034,9 @@ export function cmdLogout(argv: string[]): number {
     return EXIT_OK
   }
   const { wasActive } = removeStored(store, target)
+  // A sign-in on that origin still waiting on its approval would land a key
+  // after this.
+  filePendingStore().clear(target.origin)
   const left = storedAccounts(origin, store)
   const leftLine = left.length
     ? wasActive

@@ -25,6 +25,7 @@ import { UsageError, parseArgs, strFlag } from './args'
 import { directoryKind } from '../loadConfig'
 import { EXIT_OK, createReporter } from './output'
 import {
+  LoginFinishedElsewhereError,
   LoginUnsupportedError,
   browserLogin,
   handoffLogin,
@@ -1088,6 +1089,24 @@ export async function cmdLogin(argv: string[]): Promise<number> {
     )
     return EXIT_OK
   } catch (e) {
+    if (e instanceof LoginFinishedElsewhereError) {
+      // One poll wins the key, and it was the other command's, which stores
+      // it the moment it is answered: a beat, so this reads what it stored.
+      // Say who is signed in; with nothing stored, say what happened.
+      await new Promise((settle) => setTimeout(settle, 500))
+      const active = readActive(DEFAULT_STORE)
+      if (!active || active.origin !== originOf(origin)) throw e
+      r.done(
+        {
+          path: DEFAULT_STORE.credentialsPath,
+          origin,
+          account: active.account,
+          finishedElsewhere: true,
+        },
+        `Signed in${signedAs('', active.account)} — another \`vos login\` on this machine finished this sign-in and stored its key at ${DEFAULT_STORE.credentialsPath}.`,
+      )
+      return EXIT_OK
+    }
     if (!(e instanceof LoginUnsupportedError)) throw e
   }
 
