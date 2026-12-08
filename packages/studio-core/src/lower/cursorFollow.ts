@@ -40,6 +40,13 @@ export const FOLLOW_RECENTER = ZOOM_STYLES.glide.followRecenter
 export const FOLLOW_PATH_STEP = 0.1
 /** the path's smoothing window, seconds each side of a sample. */
 export const FOLLOW_PATH_SMOOTH = 0.08
+/**
+ * How far behind the pointer a followed path runs, seconds: the cursor that
+ * is DRAWN is the smoothed one, which trails the track by about this, and a
+ * camera level with the track is seen to lead it. Every tap is behind the
+ * moment it is for.
+ */
+export const FOLLOW_PATH_LAG = 0.12
 
 export interface FollowOptions {
   /** recenter when the cursor exits this central fraction of the crop. */
@@ -64,6 +71,11 @@ export interface FollowEvent {
   path?: true
   cx: number
   cy: number
+  /**
+   * A recentre only: the next press inside the span, SOURCE seconds. The
+   * recentre has landed by it when it can, as a pan has.
+   */
+  by?: number
 }
 
 interface Pt {
@@ -114,6 +126,10 @@ export function followFocusEvents(
   const thrY = (safeRatio * layout.H) / (2 * level * layout.dh)
 
   const events: FollowEvent[] = []
+  const presses = cursor
+    .filter((e) => e.type === 'down')
+    .map((e) => e.t / 1000)
+    .sort((x, y) => x - y)
   let cx = entry.cx
   let cy = entry.cy
   // Give the zoom-in arrival room to land before the first recenter.
@@ -129,12 +145,18 @@ export function followFocusEvents(
   const pathEvents: FollowEvent[] = []
   for (const d of drags) {
     const from = Math.max(d.t0, span.in)
-    const to = Math.min(d.t1, span.out)
+    // The path trails the pointer by FOLLOW_PATH_LAG, so it runs on that
+    // long past the release to come to rest where the pointer did.
+    const to = Math.min(d.t1 + FOLLOW_PATH_LAG, span.out)
     for (let t = from; ; t += FOLLOW_PATH_STEP) {
       const at = Math.min(t, to)
-      const a = sampleAt(pts, at - FOLLOW_PATH_SMOOTH)
-      const b = sampleAt(pts, at)
-      const c = sampleAt(pts, at + FOLLOW_PATH_SMOOTH)
+      // Never from before the press: the way the pointer came to the thumb
+      // is not part of the drag.
+      const tap = (dt: number) =>
+        sampleAt(pts, Math.max(d.t0, at - FOLLOW_PATH_LAG + dt))
+      const a = tap(-FOLLOW_PATH_SMOOTH)
+      const b = tap(0)
+      const c = tap(FOLLOW_PATH_SMOOTH)
       const f = clampFocus(
         (a.nx + b.nx + c.nx) / 3,
         (a.ny + b.ny + c.ny) / 3,
@@ -158,7 +180,9 @@ export function followFocusEvents(
     // Inside a drag the path owns the camera; past its release the
     // dead-zone follow measures from where the path left it.
     while (dragIdx < drags.length && p.t > drags[dragIdx].t1) {
-      const last = pathEvents.filter((e) => e.t <= drags[dragIdx].t1).at(-1)
+      const last = pathEvents
+        .filter((e) => e.t <= drags[dragIdx].t1 + FOLLOW_PATH_LAG + 1e-6)
+        .at(-1)
       if (last) {
         cx = last.cx
         cy = last.cy
@@ -169,13 +193,29 @@ export function followFocusEvents(
     if (dragIdx < drags.length && p.t >= drags[dragIdx].t0) continue
     if (p.t < nextAllowed) continue
     if (Math.abs(p.nx - cx) > thrX || Math.abs(p.ny - cy) > thrY) {
+      // The pointer as it stands must ask for the move, on an axis the
+      // camera can answer on. One it cannot centre on (against a page edge)
+      // is outside the safe zone on that axis while it rests: the look-ahead
+      // alone would start the camera for where it is about to go, before it
+      // has gone anywhere, and any small move along the edge would recentre
+      // the other axis from inside its own safe zone.
+      const here = clampFocus(p.nx, p.ny, level, layout, camera)
+      const asksX = Math.abs(p.nx - cx) > thrX && Math.abs(here.cx - cx) >= 1e-3
+      const asksY = Math.abs(p.ny - cy) > thrY && Math.abs(here.cy - cy) >= 1e-3
+      if (!asksX && !asksY) continue
       // Look-ahead: aim at where the cursor will be, not where it was.
       const target =
         lookahead > 0 ? sampleAt(pts, Math.min(p.t + lookahead, span.out)) : p
       const f = clampFocus(target.nx, target.ny, level, layout, camera)
       // The clamp can pin distinct cursor points to the same focus — skip no-ops.
       if (Math.abs(f.cx - cx) < 1e-3 && Math.abs(f.cy - cy) < 1e-3) continue
-      events.push({ t: round(p.t), cx: round(f.cx), cy: round(f.cy) })
+      const by = presses.find((d) => d > p.t && d <= span.out)
+      events.push({
+        t: round(p.t),
+        cx: round(f.cx),
+        cy: round(f.cy),
+        ...(by !== undefined ? { by: round(by) } : {}),
+      })
       cx = f.cx
       cy = f.cy
       nextAllowed = p.t + recenter

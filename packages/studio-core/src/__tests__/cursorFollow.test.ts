@@ -8,6 +8,7 @@ import {
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
 } from '../types'
+import { ZOOM_STYLES } from '../zoomStyle'
 import type { KeyframeTrack } from '@vosjs/timeline'
 import type { CursorTrack, ProjectDoc, ZoomSpan } from '../types'
 
@@ -99,6 +100,64 @@ describe('followFocusEvents', () => {
       followFocusEvents(span, track, SPACE, layout),
     )
   })
+
+  it('a pointer resting against a page edge asks for nothing until it has gone somewhere', () => {
+    // The camera cannot centre on a point at the page's edge, so the
+    // pointer rests outside the safe zone. Looking ahead from there started
+    // the camera for where the pointer was about to go, with the first
+    // sample of its trip, before it had moved.
+    const edge: ZoomSpan = { ...span, cx: 0.98, cy: 0.5 }
+    const track = moves([
+      [1000, 0.98, 0.5],
+      [5000, 0.98, 0.5], // the trip's first sample: still on the spot
+      [5100, 0.97, 0.5], // creeping, and the clamp holds the same focus
+      [5200, 0.6, 0.5], // travelling
+      [5300, 0.3, 0.5],
+      [7000, 0.3, 0.5],
+    ])
+    const { entry, events } = followFocusEvents(edge, track, SPACE, layout, {
+      lookahead: 0.4,
+      camera: 'stage',
+    })
+    expect(entry!.cx).toBeLessThan(0.9) // clamped off the edge
+    expect(events.length).toBeGreaterThan(0)
+    expect(events[0].t).toBeGreaterThanOrEqual(5.2 - 1e-6)
+    expect(events[0].cx).toBeLessThan(entry!.cx)
+  })
+
+  it('a pointer against a page edge recentres nothing by moving a little along it', () => {
+    // Outside the safe zone across the page (the camera cannot get there)
+    // and well inside it along the edge: the small move asks for nothing.
+    const edge: ZoomSpan = { ...span, cx: 0.98, cy: 0.5 }
+    const track = moves([
+      [1000, 0.98, 0.5],
+      [5000, 0.98, 0.5],
+      [5100, 0.98, 0.52],
+      [5200, 0.98, 0.53],
+      [7000, 0.98, 0.53],
+    ])
+    const { events } = followFocusEvents(edge, track, SPACE, layout, {
+      lookahead: 0.4,
+      camera: 'stage',
+    })
+    expect(events).toHaveLength(0)
+  })
+
+  it('a recentre carries the press the pointer is on its way to', () => {
+    const track: CursorTrack = [
+      ...moves([
+        [1000, 0.5, 0.5],
+        [5000, 0.9, 0.5],
+      ]),
+      { t: 5200, x: 0.9 * SPACE.w, y: 0.5 * SPACE.h, type: 'down' },
+    ]
+    const { events } = followFocusEvents(span, track, SPACE, layout)
+    expect(events).toHaveLength(1)
+    expect(events[0].by).toBeCloseTo(5.2, 3)
+    // And none when it presses nothing.
+    const bare = followFocusEvents(span, track.slice(0, 2), SPACE, layout)
+    expect(bare.events[0].by).toBeUndefined()
+  })
 })
 
 describe('follow spans through the lowering', () => {
@@ -144,6 +203,53 @@ describe('follow spans through the lowering', () => {
     const outEnd = sample(track, 8 + ZOOM_RAMP_OUT, lerpArray)
     expect(outEnd[0]).toBe(1)
     expect(outEnd[1]).toBeCloseTo(outStart[1], 6)
+  })
+
+  it("a recentre leaves the style's wait after it is asked for, at its full length", () => {
+    const track = lowerToComposition(doc).data.zoomTrack as KeyframeTrack<
+      number[]
+    >
+    const held = sample(track, 3.5, lerpArray)[1]
+    const there = sample(track, 6, lerpArray)[1]
+    const glide = ZOOM_STYLES.glide
+    // Asked for at 4 s: still held through the wait, arrived a recentre on.
+    expect(sample(track, 4 + glide.panWait - 0.01, lerpArray)[1]).toBeCloseTo(
+      held,
+      6,
+    )
+    expect(
+      sample(track, 4 + glide.panWait + glide.followRecenter / 2, lerpArray)[1],
+    ).toBeGreaterThan(held)
+    expect(
+      sample(
+        track,
+        4 + glide.panWait + glide.followRecenter + 0.01,
+        lerpArray,
+      )[1],
+    ).toBeCloseTo(there, 6)
+  })
+
+  it('a recentre has landed by the press the pointer is on its way to', () => {
+    const pressed: ProjectDoc = {
+      ...doc,
+      source: {
+        ...doc.source,
+        cursor: [
+          ...doc.source.cursor,
+          { t: 4300, x: 0.8 * SPACE.w, y: 0.7 * SPACE.h, type: 'down' },
+          { t: 4380, x: 0.8 * SPACE.w, y: 0.7 * SPACE.h, type: 'up' },
+        ],
+      },
+    }
+    const track = lowerToComposition(pressed).data.zoomTrack as KeyframeTrack<
+      number[]
+    >
+    const held = sample(track, 3.5, lerpArray)[1]
+    const there = sample(track, 6, lerpArray)[1]
+    expect(there).toBeGreaterThan(held)
+    // Never before it is asked for, and there by the press at 4.3 s.
+    expect(sample(track, 4, lerpArray)[1]).toBeCloseTo(held, 6)
+    expect(sample(track, 4.3, lerpArray)[1]).toBeCloseTo(there, 6)
   })
 
   it('manual spans are unaffected by the cursor track', () => {

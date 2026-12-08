@@ -779,12 +779,17 @@ describe('byte parity for a forward cut', () => {
       hash.update(JSON.stringify(low.data))
       hash.update(JSON.stringify(low.stack))
     }
-    // Re-pinned once since: the cursor path now runs on until it comes to
+    // Re-pinned twice since. The cursor path now runs on until it comes to
     // rest on its last sample, which adds points to the cursor arrays and
     // moves nothing else (the same corpus with those arrays left out hashed
-    // the same before and after).
+    // the same before and after). And the camera now follows the cursor (a
+    // pan between two zoom spans waits for it to set off, a lean's swing
+    // waits with it, a recentre waits as a pan does, a followed drag trails
+    // the pointer), which moves keyframes of the zoom track and the tilt
+    // track and nothing else (the same corpus with those two tracks left
+    // out hashed the same before and after).
     expect(hash.digest('hex')).toBe(
-      'bea9a5fce89844f1b034bb07171b6d5832be3e8bbf9555a597fd7454dd8f0ea6',
+      '29bdb2ad3e7a3b3af22d506501f4eebcb683cae7c4e38d932d77a68b89fd7d30',
     )
   })
 })

@@ -154,6 +154,21 @@ export interface ZoomStyleParams {
   chainGap: number
   /** connected-pan duration. */
   pan: number
+  /**
+   * How long a connected pan waits after the cursor sets off for the next
+   * span, seconds: the cursor leaves first and the camera follows it. A trip
+   * too short to hold `pan` before its press squeezes the pan and keeps the
+   * wait (see `panSqueeze`). Read off the cursor track at lowering; a take
+   * with no track keeps the timing the spans alone give.
+   */
+  panWait: number
+  /**
+   * The least share of `pan` a pan that waits for its cursor is squeezed
+   * to when the trip is shorter than the pan. Past it the pan leaves before
+   * the cursor by the shortfall: a slow style keeps its pace and gives up
+   * the order on a quick hand, a quick style keeps the order.
+   */
+  panSqueeze: number
   /** arrival ease (zoom-in AND zoom-out). */
   ease: string
   /** connected-pan + follow-recenter ease. */
@@ -175,6 +190,8 @@ export interface ZoomStyleParams {
    * Recenter targets the cursor this many seconds AHEAD of the exit moment
    * (Cursorful's look-ahead: the camera leads the pointer instead of chasing
    * a stale position). Sampled from the real track — still deterministic.
+   * It moves where a recentre goes, never when: a recentre starts as the
+   * pointer leaves the safe zone, so the pointer has already set off.
    */
   followLookahead: number
   // ── tilt (planAutoTilt + tiltTrackFromDoc) ───────────────────────────────
@@ -231,6 +248,8 @@ const glide: ZoomStyleParams = {
   rampOut: 0.5,
   chainGap: 3.0,
   pan: 0.55,
+  panWait: 0.1,
+  panSqueeze: 0.5,
   // The reference's corner trace at 60 fps: a quarter of the move by a
   // fifth of the time, two thirds by half, nine tenths by three
   // quarters, over ~0.6 s. Fitted against those three points,
@@ -282,6 +301,8 @@ export const ZOOM_STYLES: Record<ZoomStyleName, ZoomStyleParams> = {
     rampOut: 0.65,
     chainGap: 2.4,
     pan: 0.7,
+    panWait: 0.1,
+    panSqueeze: 0.5,
     ease: 'css-bezier(0.28, 0.03, 0.09, 1)',
     panEase: 'css-bezier(0.26, 0.08, 0.2, 1)',
     followSafeRatio: 0.5,
@@ -320,6 +341,8 @@ export const ZOOM_STYLES: Record<ZoomStyleName, ZoomStyleParams> = {
     rampOut: 1.0,
     chainGap: 3.5,
     pan: 1.1,
+    panWait: 0.2,
+    panSqueeze: 0.8,
     ease: 'css-bezier(0.33, 0, 0.15, 1)',
     panEase: 'css-bezier(0.33, 0, 0.22, 1)',
     followSafeRatio: 0.6,
@@ -356,6 +379,8 @@ export const ZOOM_STYLES: Record<ZoomStyleName, ZoomStyleParams> = {
     rampOut: 0.4,
     chainGap: 2.0,
     pan: 0.5,
+    panWait: 0.05,
+    panSqueeze: 0.5,
     ease: 'css-bezier(0.3, 0.55, 0.2, 1)',
     panEase: 'css-bezier(0.25, 0.1, 0.25, 1)',
     followSafeRatio: 0.5,
@@ -393,6 +418,8 @@ export const ZOOM_STYLES: Record<ZoomStyleName, ZoomStyleParams> = {
     rampOut: 0.14,
     chainGap: 1.3,
     pan: 0.35,
+    panWait: 0.05,
+    panSqueeze: 0.5,
     ease: 'css-bezier(0.2, 0, 0.4, 1)',
     panEase: 'css-bezier(0.2, 0, 0.4, 1)',
     followSafeRatio: 0.5,
