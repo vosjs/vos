@@ -608,9 +608,30 @@ export function loudnessFact(
 // --- the verb ---
 
 /**
+ * The steps `--at` can name, in the form that works: a bare id (or index)
+ * for the first input's, `<media>:<step>` for another's. Shown when a name
+ * matched nothing, so the next try is a read and not a guess.
+ */
+export function atStepNames(doc: ProjectDoc, most = 12): string {
+  const names: string[] = []
+  for (const { id, source } of docMediaList(doc))
+    for (const s of source.meta.steps ?? []) {
+      const n = s.id ?? String(s.step)
+      names.push(id ? `${id}:${n}` : n)
+    }
+  if (!names.length) return 'this take records no steps; give output seconds'
+  const shown = names.slice(0, most).join(', ')
+  return names.length > most
+    ? `${shown} and ${names.length - most} more (vos info lists them)`
+    : shown
+}
+
+/**
  * `--at`: output seconds, or a step (its id, or `step:<index>`;
  * `<media>:<step>` for another media's), resolved through the cut like an
- * anchor.
+ * anchor. A join names everything of a later input `m1-…`, so its step is
+ * often written `m1-<step>`: that is read as `m1:<step>` when no step
+ * carries the whole name.
  */
 export function resolveAt(
   doc: ProjectDoc,
@@ -624,21 +645,46 @@ export function resolveAt(
   }
   const v = trimmed.startsWith('step:') ? trimmed.slice(5) : trimmed
   const pieces = ratedSegments(doc)
+  const media = docMediaList(doc)
+  const has = (id: string, step: string) =>
+    media.some((m) => m.id === id && findStep(m.source.meta.steps ?? [], step))
   const colon = v.indexOf(':')
-  const named =
-    colon > 0 ? { media: v.slice(0, colon), step: v.slice(colon + 1) } : null
-  const candidates = named
+  // `primary:<step>` names the first input's, for an id two inputs share.
+  let named =
+    colon > 0
+      ? {
+          media: v.slice(0, colon) === 'primary' ? '' : v.slice(0, colon),
+          step: v.slice(colon + 1),
+        }
+      : null
+  if (named && !has(named.media, named.step))
+    throw new UsageError(
+      media.some((m) => m.id === named!.media)
+        ? `--at ${raw}: ${named.media || 'the first input'} has no step ${named.step}. Steps here: ${atStepNames(doc)}`
+        : `--at ${raw}: no media ${named.media} in this take. Steps here: ${atStepNames(doc)}`,
+    )
+  let candidates = named
     ? [named]
-    : docMediaList(doc)
+    : media
         .filter(({ source }) => findStep(source.meta.steps ?? [], v))
         .map(({ id }) => ({ media: id, step: v }))
+  if (!candidates.length) {
+    const dashed = media.find(
+      ({ id }) =>
+        id && v.startsWith(`${id}-`) && has(id, v.slice(id.length + 1)),
+    )
+    if (dashed) {
+      named = { media: dashed.id, step: v.slice(dashed.id.length + 1) }
+      candidates = [named]
+    }
+  }
   if (!candidates.length)
     throw new UsageError(
-      `--at ${raw}: no step by that id or index in this take (and not a number of seconds)`,
+      `--at ${raw}: no step by that id or index in this take (and not a number of seconds). Steps here: ${atStepNames(doc)}`,
     )
   if (candidates.length > 1)
     throw new UsageError(
-      `--at ${raw}: steps of several media carry it; say which, as <media>:<step> (${candidates.map((c) => `${c.media || 'primary'}`).join(', ')})`,
+      `--at ${raw}: steps of several inputs carry it; say which: ${candidates.map((c) => `${c.media || 'primary'}:${c.step}`).join(', ')}`,
     )
   const c = candidates[0]
   const r = resolveAnchor(
@@ -650,7 +696,8 @@ export function resolveAt(
     throw new UsageError(
       `--at ${raw}: that step ${r.miss === 'cut' ? 'is cut out of the film' : r.miss === 'skipped' ? 'was skipped by the recorder' : 'is not in the take'}`,
     )
-  return { at: r.start, via: `step ${v} (${r.start.toFixed(2)}s)` }
+  const name = c.media ? `${c.media}:${c.step}` : c.step
+  return { at: r.start, via: `step ${name} (${r.start.toFixed(2)}s)` }
 }
 
 /** The track a `--track` names: a file here, or a catalog slug. */
@@ -708,7 +755,7 @@ async function resolveTrack(
 const BOOLEAN_FLAGS = new Set(['json', 'help', 'dry-run'])
 
 const USAGE =
-  'vos score <take> --track <slug|file|best> [--at <step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]'
+  'vos score <take> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]'
 
 export async function cmdScore(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
