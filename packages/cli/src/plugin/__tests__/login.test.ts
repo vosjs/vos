@@ -86,10 +86,14 @@ function capture(): {
   }
 }
 
+/** A pending-sign-in store that lives for one call: the real one is a file in the home directory. */
+const nowhere = () => ({ read: () => null, write: () => {}, clear: () => {} })
+
 const opts = (over: Record<string, unknown> = {}) => ({
   openBrowser: false,
   sleep: () => Promise.resolve(),
   store: () => '/tmp/test-credentials',
+  pending: nowhere(),
   ...over,
 })
 
@@ -218,12 +222,27 @@ describe('browserLogin', () => {
           interval: 0,
         },
       },
-      polls: [],
+      polls: [{ status: 200, body: { status: 'pending', interval: 0 } }],
     })
     const { r } = capture()
-    await expect(browserLogin(origin, r, opts())).rejects.toThrow(
-      /no approval|vos login/,
-    )
+    // The wait asks a little past the code's end, so the platform's own
+    // "expired" is what usually ends it; here it only ever says pending,
+    // and this machine's clock (a minute a wait) is what runs out.
+    let waits = 0
+    await expect(
+      browserLogin(
+        origin,
+        r,
+        opts({
+          now: () => Date.now() + waits * 60_000,
+          sleep: () => {
+            waits++
+            return Promise.resolve()
+          },
+        }),
+      ),
+    ).rejects.toThrow(/no approval before the code ran out/)
+    expect(waits).toBe(1)
   })
 })
 
