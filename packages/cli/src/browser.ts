@@ -46,7 +46,12 @@ export async function launchBrowser(
   launch: { headless?: boolean } = {},
 ): Promise<Browser> {
   const opts = {
-    args: [...BROWSER_SWITCHES, ...args],
+    args: [
+      ...BROWSER_SWITCHES,
+      ...args,
+      // The motion blur spike's bench: switches for a render, by hand.
+      ...(process.env.VOS_SPIKE_BROWSER_ARGS?.split(' ').filter(Boolean) ?? []),
+    ],
     ...(launch.headless === false ? { headless: false } : {}),
   }
   const explicit = process.env.VOS_BROWSER_PATH
