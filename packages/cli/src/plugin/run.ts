@@ -194,7 +194,13 @@ import { cmdScore } from './score'
 import { cmdAudio } from './audio'
 import { cmdMusic } from './musicCmd'
 import { PlatformBehindError } from './platformEngine'
-import { bareCaptionsFlag, landStepCaptions, raisedLine } from './stepCaptions'
+import {
+  bareCaptionsFlag,
+  captionsNotLanded,
+  landStepCaptions,
+  leftOutLines,
+  raisedLine,
+} from './stepCaptions'
 import type { StepCaptionReport } from './stepCaptions'
 import { cmdLook } from './look'
 import {
@@ -1925,10 +1931,8 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
   const zoomAuto = s.doc.zoom.filter((z) => z.source !== 'manual').length
   const zoomManual = s.doc.zoom.length - zoomAuto
   const captionLines = captions
-    ? `\n  ${captions.landed.length} step caption${captions.landed.length === 1 ? '' : 's'} anchored to their steps` +
-      (captions.skipped.length
-        ? `\n  not landed: ${captions.skipped.join('; ')}`
-        : '') +
+    ? `\n  ${captions.landed.length}${captions.skipped.length ? ` of ${captions.landed.length + captions.skipped.length}` : ''} step caption${captions.landed.length + captions.skipped.length === 1 ? '' : 's'} anchored to their steps` +
+      captionsNotLanded(captions) +
       (captions.held.length ? `\n  ${captions.held.join('\n  ')}` : '') +
       (captions.raised.length ? `\n  ${raisedLine(captions)}` : '') +
       (captions.uncaptioned.length
@@ -1949,9 +1953,10 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
     ? (s.motion.notes.length
         ? `\n  proposed: ${s.motion.notes.join(', ')}`
         : '') +
-      (s.motion.skipped.length
-        ? `\n  not proposed: ${s.motion.skipped.join('; ')}`
-        : '') +
+      leftOutLines(s.motion.skipped, {
+        one: 'thing NOT proposed',
+        many: 'things NOT proposed',
+      }) +
       (s.motion.held.length ? `\n  ${s.motion.held.join('\n  ')}` : '')
     : ''
   const reuseLines = s.reuse
