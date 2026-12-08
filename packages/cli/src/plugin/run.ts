@@ -96,6 +96,7 @@ import {
   sayValue,
 } from '@vosjs/render-core/record'
 import type { ReadyMode, ReadyReport } from '@vosjs/render-core/record'
+import { stalePageSoundWarnings } from './pageSoundCheck'
 import { WallError, wallVerdict } from './wall'
 import {
   EXPOSURE_ADVICE,
@@ -2902,6 +2903,13 @@ async function cmdValidate(argv: string[]): Promise<number> {
     )
     problems.push(...probe.problems)
     warnings.push(...probe.warnings)
+    // A page's sound left behind by an edit to the cut: said with where it
+    // is and where its moment now plays, and the verb that places it again.
+    warnings.push(
+      ...stalePageSoundWarnings(take.doc, take.meta.media, target).map(
+        (w) => `doc.json: ${w}`,
+      ),
+    )
     // A sound the document names in the take must be there: a render that
     // cannot read it plays the film without it, and says so only in a log.
     for (const ref of docAudioRefs(take.doc)) {

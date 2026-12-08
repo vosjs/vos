@@ -301,6 +301,61 @@ export function withPageSound(
   return doc
 }
 
+/** How far a page-sound clip may sit from its moment before it is said, seconds. */
+export const PAGE_SOUND_DRIFT = 0.05
+
+/** A page-sound clip that is not where the cut plays the moment it was heard. */
+export interface StalePageSound {
+  id: string
+  /** where the clip starts, output seconds */
+  start: number
+  /** where the cut now plays its moment; null when the cut leaves it out */
+  want: number | null
+}
+
+/**
+ * The page-sound clips of a document that are NOT where its cut, as it
+ * stands, plays the footage moment they were heard at. A clip is placed in
+ * output seconds when the take is planned, and a later edit to the cut (a
+ * speed span, a trim, a segment moved) moves that moment and leaves the
+ * clip behind: the sound then lands early or late, and nothing else says
+ * so. Placing again (`withPageSound`) is the fix; this is the read that
+ * tells a person to. `media` is what the PRIMARY's page played, as for
+ * `withPageSound`. Pure: the document is only read, and the answer is
+ * judged by the same placement the placer runs.
+ *
+ * A clip that was never placed (left out with `--mute`, or deleted) is not
+ * named: that is a choice, where a clip in the wrong place is a fault.
+ */
+export function stalePageSound(
+  doc: ProjectDoc,
+  media: readonly RecordingPageMedia[] | undefined,
+): StalePageSound[] {
+  const sources = [
+    { id: '', played: media },
+    ...(doc.media ?? []).map((m) => ({ id: m.id, played: m.meta?.media })),
+  ]
+  const want = new Map<string, number>()
+  const known = new Set<string>()
+  for (const src of sources) {
+    // A media with nothing heard on file has no placement to hold a clip to.
+    if (!heardOf(src.played).length) continue
+    known.add(src.id)
+    for (const c of pageSoundClips(doc, src.id, src.played))
+      want.set(c.id, c.start)
+  }
+  const stale: StalePageSound[] = []
+  for (const a of doc.audio ?? []) {
+    const of = pageSoundMedia(a, doc)
+    if (of === null || !known.has(of)) continue
+    const at = want.get(a.id)
+    if (at === undefined) stale.push({ id: a.id, start: a.start, want: null })
+    else if (Math.abs(a.start - at) > PAGE_SOUND_DRIFT)
+      stale.push({ id: a.id, start: a.start, want: at })
+  }
+  return stale
+}
+
 /**
  * The footage's segments split at every cut an `await` made
  * (`meta.skips[].at`, source seconds), so each cut is a real segment
