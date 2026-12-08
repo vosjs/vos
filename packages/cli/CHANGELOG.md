@@ -1,5 +1,13 @@
 # @vosjs/cli
 
+## 0.104.1
+
+### Patch Changes
+
+- Updated dependencies [43038a9]
+  - @vosjs/studio-core@0.52.0
+  - @vosjs/render-core@0.18.1
+
 ## 0.104.0
 
 ### Minor Changes
