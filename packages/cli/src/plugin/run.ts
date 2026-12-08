@@ -117,6 +117,7 @@ import {
   verdictLine,
 } from './session'
 import type { SessionVerdict } from './session'
+import { ProfileInUseError } from './profileLock'
 import { ExecScriptError, execInProfile, loadExecScript } from './sessionExec'
 import type { ExecScript } from './sessionExec'
 import type { Arrival, WallVerdict } from './wall'
@@ -3266,7 +3267,8 @@ export async function run(argv: string[]): Promise<number> {
       e instanceof RecordRefusedError ||
       e instanceof PlatformBehindError ||
       e instanceof PushRefusedError ||
-      e instanceof PasteFileRefusal
+      e instanceof PasteFileRefusal ||
+      e instanceof ProfileInUseError
     ) {
       process.stderr.write(`${inert(e.message)}\n`)
       return EXIT_USAGE
@@ -3428,6 +3430,8 @@ async function cmdSession(argv: string[]): Promise<number> {
           ...(size ? { viewport: { width: +size[1], height: +size[2] } } : {}),
         })
       } catch (e) {
+        // The session never opened, so nothing of the script ran.
+        if (e instanceof ProfileInUseError) throw e
         r.done(
           {
             name: arg,

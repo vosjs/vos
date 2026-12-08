@@ -32,6 +32,12 @@ import { chromium } from 'playwright'
 import type { BrowserContext } from 'playwright'
 import { BROWSER_SWITCHES } from '../browser'
 import {
+  ProfileInUseError,
+  assertProfileFree,
+  inUseLine,
+  isProfileLockFailure,
+} from './profileLock'
+import {
   cookieWatch,
   enterPressed,
   helpersGone,
@@ -108,6 +114,11 @@ export function systemChromePath(): string {
  * demands. The cookie store is written when Chrome quits, so a finish that
  * leaves Chrome running (a closed window on a Mac, Enter) quits THIS
  * Chrome, by its PID, and only then is the session read.
+ *
+ * A session somebody already has open is refused before anything starts
+ * (profileLock.ts): a second Chrome on the profile would hand its address to
+ * the first and exit at once, and that would read here as a window the
+ * person closed.
  */
 export async function openSession(
   name: string,
@@ -116,6 +127,7 @@ export async function openSession(
 ): Promise<SessionOpened> {
   const dir = sessionDir(name)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
+  await assertProfileFree(dir, `session "${name}"`)
   return openSessionWindow({
     dir,
     url,
@@ -237,27 +249,46 @@ export async function withSession<T>(
   const dir = sessionDir(name)
   if (!existsSync(dir))
     throw new Error(`no session "${name}" (vos session list)`)
-  return withProfile(dir, fn, opts)
+  return withProfile(dir, fn, { ...opts, label: `session "${name}"` })
 }
 
-/** `withSession` on any profile directory (the test of the wall check makes its own). */
+/**
+ * `withSession` on any profile directory (the test of the wall check makes
+ * its own). One browser at a time can hold a profile, so a directory
+ * somebody has open is refused in words (profileLock.ts) and never opened:
+ * first by asking who holds it, and, for a holder that could not be seen
+ * (it started in between, or this is Windows), by reading the launch's own
+ * failure for the same cause. `label` is what the directory is called in
+ * that sentence.
+ */
 export async function withProfile<T>(
   dir: string,
   fn: (ctx: BrowserContext) => Promise<T>,
   opts: {
     headless?: boolean
     viewport?: { width: number; height: number }
+    label?: string
   } = {},
 ): Promise<T> {
+  const label = opts.label ?? 'this browser profile'
+  await assertProfileFree(dir, label)
   const explicit = process.env.VOS_BROWSER_PATH
-  const ctx = await chromium.launchPersistentContext(dir, {
-    headless: opts.headless ?? true,
-    ...(explicit ? { executablePath: explicit } : { channel: 'chrome' }),
-    // The real keychain: the whole reason a profile Chrome wrote can be read.
-    ignoreDefaultArgs: ['--use-mock-keychain'],
-    args: [...BROWSER_SWITCHES],
-    ...(opts.viewport ? { viewport: opts.viewport, deviceScaleFactor: 1 } : {}),
-  })
+  const ctx = await chromium
+    .launchPersistentContext(dir, {
+      headless: opts.headless ?? true,
+      ...(explicit ? { executablePath: explicit } : { channel: 'chrome' }),
+      // The real keychain: the whole reason a profile Chrome wrote can be read.
+      ignoreDefaultArgs: ['--use-mock-keychain'],
+      args: [...BROWSER_SWITCHES],
+      ...(opts.viewport
+        ? { viewport: opts.viewport, deviceScaleFactor: 1 }
+        : {}),
+    })
+    .catch((e: unknown) => {
+      if (isProfileLockFailure(e instanceof Error ? e.message : String(e)))
+        throw new ProfileInUseError(inUseLine(label, null), { cause: e })
+      throw e
+    })
   try {
     return await fn(ctx)
   } finally {
