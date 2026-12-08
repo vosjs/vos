@@ -505,7 +505,10 @@ export async function apiJson(
   } catch {
     // non-JSON error bodies stay {}
   }
-  const serverNow = Date.parse(res.headers.get('date') ?? '')
+  // A stand-in for fetch may hand back no headers at all: then no clock.
+  const serverNow = Date.parse(
+    (res.headers as Headers | undefined)?.get('date') ?? '',
+  )
   return {
     status: res.status,
     body,
