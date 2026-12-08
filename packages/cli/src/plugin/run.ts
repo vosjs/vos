@@ -34,6 +34,7 @@ import {
   unrenderedZoomLine,
   writeIndexJson,
 } from './framesTake'
+import { sheetCount, sheetTimes, writeSheet } from './framesSheet'
 import {
   deliverTake,
   readLaunchBesideTake,
@@ -230,6 +231,7 @@ const BOOLEAN_FLAGS = new Set([
   'at-zooms',
   'at-moments',
   'at-still',
+  'sheet',
   'no-frames',
   'media',
   'print',
@@ -281,7 +283,7 @@ Take pipeline
   vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <slug|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
   vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <url|slug>] [--set <path=value>]... [--json]
-  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--size WxH] [--out dir] [--background <url|slug>] [--set <path=value>]... [--strict] [--json]
+  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--sheet[=N]] [--size WxH] [--out dir] [--background <url|slug>] [--set <path=value>]... [--strict] [--json]
             --at-zooms stills every zoom span's apex on every media of the take and renders it again with the zooms off: a zoom whose frame matches its zoom-off twin did not render, and says so (exit 2 under --strict)
   vos check-video <file.mp4|webm> [--out dir] [--strict] [--json]
             the rendered file itself, no ffmpeg: duration, size, codecs, resolution, frame rate; full-frame scene changes (a warning when a 5 s window holds more than one); loudness (short-term every 3 s, integrated, sample peak; a warning below -23 or above -9 LUFS); the first and last frames as PNGs (a warning when either is near-uniform). Exit 2 on any warning under --strict
@@ -597,7 +599,11 @@ stops the take there. --json reports { event: "step", phase, i, id, do,
 ms } as each step starts and ends.
 frames captures PNG stills at OUTPUT times (seconds or % of duration);
 --at-zooms adds every zoom span's apex, --at-moments every digest moment —
-the agent's eyes (--size WxH for an exact size). render
+the agent's eyes (--size WxH for an exact size). --sheet also tiles the
+run's stills into one picture, stills/sheet.png, each with its output time
+written under it: the cut at a glance, in one file. Alone it picks 12
+frames evenly across the cut (--sheet=24 for more); with --times,
+--at-zooms or --at-moments it tiles those. render
 --range a..b --draft spot-checks a doc edit in seconds (half res, low
 bitrate; range in OUTPUT seconds); a --range render keeps its audio.
 deliver renders the take to a release's video destinations in one pass —
@@ -2250,7 +2256,7 @@ async function cmdFrames(argv: string[]): Promise<number> {
   const dir = positionals[0]
   if (!dir)
     throw new UsageError(
-      'vos frames <take> [--times 0,50%,100%] [--frame <t>] [--at-zooms] [--size WxH] [--out dir]',
+      'vos frames <take> [--times 0,50%,100%] [--frame <t>] [--at-zooms] [--sheet] [--size WxH] [--out dir]',
     )
   const r = createReporter(flags.json === true)
 
@@ -2274,6 +2280,15 @@ async function cmdFrames(argv: string[]): Promise<number> {
   const atMoments = flags['at-moments'] === true
   const atStill = flags['at-still'] === true
   const strict = flags.strict === true
+  // --sheet tiles this run's stills into one labelled picture. With no
+  // times of its own it picks them: evenly across the cut, 12 or --sheet=N.
+  const sheet = sheetCount(flags.sheet)
+  const picked =
+    frameRaw !== undefined || timesRaw !== undefined || atZooms || atMoments
+  if (typeof flags.sheet === 'string' && picked)
+    throw new UsageError(
+      `--sheet=${flags.sheet} asks for ${flags.sheet} evenly spaced frames, and this run names its own (--times, --frame, --at-zooms or --at-moments). Use a bare --sheet to tile those, or drop them`,
+    )
   let times: number[]
   try {
     times =
@@ -2283,7 +2298,9 @@ async function cmdFrames(argv: string[]): Promise<number> {
           ? parseTimes(timesRaw, duration)
           : atZooms || atMoments
             ? []
-            : parseTimes('0,25%,50%,75%,100%', duration)
+            : sheet !== null
+              ? sheetTimes(duration, sheet)
+              : parseTimes('0,25%,50%,75%,100%', duration)
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e))
   }
@@ -2311,6 +2328,10 @@ async function cmdFrames(argv: string[]): Promise<number> {
       },
     })
     const index = await writeIndexJson(result)
+    const tiled =
+      sheet !== null && result.frames.length
+        ? await writeSheet(browser, result, resolve(dir))
+        : null
     for (const z of result.skippedZooms ?? [])
       r.warn(
         `zoom ${z.id}${z.media ? ` (media ${z.media})` : ''} has no apex to still: ${z.reason}`,
@@ -2329,8 +2350,9 @@ async function cmdFrames(argv: string[]): Promise<number> {
         frames: result.frames,
         ...(result.skippedZooms ? { skippedZooms: result.skippedZooms } : {}),
         ...(atZooms ? { unrenderedZooms: unrendered.length } : {}),
+        ...(tiled ? { sheet: tiled } : {}),
       },
-      `Wrote ${result.frames.length} still(s) to ${result.outDir} (${result.width}x${result.height})\n  ${result.frames.map((f) => `${f.time.toFixed(2)}s${f.kind === 'zoom' ? ` [zoom apex${zoomTag(f)}]` : f.kind === 'moment' ? ` [${f.momentId}]` : ''} → ${f.file}`).join('\n  ')}`,
+      `Wrote ${result.frames.length} still(s) to ${result.outDir} (${result.width}x${result.height})\n  ${result.frames.map((f) => `${f.time.toFixed(2)}s${f.kind === 'zoom' ? ` [zoom apex${zoomTag(f)}]` : f.kind === 'moment' ? ` [${f.momentId}]` : ''} → ${f.file}`).join('\n  ')}${tiled ? `\n  Sheet: ${tiled.file} (${tiled.tiles} frames, ${tiled.cols} across, ${tiled.width}x${tiled.height}; each frame's output time is written under it)` : ''}`,
     )
     return unrendered.length && strict ? EXIT_USAGE : EXIT_OK
   } finally {
