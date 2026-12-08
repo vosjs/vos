@@ -220,12 +220,19 @@ export const ZOOM_EASE = ZOOM_STYLES[DEFAULT_ZOOM_STYLE].ease
 export const ZOOM_PAN_EASE = ZOOM_STYLES[DEFAULT_ZOOM_STYLE].panEase
 
 /**
+ * The ease of a lean and of a camera-bubble morph: a gentle start and a
+ * long settle. Their own, never the default zoom style's by reference: a
+ * new curve on that style is a change to the camera, and neither a lean
+ * nor the bubble moves with it.
+ */
+export const SWING_EASE = 'css-bezier(0.36, 0, 0.4, 1)'
+
+/**
  * Tilt transition shape (tilt spans): the FALLBACK for a bare
  * tiltTrackFromDoc call. The lowering hands the track the camera style's
  * own tilt motion (`ZoomStyleParams.tilt`, the style's zoom tempo), so a
  * lean lands WITH its zoom in every style — the one thing the retired
- * keynote style had right, generalized. The eases are the same measured
- * css-bezier family the default zoom style uses. Unlike zoom, the pose is
+ * keynote style had right, generalized. Unlike zoom, the pose is
  * SETTLED at span.in (the ramp starts TILT_RAMP_IN before, with no
  * overlap-into-span): tilt frames a moment, it doesn't chase content.
  */
@@ -235,8 +242,8 @@ export const TILT_RAMP_OUT = 0.8
 export const TILT_CHAIN_GAP = 1.35
 /** Connected-tilt swing duration (compressed into short gaps). */
 export const TILT_PAN = 0.9
-export const TILT_EASE = ZOOM_EASE
-export const TILT_PAN_EASE = ZOOM_PAN_EASE
+export const TILT_EASE = SWING_EASE
+export const TILT_PAN_EASE = SWING_EASE
 
 /**
  * Cam-move transition shape (animated cam layouts). Own constants,
@@ -253,8 +260,8 @@ export const CAM_RAMP_OUT = 0.65
 export const CAM_CHAIN_GAP = 1.2
 /** Connected-move morph duration (compressed into short gaps). */
 export const CAM_PAN = 0.7
-export const CAM_EASE = ZOOM_EASE
-export const CAM_PAN_EASE = ZOOM_PAN_EASE
+export const CAM_EASE = SWING_EASE
+export const CAM_PAN_EASE = SWING_EASE
 
 /**
  * The config `duration` placeholder. The REAL duration lives in `ctx.data`
