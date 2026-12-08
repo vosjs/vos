@@ -13,6 +13,7 @@
 import {
   DEFAULT_FRAME_STYLE,
   EXPORT_RESOLUTION_OPTIONS,
+  mediaKey,
   planAutoSpeed,
   planAutoZoom,
   projectFromArtifact,
@@ -76,27 +77,180 @@ export function withFittingExport(doc: ProjectDoc): ProjectDoc {
   return doc
 }
 
+type RatedPiece = { in: number; out: number; rate?: number; media?: string }
+
+const pieceLength = (p: RatedPiece): number =>
+  Math.max(0, p.out - p.in) / (p.rate && p.rate > 0 ? p.rate : 1)
+
 /**
- * OUTPUT seconds of a moment of the PRIMARY footage through a rated piece
- * list; a moment in cut footage snaps to the next kept piece, and a piece
- * of another media only adds its length.
+ * OUTPUT seconds of a moment of ONE media's footage (`''` = the primary)
+ * through a rated piece list; a moment in cut footage snaps to the next
+ * kept piece of that media, and a piece of another media only adds its
+ * length. A moment past the primary's last piece lands at the end of the
+ * film, as it always has; past another media's last piece it has no place
+ * (null), since the film goes on with someone else's footage.
  */
 function sourceToOutput(
-  pieces: readonly { in: number; out: number; rate?: number; media?: string }[],
+  pieces: readonly RatedPiece[],
   s: number,
-): number {
+  media = '',
+): number | null {
   let acc = 0
   for (const p of pieces) {
     const rate = p.rate && p.rate > 0 ? p.rate : 1
-    if (p.media) {
-      acc += Math.max(0, p.out - p.in) / rate
+    if (mediaKey(p.media) !== media) {
+      acc += pieceLength(p)
       continue
     }
     if (s < p.in) return acc
     if (s <= p.out) return acc + (s - p.in) / rate
-    acc += Math.max(0, p.out - p.in) / rate
+    acc += pieceLength(p)
   }
-  return acc
+  return media === '' ? acc : null
+}
+
+/** The fade a page sound gets where it is cut short, seconds. */
+export const PAGE_SOUND_FADE = 0.15
+
+/**
+ * The media whose page a `source: 'page'` clip was heard on: `''` for the
+ * primary (`page-1-1`), a media's id for one of its own (`m1-page-1-1`).
+ * Null for a clip that is not page sound. The id is the tie, as it is for
+ * a joined file's own sound (`m1-sound`).
+ */
+export function pageSoundMedia(
+  clip: Pick<AudioClip, 'id' | 'source'>,
+  doc: Pick<ProjectDoc, 'media'>,
+): string | null {
+  if (clip.source !== 'page') return null
+  for (const m of doc.media ?? [])
+    if (clip.id.startsWith(`${m.id}-page-`)) return m.id
+  return ''
+}
+
+/**
+ * A page's sound stops where the footage it was heard over gives way to
+ * ANOTHER recording. In a film of several takes, a clip that would play on
+ * past the last of its own take's consecutive pieces is cut there with a
+ * short fade (and dropped when nothing audible is left), or one take's
+ * music runs under the next take's scene. A clip over the film's last
+ * footage is left alone, so it rings into an ending as it does in a take of
+ * one recording, and so is one that does not start over its own footage
+ * (someone moved it). In place; answers the ids it cut and the ids it
+ * dropped. A take of one recording is never touched.
+ */
+export function holdPageSoundToItsFootage(doc: ProjectDoc): {
+  cut: string[]
+  dropped: string[]
+} {
+  const report = { cut: [] as string[], dropped: [] as string[] }
+  if (!doc.media?.length || !doc.audio?.length) return report
+  const pieces = ratedSegments(doc) as RatedPiece[]
+  const ends: number[] = []
+  let acc = 0
+  for (const p of pieces) ends.push((acc += pieceLength(p)))
+  const next: AudioClip[] = []
+  for (const clip of doc.audio) {
+    const owner = pageSoundMedia(clip, doc)
+    const at =
+      owner === null
+        ? -1
+        : ends.findIndex(
+            (end, i) =>
+              clip.start >= end - pieceLength(pieces[i]) - 1e-6 &&
+              clip.start < end - 1e-6,
+          )
+    if (owner === null || at < 0 || mediaKey(pieces[at].media) !== owner) {
+      next.push(clip)
+      continue
+    }
+    let last = at
+    while (
+      last + 1 < pieces.length &&
+      mediaKey(pieces[last + 1].media) === owner
+    )
+      last++
+    const room = ends[last] - clip.start
+    if (last === pieces.length - 1 || clip.out - clip.in <= room + 1e-3) {
+      next.push(clip)
+      continue
+    }
+    if (room < 0.05) {
+      report.dropped.push(clip.id)
+      continue
+    }
+    report.cut.push(clip.id)
+    next.push({
+      ...clip,
+      out: +(clip.in + room).toFixed(3),
+      fadeOut: +Math.max(
+        clip.fadeOut ?? 0,
+        Math.min(PAGE_SOUND_FADE, room / 4),
+      ).toFixed(3),
+    })
+  }
+  doc.audio = next
+  return report
+}
+
+/**
+ * Is this the path a take's OWN recorder gives a page's sound
+ * (`page-sound/voice.mp3`)? On the primary that is where the file is. On
+ * any other media of a film it means the film was joined before a page's
+ * sound came along with its take: the file was never copied, and the path
+ * names the primary's file of that name, or none. Such a stretch is never
+ * placed; joining again brings it.
+ */
+export const isUncarriedPageSound = (file: string | undefined): boolean =>
+  typeof file === 'string' && /^\/?page-sound\//.test(file)
+
+/** What a page played that can be placed: a fetched file, heard somewhere. */
+const heardOf = (
+  list: readonly RecordingPageMedia[] | undefined,
+): RecordingPageMedia[] =>
+  (list ?? []).filter((m) => m.file && m.intervals.length)
+
+/**
+ * The clips for what ONE media's page played (`''` = the primary), placed
+ * through the document's cut as it stands: one per heard stretch, at the
+ * output time of the footage moment it was heard, under that media's ids
+ * (`page-1-1`, or `m1-page-1-1`). A stretch heard over footage the cut no
+ * longer holds places nothing. Pure: the document is only read.
+ */
+export function pageSoundClips(
+  doc: ProjectDoc,
+  media: string,
+  played: readonly RecordingPageMedia[] | undefined,
+): AudioClip[] {
+  const heard = heardOf(played).filter(
+    (m) => media === '' || !isUncarriedPageSound(m.file),
+  )
+  if (!heard.length) return []
+  const pieces = ratedSegments(doc)
+  const clips: AudioClip[] = []
+  heard.forEach((m, i) => {
+    const file = m.file as string
+    const name = file.split('/').pop() || file
+    const length = Math.max(m.duration ?? 0, ...m.intervals.map((iv) => iv.to))
+    m.intervals.forEach((iv, j) => {
+      const start = sourceToOutput(pieces, iv.at, media)
+      if (start === null) return
+      clips.push({
+        id: `${media ? `${media}-` : ''}page-${i + 1}-${j + 1}`,
+        key: file,
+        name,
+        start: +start.toFixed(3),
+        in: iv.from,
+        out: iv.to,
+        duration: +length.toFixed(3),
+        gain: m.volume ?? 1,
+        fadeIn: 0,
+        fadeOut: 0,
+        source: 'page',
+      })
+    })
+  })
+  return clips
 }
 
 /**
@@ -108,49 +262,42 @@ function sourceToOutput(
  * heard stretch is dropped first, or the footage would race ahead of what
  * the page was saying. A stretch with no fetched file (a hosted take, a
  * fetch that failed) places nothing. In place, and returned.
+ *
+ * `media` is what the PRIMARY's page played. Every other media of the
+ * document (a film of several takes) carries its own in its `meta.media`,
+ * and its clips are placed over ITS footage under ids of its own
+ * (`m1-page-1-1`); a clip never plays on into another take's scene
+ * (`holdPageSoundToItsFootage`).
  */
 export function withPageSound(
   doc: ProjectDoc,
   media: readonly RecordingPageMedia[] | undefined,
 ): ProjectDoc {
   const kept = (doc.audio ?? []).filter((a) => a.source !== 'page')
-  const heard = (media ?? []).filter((m) => m.file && m.intervals.length)
-  if (!heard.length) {
-    doc.audio = kept
-    return doc
+  const sources = [
+    { id: '', played: media },
+    ...(doc.media ?? []).map((m) => ({ id: m.id, played: m.meta?.media })),
+  ]
+  for (const src of sources) {
+    const placed = heardOf(src.played).filter(
+      (m) => src.id === '' || !isUncarriedPageSound(m.file),
+    )
+    const spans = placed.flatMap((m) =>
+      m.intervals.map((iv) => ({ in: iv.at, out: iv.at + (iv.to - iv.from) })),
+    )
+    if (!spans.length) continue
+    doc.speed = (doc.speed ?? []).filter(
+      (sp) =>
+        sp.source !== 'auto' ||
+        mediaKey(sp.media) !== src.id ||
+        !spans.some((h) => sp.in < h.out && h.in < sp.out),
+    )
   }
-  const spans = heard.flatMap((m) =>
-    m.intervals.map((iv) => ({ in: iv.at, out: iv.at + (iv.to - iv.from) })),
-  )
-  doc.speed = (doc.speed ?? []).filter(
-    (sp) =>
-      sp.source !== 'auto' ||
-      !!sp.media ||
-      !spans.some((h) => sp.in < h.out && h.in < sp.out),
-  )
-  const pieces = ratedSegments(doc)
-  const clips: AudioClip[] = []
-  heard.forEach((m, i) => {
-    const file = m.file as string
-    const name = file.split('/').pop() || file
-    const length = Math.max(m.duration ?? 0, ...m.intervals.map((iv) => iv.to))
-    m.intervals.forEach((iv, j) => {
-      clips.push({
-        id: `page-${i + 1}-${j + 1}`,
-        key: file,
-        name,
-        start: +sourceToOutput(pieces, iv.at).toFixed(3),
-        in: iv.from,
-        out: iv.to,
-        duration: +length.toFixed(3),
-        gain: m.volume ?? 1,
-        fadeIn: 0,
-        fadeOut: 0,
-        source: 'page',
-      })
-    })
-  })
-  doc.audio = [...kept, ...clips]
+  doc.audio = [
+    ...kept,
+    ...sources.flatMap((src) => pageSoundClips(doc, src.id, src.played)),
+  ]
+  holdPageSoundToItsFootage(doc)
   return doc
 }
 

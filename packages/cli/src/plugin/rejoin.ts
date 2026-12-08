@@ -76,7 +76,13 @@ import {
   segmentOutputExtents,
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
-import { splitSegmentsAtSkips } from '@vosjs/render-core/record'
+import {
+  holdPageSoundToItsFootage,
+  isUncarriedPageSound,
+  pageSoundClips,
+  pageSoundMedia,
+  splitSegmentsAtSkips,
+} from '@vosjs/render-core/record'
 import { UsageError } from './args'
 import { joinDocs } from './join'
 import { isTakeRelativeKey, takeRelativeFile } from './media'
@@ -90,6 +96,23 @@ import type {
 } from '@vosjs/studio-core'
 import type { JoinPart, JoinPlan } from './join'
 import type { ReusedCut } from './reuse'
+
+/**
+ * The media a sound clip belongs to, among `known` media keys (`''` = the
+ * primary): a joined file's own sound (`m1-sound`), or what a take's page
+ * played (`m1-page-1-1`; the primary's is `page-1-1`). Null for a sound of
+ * the whole film (a score, a voice-over), which belongs to no input.
+ */
+export function ownSoundMedia(
+  clip: ProjectDoc['audio'][number],
+  doc: Pick<ProjectDoc, 'media'>,
+  known: ReadonlySet<string>,
+): string | null {
+  const file = /^(.*)-sound$/.exec(clip.id)
+  if (file && known.has(file[1])) return file[1]
+  const page = pageSoundMedia(clip, doc)
+  return page !== null && known.has(page) ? page : null
+}
 
 /** The record a joined take keeps of what it was joined from. */
 export const JOIN_RECORD_NAME = 'join.json'
@@ -693,7 +716,9 @@ export function rejoinDocs(
         newIds.has(keyOf(s)),
       ),
     ]
-    if (next.length) (doc as unknown as Record<string, unknown>)[lane] = next
+    // `zoom` is the one lane a document must carry, empty or not.
+    if (next.length || lane === 'zoom')
+      (doc as unknown as Record<string, unknown>)[lane] = next
     else delete (doc as unknown as Record<string, unknown>)[lane]
   }
 
@@ -863,12 +888,13 @@ export function rejoinDocs(
   if (objects.length) doc.objects = objects
   else delete doc.objects
 
-  // Sound: a media's own clip follows its media; a film-wide one keeps its seconds.
+  // Sound: a media's own clip follows its media; a film-wide one keeps its
+  // seconds. A media's own is a joined file's sound (`m1-sound`) or what a
+  // take's page played (`m1-page-1-1`, and the primary's `page-1-1`).
   const allPrev = new Set([...dropped, ...kept])
   const audio: ProjectDoc['audio'] = []
   for (const a of prev.audio) {
-    const m = /^(.*)-sound$/.exec(a.id)
-    const k = m && allPrev.has(m[1]) ? m[1] : null
+    const k = ownSoundMedia(a, prev, allPrev)
     if (k === null) {
       audio.push(a)
       continue
@@ -886,7 +912,9 @@ export function rejoinDocs(
     }
     const t = follow(a.start)
     if (t === null) {
-      lose(k, 'sound', a.id)
+      // The primary is never dropped: its clip stays where it was.
+      if (k === '') audio.push(a)
+      else lose(k, 'sound', a.id)
       continue
     }
     if (t !== a.start) report.shifted.push(a.id)
@@ -899,6 +927,52 @@ export function rejoinDocs(
     audio.push(d ? { ...a, start: round3(a.start + d) } : a)
   }
   doc.audio = audio
+  // A re-recorded take's page played its sound at new moments: its clips
+  // are placed from what the new recording heard, through its re-timed cut.
+  for (const r of redoByOld.values())
+    for (const m of doc.media ?? []) {
+      if (argOf.get(m.id) !== r.i) continue
+      doc.audio.push(...pageSoundClips(doc, m.id, m.meta?.media))
+    }
+  // A kept input joined before a page's sound came along with its take: its
+  // media still names the sound at the INPUT's own path, the file was never
+  // copied, and it has no clip. The input is here, so its sound is brought
+  // now, placed through its cut as edited.
+  const lateFiles = new Set<string>()
+  doc.media = (doc.media ?? []).map((m) => {
+    const f = freshMedia.get(m.id)
+    if (
+      !f ||
+      !kept.has(m.id) ||
+      newIds.has(m.id) ||
+      redoTo.has(m.id) ||
+      !(m.meta?.media ?? []).some((x) => isUncarriedPageSound(x.file))
+    )
+      return m
+    const next = { ...m, meta: { ...m.meta, media: f.meta?.media } }
+    const clips = pageSoundClips(doc, m.id, f.meta?.media)
+    if (clips.length) {
+      doc.audio.push(...clips)
+      for (const c of clips) lateFiles.add(c.key)
+      const label = inputs[argOf.get(m.id) ?? -1]?.part.label ?? `media ${m.id}`
+      report.notes.push(
+        `${label}: the sound its page played is brought now, as ${clips.map((c) => c.id).join(', ')} (it was joined before a page's sound came along with its take)`,
+      )
+    }
+    return next
+  })
+  if (!doc.media.length) delete doc.media
+  // And no page's sound plays on into another input's scene, now that the
+  // cut is what it is.
+  const held = holdPageSoundToItsFootage(doc)
+  if (held.cut.length)
+    report.notes.push(
+      `page sound ${held.cut.join(', ')} now stop${held.cut.length === 1 ? 's' : ''} where ${held.cut.length === 1 ? 'its' : 'their'} footage ends and the next input starts`,
+    )
+  if (held.dropped.length)
+    report.notes.push(
+      `page sound ${held.dropped.join(', ')} left out: ${held.dropped.length === 1 ? 'it starts' : 'they start'} as ${held.dropped.length === 1 ? 'its' : 'their'} footage ends`,
+    )
 
   // The cover moment, an output second the author chose.
   if (typeof prev.still === 'number') {
@@ -1000,7 +1074,9 @@ export function rejoinDocs(
     })
   }
   if (Math.abs(newFootage - prevFootage) > 1e-3) {
-    const film = doc.audio.filter((a) => !/-sound$/.test(a.id))
+    const film = doc.audio.filter(
+      (a) => a.source !== 'page' && !/-sound$/.test(a.id),
+    )
     if (film.length)
       report.notes.push(
         `the footage now runs ${newFootage.toFixed(2)} s (was ${prevFootage.toFixed(2)} s); ${film.map((a) => a.id).join(', ')} kept ${film.length === 1 ? 'its' : 'their'} seconds (vos score places a score again)`,
@@ -1013,8 +1089,10 @@ export function rejoinDocs(
   const notes = fresh.notes.filter((n) =>
     newLabels.some((l) => n.startsWith(`${l}:`)),
   )
-  const copies = fresh.copies.filter((c) =>
-    [...newIds, ...redoTo].some((k) => k !== '' && c.to.startsWith(`${k}/`)),
+  const copies = fresh.copies.filter(
+    (c) =>
+      lateFiles.has(c.to) ||
+      [...newIds, ...redoTo].some((k) => k !== '' && c.to.startsWith(`${k}/`)),
   )
   return {
     plan: {

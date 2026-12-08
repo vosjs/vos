@@ -12,6 +12,11 @@
  * is tagged with its media and renamed `<id>-…`, and its layers move to
  * where its footage now starts (a layer about one of its steps is anchored
  * to that step instead, so it keeps its moment whatever the cut does).
+ * The sound an input's PAGE played is part of what its footage is, so it
+ * comes along with it (`<id>-page-…`, its files under `<id>/`), and stops
+ * where that input's footage gives way to the next; the sound someone
+ * ADDED to a later input (a score, a voice-over) stays behind, since the
+ * film's added sound is the first input's.
  * Only the last input keeps its ENDING (the layers that start after its
  * footage); anyone else's would land over the next clip, so it is dropped
  * and named. A
@@ -47,10 +52,16 @@ import {
   segmentOutputExtents,
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
+import {
+  holdPageSoundToItsFootage,
+  pageSoundMedia,
+  withPageSound,
+} from '@vosjs/render-core/record'
 import { localFile } from '../programAssets'
 import { UsageError, parseArgs, strFlag } from './args'
 import { copyRecording, probeVideoFile } from './ingest'
 import {
+  docAudioRefs,
   docMediaRefs,
   docObjectRefs,
   docOverlayRefs,
@@ -58,7 +69,7 @@ import {
   sourceSidecarRefs,
   takeRelativeFile,
 } from './media'
-import { EXIT_ERROR, EXIT_OK, createReporter } from './output'
+import { EXIT_OK, createReporter } from './output'
 import { loudnessFact, measureTrack } from './score'
 import { landStepCaptions, raisedLine } from './stepCaptions'
 import { publicScript } from './takeScript'
@@ -78,6 +89,7 @@ import type { RejoinInput } from './rejoin'
 import { loadTake, writeJson } from './take'
 import { lintDoc } from './validateDoc'
 import type {
+  AudioClip,
   OverlayClip,
   Media,
   MediaFrame,
@@ -309,7 +321,11 @@ export function joinDocs(
     pid: string
     firstSegment: number
     mapMedia: (k: string | undefined) => string
+    /** The sound its page played, its files already under `<id>/`. */
+    pageSound: AudioClip[]
   }[] = []
+  /** The inputs whose --mute left something out. */
+  const silenced = new Set<JoinPart>()
 
   for (const part of rest) {
     // One vocabulary first: a legacy end card is clips, a hold a freeze.
@@ -330,9 +346,38 @@ export function joinDocs(
     joined.push({ label: part.label, id: pid })
     actions.set(pid, part.actions)
 
+    // The sound its page played is its footage's own, so it comes along
+    // (placed below, once the cut says where its footage starts). Its
+    // files land under `<id>/` like the rest. What the recording says was
+    // heard (`meta.media`) points at the copied file, so a later `vos plan`
+    // places the same clips again; a stretch whose clip is not brought
+    // (deleted in the input, or muted here) keeps no file, so a plan never
+    // brings back what the cut left out.
+    const heard = part.file ? [] : d.audio.filter((a) => a.source === 'page')
+    if (heard.length && part.mute) silenced.add(part)
+    const pageSound = part.mute ? [] : heard.map((a) => ({ ...a }))
+    const soundHome = new Map<string, string>()
+    for (const ref of docAudioRefs({ audio: pageSound })) {
+      const file = takeRelativeFile(ref.key)
+      const to = prefixed(pid, ref.key)
+      copy({ from: join(part.dir, file), to, base: part.dir })
+      soundHome.set(file, to)
+      ref.set(to)
+    }
+    for (const meta of [d.source.meta, ...(d.media ?? []).map((m) => m.meta)]) {
+      if (!meta?.media) continue
+      meta.media = meta.media.map((m) => {
+        if (!m.file) return m
+        const to = soundHome.get(takeRelativeFile(m.file))
+        if (to) return { ...m, file: to }
+        const { file: _left, ...rest } = m
+        return rest
+      })
+    }
+
     // Its files, under `<id>/`: the footage and its sidecars, its other
-    // media, and the files its layers and props name. Its frame and its
-    // sound are the primary's business and are not brought.
+    // media, and the files its layers and props name. Its frame and the
+    // sound added to it are the primary's business and are not brought.
     if (part.file) {
       const to = `${pid}/recording.${part.file.ext}`
       copy({ from: part.file.path, to, remux: part.file.ext })
@@ -419,18 +464,19 @@ export function joinDocs(
       doc.freeze = [...(doc.freeze ?? []), ...d.freeze.map(tag)]
     if (d.rejected?.length)
       doc.rejected = [...(doc.rejected ?? []), ...d.rejected.map(tag)]
-    if (d.audio.length)
+    const added = d.audio.length - heard.length
+    if (added)
       notes.push(
-        `${part.label}: its ${d.audio.length} sound clip${d.audio.length === 1 ? '' : 's'} stay behind (the film's sound is the first input's; add a score with vos score)`,
+        `${part.label}: its ${added} added sound clip${added === 1 ? '' : 's'} stay behind (the film's added sound is the first input's; add a score with vos score)`,
       )
-    placed.push({ part, d, pid, firstSegment: at, mapMedia })
+    placed.push({ part, d, pid, firstSegment: at, mapMedia, pageSound })
   }
   if (media.length) doc.media = media
 
   // The layers: each later input's move to where its footage now starts,
   // or keep their step through an anchor.
   const extents = segmentOutputExtents(doc)
-  for (const { part, d, pid, firstSegment, mapMedia } of placed) {
+  for (const { part, d, pid, firstSegment, mapMedia, pageSound } of placed) {
     const offset = extents[firstSegment]?.start ?? 0
     const ownPieces = ratedSegments(d)
     const ns = (id: string) => `${pid}-${id}`
@@ -474,10 +520,32 @@ export function joinDocs(
       notes.push(
         `${part.label}: ${dropped} pinned layer${dropped === 1 ? '' : 's'} kept ${dropped === 1 ? 'its' : 'their'} time and lost the pin (a pin places a layer on the first input's footage only)`,
       )
+    // The sound its page played, where its footage now plays. A clip is
+    // named for the media whose page it was heard on (`m1-page-1-1`),
+    // which is how a plan, a re-join and the cut at a scene's end know
+    // whose it is.
+    const brought: string[] = []
+    for (const a of pageSound) {
+      const was = pageSoundMedia(a, d) ?? ''
+      const mid = was === '' ? pid : mapMedia(was)
+      const own = was === '' ? a.id : a.id.slice(was.length + 1)
+      const id = `${mid}-${own.startsWith('page-') ? own : `page-${own}`}`
+      owners.set(id, mid)
+      brought.push(id)
+      doc.audio = [...doc.audio, { ...a, id, start: round3(a.start + offset) }]
+    }
+    if (brought.length)
+      notes.push(
+        `${part.label}: the sound its page played comes along as audio clip${brought.length === 1 ? '' : 's'} ${brought.join(', ')} (--mute ${part.label} to leave it out)`,
+      )
+    else if (silenced.has(part))
+      notes.push(
+        `${part.label}: the sound its page played is left out (--mute)`,
+      )
     // A plain file's own sound is part of what it is: a media plays its
     // picture only, so the sound rides the take's audio, keyed to the copied
     // file, starting where the file now plays, trimmed to its clip, with a
-    // short fade at each end. A take's added sound is its own choice and
+    // short fade at each end. A take's ADDED sound is its own choice and
     // stays behind (above).
     if (part.file?.hasAudio) {
       const seg = segs0(d)
@@ -521,10 +589,33 @@ export function joinDocs(
     }
   }
   for (const part of rest)
-    if (part.mute && !part.file?.hasAudio)
+    if (part.mute && !part.file?.hasAudio && !silenced.has(part))
       notes.push(
-        `${part.label}: --mute leaves nothing out (${part.file ? 'the file carries no sound' : "a take's own footage sound is its recording's; its added sound stays behind anyway"})`,
+        `${part.label}: --mute leaves nothing out (${part.file ? 'the file carries no sound' : 'its page played no sound, and its added sound stays behind anyway'})`,
       )
+  // A page's sound stops where its footage gives way to the next input's:
+  // the first input's too, whose page may have gone on playing past its
+  // last kept second.
+  const labelOf = (id: string): string => {
+    const a = doc.audio.find((c) => c.id === id)
+    const k = (a && pageSoundMedia(a, doc)) || ''
+    const top = joined.find(
+      (j, i) => j.id === k || Object.values(ids[i + 1]?.sub ?? {}).includes(k),
+    )
+    return top?.label ?? first.label
+  }
+  const before = new Map(doc.audio.map((a) => [a.id, labelOf(a.id)]))
+  const held = holdPageSoundToItsFootage(doc)
+  for (const id of held.cut) {
+    const a = doc.audio.find((c) => c.id === id)!
+    notes.push(
+      `${before.get(id)}: its page's sound ${id} stops at ${round3(a.start + (a.out - a.in)).toFixed(2)}s, where its footage ends and the next input starts`,
+    )
+  }
+  for (const id of held.dropped)
+    notes.push(
+      `${before.get(id)}: its page's sound ${id} is left out (it starts as its footage ends)`,
+    )
   if (first.mute)
     notes.push(
       `${first.label}: --mute leaves nothing out (the first input's sound is the film's own)`,
@@ -579,16 +670,21 @@ async function readPart(arg: string): Promise<JoinPart> {
         `${arg}: not a take directory (no meta.json); a video file is joined by its path`,
       )
     const take = await loadTake(path)
+    // A take never planned has no clips for what its page played: place
+    // them, as its plan would have.
     const doc =
       take.doc ??
-      projectFromArtifact(
-        {
-          videoKey: take.paths.recordingName,
-          cursor: take.cursor,
-          meta: take.meta,
-        },
-        take.paths.recordingName,
-      ).doc
+      withPageSound(
+        projectFromArtifact(
+          {
+            videoKey: take.paths.recordingName,
+            cursor: take.cursor,
+            meta: take.meta,
+          },
+          take.paths.recordingName,
+        ).doc,
+        take.meta.media,
+      )
     return { label: arg, kind: 'take', doc, dir: path, actions: take.actions }
   }
   const probed = await probeVideoFile(path)
@@ -737,10 +833,10 @@ export async function cmdJoin(argv: string[]): Promise<number> {
   // The result must validate before a byte is written.
   const lint = lintDoc(plan.doc)
   if (lint.problems.length) {
-    r.log(
+    // Thrown, so the reason is said under --json too (a log line is not).
+    throw new Error(
       `the joined document does not validate:\n  ${lint.problems.join('\n  ')}`,
     )
-    return EXIT_ERROR
   }
   // Every file a document names sits in its own take directory or below
   // (a fetched document is not trusted with the disk), and is there.
