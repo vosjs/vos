@@ -343,7 +343,10 @@ export type {
   StudioAudioPlan,
 } from './lower/audioPlan'
 export type { StudioEntry } from './lower/studioEntry'
-export type { LoweredZoomSpan } from './lower/lowerToComposition'
+export type {
+  LoweredTiltSpan,
+  LoweredZoomSpan,
+} from './lower/lowerToComposition'
 export type { MotionKey } from './lower/lowerToComposition'
 export {
   PIN_GAP,
@@ -579,6 +582,7 @@ export {
 } from './text3d'
 export type { BakedText3dAsset, BakedText3dMaterial } from './text3d'
 export {
+  FOLLOW_PATH_LAG,
   FOLLOW_RECENTER,
   FOLLOW_SAFE_RATIO,
   followFocusEvents,
@@ -592,6 +596,8 @@ export {
   cursorIdleFade,
 } from './lower/cursorIdle'
 export type { CursorFadeKey, CursorIdleOptions } from './lower/cursorIdle'
+export { cursorSpot, cursorTrip, TRIP_REST_MIN } from './lower/cursorTrip'
+export type { CursorTrip } from './lower/cursorTrip'
 export { CURSOR_OFF_FADE, cursorOffAlpha } from './lower/cursorOff'
 export {
   CLICK_FX_PRE,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { lerpArray, sample } from '@vosjs/timeline'
 import type { KeyframeTrack } from '@vosjs/timeline'
 import { computeCardLayout } from '../layout'
-import { followFocusEvents } from '../lower/cursorFollow'
+import { FOLLOW_PATH_LAG, followFocusEvents } from '../lower/cursorFollow'
 import { lowerToComposition } from '../lower/lowerToComposition'
 import {
   DRAG_MIN_TRAVEL_FRAC,
@@ -125,7 +125,7 @@ describe('the follow through a drag', () => {
     focusMode: 'auto',
   }
 
-  it('bakes a path sample every step through the press and none after the release', () => {
+  it('bakes a path sample every step through the press, behind the pointer, and comes to rest where it did', () => {
     const { events } = followFocusEvents(
       span,
       sliderDrag(),
@@ -136,9 +136,23 @@ describe('the follow through a drag', () => {
       },
     )
     const path = events.filter((e) => e.path)
-    expect(path.length).toBe(11) // 2.0 .. 3.0 at 0.1 s
+    // 2.0 .. 3.1 at 0.1 s, and the release plus the lag.
+    expect(path.length).toBe(13)
     expect(path[0].t).toBeCloseTo(2, 3)
-    expect(path[path.length - 1].t).toBeCloseTo(3, 3)
+    expect(path[path.length - 1].t).toBeCloseTo(3 + FOLLOW_PATH_LAG, 3)
+    // It starts on the pressed point, never back along the way there.
+    expect(path[0].cx).toBeCloseTo(span.cx, 3)
+    // Half way through the drag the pointer is half way along; the path is
+    // behind it, by about the lag's share of the travel.
+    const mid = path.find((e) => Math.abs(e.t - 2.5) < 1e-6)!
+    const pointerMid = (900 + 175) / W
+    expect(mid.cx).toBeLessThan(pointerMid - 0.01)
+    expect(mid.cx).toBeGreaterThan(pointerMid - 0.06)
+    // And it ends where the pointer was let go.
+    const first = path[0].cx
+    const whole = path[path.length - 1].cx - first
+    const sawEnd = path.find((e) => Math.abs(e.t - 3) < 1e-6)!
+    expect(sawEnd.cx - first).toBeLessThan(whole - 1e-4)
     // The focus travels with the pointer: monotonic in x, still in y.
     for (let i = 1; i < path.length; i++) {
       expect(path[i].cx).toBeGreaterThanOrEqual(path[i - 1].cx - 1e-9)

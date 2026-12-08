@@ -116,6 +116,7 @@ import { followFocusEvents } from './cursorFollow'
 import { pinPlacement, pinReferent } from './pin'
 import { layerStart, placedOverlays, resolveOverlayAnchors } from './anchor'
 import { cursorIdleFade } from './cursorIdle'
+import { cursorSpot, cursorTrip } from './cursorTrip'
 import { CURSOR_OFF_CODE } from './cursorOff'
 import {
   cameraRestWindows,
@@ -165,10 +166,11 @@ import type {
   AudioClip,
   CamPoseSpan,
   CamStyle,
+  CursorTrack,
+  FootageMatte,
   ObjectClip,
   OverlayClip,
   ProjectDoc,
-  FootageMatte,
   RecordingMeta,
   Rect,
   TiltSpan,
@@ -402,6 +404,19 @@ function trackEmitter(): {
  * seam that no transition speed could slow. It never leaves before the
  * outgoing state has landed (`arrived`), and when even that leaves too
  * little room it spills into the next span, never past `latest`.
+ *
+ * A transition that goes where the cursor is going WAITS FOR THE CURSOR
+ * (`left`): it never leaves before the cursor has set off, so the cursor
+ * moves first and the camera follows it, where a pan timed from the next
+ * span alone slid the frame to an empty part of the page and the cursor
+ * walked in afterwards. It leaves `wait` after the cursor, and it has
+ * landed by `by` (the press the cursor is travelling to): the order is
+ * never bought by arriving late. A trip too short for the transition
+ * SQUEEZES it, down to `min` and no further: a hand that
+ * flicks to a button a moment before pressing it gets a transition that
+ * leaves before it by the shortfall, since a slow style's pan drawn in a
+ * fifth of its time is a whip. Without `left` the window is the one it
+ * always was, float for float.
  */
 export function connectedWindow(o: {
   /** When the outgoing span's state was reached (its hold begins). */
@@ -416,11 +431,54 @@ export function connectedWindow(o: {
   dur: number
   /** The shortest transition drawn (0 keeps an instant jump a jump). */
   floor: number
+  /** When the cursor set off for the next state (output seconds). */
+  left?: number
+  /** How long after the cursor the transition leaves, room allowing. */
+  wait?: number
+  /** The press the cursor is travelling to: landed by it. */
+  by?: number
+  /** The shortest a waiting transition is squeezed to (at least `floor`). */
+  min?: number
+  /**
+   * With `left` and no `by`: the latest such a pan may land, past the usual
+   * spill, when the cursor set off late (the next span's end less a floor).
+   */
+  end?: number
 }): { start: number; land: number } {
-  const start = Math.max(o.arrived, Math.min(o.tOut, o.landBy - o.dur))
+  const base = Math.max(o.arrived, Math.min(o.tOut, o.landBy - o.dur))
+  if (o.left === undefined) {
+    const land = Math.max(
+      base + o.floor,
+      Math.min(base + o.dur, Math.max(o.latest, o.landBy)),
+    )
+    return { start: base, land }
+  }
+  const spill = Math.max(o.latest, o.landBy)
+  const least = Math.min(
+    Math.max(o.floor, o.min ?? 0),
+    Math.max(o.floor, o.dur),
+  )
+  // With no press to land by, the cursor's own arrival is the mark: a
+  // cursor that set off late into a span it only rests in is still followed,
+  // as far past the usual spill as `end` allows.
+  const cap =
+    o.by ??
+    Math.max(spill, Math.min(o.left + (o.wait ?? 0) + least, o.end ?? spill))
+  // After the cursor by `wait`. A trip too short for the full duration
+  // squeezes the transition and keeps the wait (the cursor drawn is the
+  // smoothed one, which trails the track, so a transition that leaves with
+  // the track is seen to leave first); only a trip shorter than the squeeze
+  // allows starts it sooner.
+  const start = Math.max(base, Math.min(o.left + (o.wait ?? 0), cap - least))
+  // Landed by the cap. With no room before it (the outgoing state only
+  // just landed) the transition spills as it always did, never squeezed
+  // under its least.
   const land = Math.max(
     start + o.floor,
-    Math.min(start + o.dur, Math.max(o.latest, o.landBy)),
+    Math.min(
+      Math.max(start + least, Math.min(start + o.dur, cap)),
+      Math.max(cap, spill),
+    ),
   )
   return { start, land }
 }
@@ -534,9 +592,94 @@ function spansInOutputOrder<
  * time, so they never straddle a cut; keyframe times are strictly increasing
  * (dense spans compress rather than reorder).
  */
-/** A span enriched by the lowering with baked cursor-follow recenters. */
+/**
+ * A span enriched by the lowering with what it read off the cursor track:
+ * the baked cursor-follow recenters, and the trip the cursor made to it.
+ */
 export interface LoweredZoomSpan extends ZoomSpan {
   followEvents?: FollowEvent[]
+  /**
+   * The cursor's trip to this span, SOURCE seconds of the span's media:
+   * when it set off (`left`) and, when the span holds a press, that press
+   * (`by`). A pan INTO this span waits for the first and has landed by the
+   * second. Absent when the track cannot say (no cursor, or it never
+   * travelled here): the pan keeps the timing the spans alone give it.
+   */
+  aim?: { left: number; by?: number }
+}
+
+/** A tilt span as the lowering hands it to its track: with its cursor's trip. */
+export type LoweredTiltSpan = TiltSpan & { aim?: LoweredZoomSpan['aim'] }
+
+/** The presses between two SOURCE seconds, in order. */
+function pressesBetween(cursor: CursorTrack, a: number, b: number): number[] {
+  return cursor
+    .filter(
+      (e) =>
+        e.type === 'down' && e.t / 1000 >= a - 1e-6 && e.t / 1000 <= b + 1e-6,
+    )
+    .map((e) => e.t / 1000)
+    .sort((x, y) => x - y)
+}
+
+/**
+ * The trip the cursor made to a span from the one before it: to its first
+ * press when it holds one, else to where the cursor is at the span's middle
+ * (a hover the planner found by its rest, a field already clicked into),
+ * from where it last pressed in the span before (or stood at its middle).
+ *
+ * A span opens `lead` before its press, and one clipped by the span before
+ * it opens later than that, after its own press: the press is still its
+ * own, so the search starts `lead` before the span does.
+ */
+function spanAim(
+  z: { in: number; out: number },
+  prev: { in: number; out: number } | undefined,
+  cursor: CursorTrack,
+  space: { w: number; h: number },
+  lead: number,
+): LoweredZoomSpan['aim'] {
+  if (!cursor.length || !prev) return undefined
+  const press = pressesBetween(
+    cursor,
+    Math.max(prev.in, z.in - lead),
+    z.out,
+  ).at(0)
+  const at = press ?? (z.in + z.out) / 2
+  // Where it came from: its last press in the span before that is not the
+  // one this span is for.
+  const before = pressesBetween(cursor, prev.in, prev.out)
+    .filter((t) => t < at - 1e-6)
+    .at(-1)
+  const from = cursorSpot(
+    cursor,
+    before ?? Math.min((prev.in + prev.out) / 2, at),
+  )
+  if (!from) return undefined
+  const trip = cursorTrip(cursor, space, at, from)
+  if (!trip) return undefined
+  return press !== undefined
+    ? { left: trip.left, by: press }
+    : { left: trip.left }
+}
+
+/**
+ * Where a moment of a span's media plays nearest to that span's start: a
+ * trip's departure and its press lie before or just inside the span, and on
+ * a cut that replays seconds each pass reads its own. Null when the cut
+ * leaves the moment out (the cursor then appears at the cut, and no trip is
+ * seen).
+ */
+function momentNear(
+  segments: Segment[],
+  t: number,
+  media: string | undefined,
+  near: number,
+): number | null {
+  let best: number | null = null
+  for (const o of momentOutputs(segments, t, media))
+    if (best === null || Math.abs(o - near) < Math.abs(best - near)) best = o
+  return best
 }
 
 export function zoomTrackFromDoc(
@@ -608,6 +751,17 @@ export function zoomTrackFromDoc(
     // span is short the pan borrows the end of this hold, so the follow
     // recenters and the drift below stop where it begins.
     const next = mapped.at(i + 1)
+    // The cursor's trip to the next span, on the output clock: the pan
+    // waits for it to set off, and has landed by its press.
+    const aim = next?.z.aim
+    const left =
+      next && aim
+        ? momentNear(segments, aim.left, next.z.media, next.tIn)
+        : null
+    const by =
+      next && aim?.by !== undefined
+        ? momentNear(segments, aim.by, next.z.media, next.tIn)
+        : null
     const pan =
       next &&
       next.tIn - tOut <= style.chainGap &&
@@ -621,6 +775,18 @@ export function zoomTrackFromDoc(
             latest: spillLimit(next.tIn, next.tOut),
             dur: style.pan * transitionMult(next.z.transition),
             floor: RAMP_FLOOR,
+            ...(left !== null && left < next.tOut
+              ? {
+                  left,
+                  wait: style.panWait,
+                  min:
+                    style.pan *
+                    transitionMult(next.z.transition) *
+                    style.panSqueeze,
+                  end: next.tOut - RAMP_FLOOR,
+                  ...(by !== null && by > left ? { by } : {}),
+                }
+              : {}),
           })
         : null
     const holdEnd = pan ? pan.start : tOut
@@ -657,8 +823,33 @@ export function zoomTrackFromDoc(
         }
       } else {
         inPath = false
-        push(eOut, cur, 'none')
-        push(Math.min(eOut + style.followRecenter, holdEnd), next, panEase)
+        // It leaves the style's wait after the moment that asks for it, as
+        // a pan does: the pointer drawn is the smoothed one, which trails
+        // the track, so a glide level with the track is seen to leave
+        // first. The wait never costs the glide its length (it gives way
+        // when the hold ends sooner), and the glide has landed by the press
+        // the pointer is on its way to when it can: it gives up the wait
+        // first, then is squeezed as a pan is, and never leaves before it
+        // is asked for.
+        let from = Math.min(
+          eOut + style.panWait,
+          Math.max(eOut, holdEnd - style.followRecenter),
+        )
+        let land = Math.min(from + style.followRecenter, holdEnd)
+        const by =
+          e.by === undefined
+            ? null
+            : followEventOutput(segments, e.by, z.media, tIn, holdEnd)
+        if (by !== null && by < land) {
+          const least = Math.max(
+            RAMP_FLOOR,
+            style.followRecenter * style.panSqueeze,
+          )
+          from = Math.max(eOut, Math.min(from, by - least))
+          land = Math.min(Math.max(by, from + least), holdEnd)
+        }
+        push(from, cur, 'none')
+        push(land, next, panEase)
       }
       cur = next
     }
@@ -770,7 +961,7 @@ function sameVec(a: number[], b: number[]): boolean {
  * increasing (dense spans compress rather than reorder).
  */
 export function tiltTrackFromDoc(
-  tilt: TiltSpan[],
+  tilt: LoweredTiltSpan[],
   segments: Segment[],
   // Motion overrides from the camera style's tilt personality —
   // absent fields fall back to the TILT_* constants, so a bare call keeps
@@ -780,6 +971,14 @@ export function tiltTrackFromDoc(
     rampOut?: number
     chainGap?: number
     pan?: number
+    /**
+     * The zoom pan's wait and squeeze (`panWait`, `panSqueeze`): with them
+     * a swing into a span that carries its cursor's trip (`aim`) waits and
+     * lands as the zoom's pan does, so a lean still lands with its zoom.
+     * Absent, a swing keeps the timing the spans alone give it.
+     */
+    wait?: number
+    squeeze?: number
   } = {},
   opts: TrackOptions = {},
 ): KeyframeTrack<number[]> {
@@ -821,6 +1020,15 @@ export function tiltTrackFromDoc(
     // this hold (connectedWindow). The swing is the next span's arrival,
     // so its transition speed governs.
     const next = mapped.at(i + 1)
+    const aim = motion.wait === undefined ? undefined : next?.z.aim
+    const left =
+      next && aim
+        ? momentNear(segments, aim.left, next.z.media, next.tIn)
+        : null
+    const by =
+      next && aim?.by !== undefined
+        ? momentNear(segments, aim.by, next.z.media, next.tIn)
+        : null
     const swing =
       next &&
       next.tIn - tOut <= chainGap &&
@@ -832,6 +1040,18 @@ export function tiltTrackFromDoc(
             latest: spillLimit(next.tIn, next.tOut),
             dur: panDur * transitionMult(next.z.transition),
             floor: RAMP_FLOOR,
+            ...(left !== null && left < next.tOut
+              ? {
+                  left,
+                  wait: motion.wait,
+                  min:
+                    panDur *
+                    transitionMult(next.z.transition) *
+                    (motion.squeeze ?? 1),
+                  end: next.tOut - RAMP_FLOOR,
+                  ...(by !== null && by > left ? { by } : {}),
+                }
+              : {}),
           })
         : null
 
@@ -3802,9 +4022,34 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
             TILT_SPAN_MIN,
           )
         : []
+      // Each span's cursor trip, read as a zoom span's is: the swing into
+      // it waits for the cursor and lands by its press, with its zoom.
+      const aimed: LoweredTiltSpan[] = tilts.map((z, i, all) => {
+        let prev: TiltSpan | undefined
+        for (let b = i - 1; b >= 0 && !prev; b--)
+          if ((all[b].media ?? '') === (z.media ?? '')) prev = all[b]
+        const src = mediaSource(doc, z.media) ?? doc.source
+        const aim = spanAim(
+          z,
+          prev,
+          src.cursor,
+          { w: src.meta.width, h: src.meta.height },
+          zoomStyle.lead,
+        )
+        return aim ? { ...z, aim } : z
+      })
       const spans = tilts.length
         ? (opts: TrackOptions) =>
-            tiltTrackFromDoc(tilts, rated, zoomStyle.tilt, opts)
+            tiltTrackFromDoc(
+              aimed,
+              rated,
+              {
+                ...zoomStyle.tilt,
+                wait: zoomStyle.panWait,
+                squeeze: zoomStyle.panSqueeze,
+              },
+              opts,
+            )
         : () => undefined
       const track = withEntrance(head, spans, transitions)
       return track ? { tiltTrack: track } : {}
@@ -3906,9 +4151,20 @@ function loweredZoomSpans(
     rated,
     transitions,
     ZOOM_SPAN_MIN,
-  ).map((z) => {
+  ).map((z, i, all) => {
     const src = mediaSource(doc, z.media) ?? doc.source
     const card = cardOf(z.media)
+    // The span of this media the camera comes from, when there is one.
+    let prev: ZoomSpan | undefined
+    for (let b = i - 1; b >= 0 && !prev; b--)
+      if ((all[b].media ?? '') === (z.media ?? '')) prev = all[b]
+    const aim = spanAim(
+      z,
+      prev,
+      src.cursor,
+      { w: src.meta.width, h: src.meta.height },
+      zoomStyle.lead,
+    )
     if (z.focusMode === 'auto') {
       // The pointer the camera follows is the one recorded with the span's
       // own media (another media's cursor is another recording's hand),
@@ -3926,10 +4182,17 @@ function loweredZoomSpans(
         },
       )
       if (f.entry)
-        return { ...z, cx: f.entry.cx, cy: f.entry.cy, followEvents: f.events }
+        return {
+          ...z,
+          cx: f.entry.cx,
+          cy: f.entry.cy,
+          followEvents: f.events,
+          aim,
+        }
     }
     return {
       ...z,
+      aim,
       // A span placed on screen is the author's composition: no cover band.
       ...clampFocus(
         z.cx,
