@@ -480,6 +480,10 @@ describe('vos join --keep-edits and page sound', () => {
     )
     const report = done().keptEdits!
     expect(report.rerecorded).toMatchObject([{ from: 'm1', id: 'm2' }])
+    // Said as replaced, never as a sound that only went away.
+    expect(report.rerecorded[0]!.flagged).toEqual([
+      "sound m1-page-1-1: the old recording's page sound; the new recording's takes its place, as m2-page-1-1",
+    ])
     const doc = await readDoc(out)
     expect(sound(doc)).toEqual([
       ['m2-page-1-1', 'm2/page-sound/voice.mp3', 7.6, 2.5, 'page'],

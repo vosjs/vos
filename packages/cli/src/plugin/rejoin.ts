@@ -893,6 +893,8 @@ export function rejoinDocs(
   // take's page played (`m1-page-1-1`, and the primary's `page-1-1`).
   const allPrev = new Set([...dropped, ...kept])
   const audio: ProjectDoc['audio'] = []
+  /** a re-recorded input's old page-sound clips, by its old media key */
+  const oldPageSound = new Map<string, string[]>()
   for (const a of prev.audio) {
     const k = ownSoundMedia(a, prev, allPrev)
     if (k === null) {
@@ -901,9 +903,16 @@ export function rejoinDocs(
     }
     const r = redoByOld.get(k)
     if (r) {
-      r.entry.flagged.push(
-        `sound ${a.id}: it was the old recording's own sound; dropped`,
-      )
+      // What the old recording's page played is answered below, once the
+      // new recording's own is placed: it is replaced, or there is none.
+      if (a.source === 'page') {
+        const was = oldPageSound.get(k) ?? []
+        was.push(a.id)
+        oldPageSound.set(k, was)
+      } else
+        r.entry.flagged.push(
+          `sound ${a.id}: it was the old recording's own sound; dropped`,
+        )
       continue
     }
     if (dropped.has(k)) {
@@ -929,11 +938,28 @@ export function rejoinDocs(
   doc.audio = audio
   // A re-recorded take's page played its sound at new moments: its clips
   // are placed from what the new recording heard, through its re-timed cut.
-  for (const r of redoByOld.values())
+  for (const [oldKey, r] of redoByOld) {
+    const placed: string[] = []
     for (const m of doc.media ?? []) {
       if (argOf.get(m.id) !== r.i) continue
-      doc.audio.push(...pageSoundClips(doc, m.id, m.meta?.media))
+      const clips = pageSoundClips(doc, m.id, m.meta?.media)
+      doc.audio.push(...clips)
+      placed.push(...clips.map((c) => c.id))
     }
+    const was = oldPageSound.get(oldKey) ?? []
+    if (was.length && placed.length)
+      r.entry.flagged.push(
+        `sound ${was.join(', ')}: the old recording's page sound; the new recording's takes its place, as ${placed.join(', ')}`,
+      )
+    else if (was.length)
+      r.entry.flagged.push(
+        `sound ${was.join(', ')}: the old recording's page sound, and the new recording's page played none; dropped`,
+      )
+    else if (placed.length)
+      r.entry.flagged.push(
+        `sound ${placed.join(', ')}: what the new recording's page played, placed where it played`,
+      )
+  }
   // A kept input joined before a page's sound came along with its take: its
   // media still names the sound at the INPUT's own path, the file was never
   // copied, and it has no clip. The input is here, so its sound is brought
