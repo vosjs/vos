@@ -1,5 +1,29 @@
 # @vosjs/cli
 
+## 0.103.0
+
+### Minor Changes
+
+- ed49b1c: `vos login` outlives the command that started it, and says how long its code lasts. A coding agent's shell stops a command that blocks for long, so the login died with the only copy of its poll secret while the person was still reading the code; run again it made a new code, and the approval of the first was lost. The pending sign-in is now kept beside the credentials (the same directory and permissions, removed when the sign-in ends, never printed), so a `vos login` that was stopped goes on with the same code when run again, asks the platform for no new one, and lands at once when the person approved while nothing was waiting. A kept sign-in that ran out, was denied, or was for another account gives way to a new code.
+
+  It prints `The code lasts 15 minutes. If this command stops before you approve, run vos login again: it goes on with the same code.`, and the `login_await` event says `resumed`. The code's end is read against the platform's clock, so a machine whose clock is fast no longer gives up early. A platform that answers 5xx mid-wait is asked again instead of ending the login. When two `vos login` commands wait on one code, the one that did not get the key says who is signed in instead of failing. `vos logout` forgets a pending sign-in. `vos guide` tells an agent to run a stopped login again.
+
+### Patch Changes
+
+- ed49b1c: `vos join` carries the sound every take's page played, not only the first take's. A later input's `source: "page"` clips were left behind with the sound someone had added to it, and their files were never copied, so a film of several takes went silent after its first scene. The sound a page played is part of what its footage is: each clip now lands where its footage plays in the film, named for its media (`m1-page-1-1`), keyed to its file copied under that media's directory, at the level it was given in the input; a page clip the input had removed stays removed, and `--mute <take>` leaves a take's page sound out. The sound ADDED to a later input (a score, a voice-over) still stays behind, and the note says "added".
+
+  `withPageSound` (`@vosjs/render-core/record`) places what EVERY media's page played, each over its own footage, so `vos plan` on a joined take places those clips again instead of deleting them. No page's sound plays on into another take's scene: a clip that would outlast its take's footage is cut where the next recording starts, with a short fade (`holdPageSoundToItsFootage`; a take of one recording is never touched, and the film's last take rings on as before). New exports: `pageSoundClips`, `pageSoundMedia`, `holdPageSoundToItsFootage`, `isUncarriedPageSound`.
+
+  `vos join --keep-edits` knows whose sound a page clip is: it follows its take's footage when the cut is reordered (the first take's too), goes with a removed input, and is placed again from the new recording when a take is re-recorded. A film joined before this gains the missing sound on its next `--keep-edits` join, placed through its cut as edited; until then a plan places nothing for it, never another take's file of the same name.
+
+  Also fixed on the way: `vos join --keep-edits` over a film with no zoom span at all dropped the document's `zoom` list and failed validation, and a join that failed validation under `--json` exited 1 without saying why.
+
+- ed49b1c: A session another browser has open is refused in words. `vos session open` keeps a Chrome on the session's profile while the person signs in, and one browser at a time can hold a profile, so a `session check`, a `session exec`, a take or a look run meanwhile ended in Chrome's own line about a "ProcessSingleton". Every opener now asks first who holds the profile and says it: the window of `vos session open` is still open (close it, or press Enter in its terminal), or another vos command is reading the session (wait for it). A second `vos session open` on an open session is refused the same way, where it used to read the second Chrome's instant exit as a window the person closed. The command exits 2 and opens nothing. A lock left by a Chrome that was killed, or one whose PID now belongs to another program, is not taken for a holder.
+- Updated dependencies [ed49b1c]
+- Updated dependencies [ed49b1c]
+  - @vosjs/studio-core@0.51.1
+  - @vosjs/render-core@0.17.1
+
 ## 0.102.1
 
 ### Patch Changes
