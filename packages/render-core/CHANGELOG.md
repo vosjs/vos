@@ -1,5 +1,22 @@
 # @vosjs/render-core
 
+## 0.18.0
+
+### Minor Changes
+
+- 80f783f: `vos validate` names a page's sound that an edit to the cut left behind. An audio clip is placed in output seconds, and a page's sound is placed when the take is planned, at the output time its footage moment has then. A speed span, a trim or a moved segment made afterwards moves that moment and leaves the clip where it was: the sound lands early or late, and until now nothing said so (after one rate change a clip sat 3.5 s late and was recomputed by hand). `vos validate <take>` now warns for each such clip, with where it starts, where the cut now plays the moment it was heard, and how far apart in which direction, and points at `vos plan <take>`, which places a page's sound again and keeps every clip a person added. A clip whose moment the cut no longer holds is named too. A clip that was never placed (left out, or deleted) is not: that is a choice.
+
+  `@vosjs/render-core/record` exports `stalePageSound(doc, media)`, the read behind it, judged by the same placement `withPageSound` runs.
+
+### Patch Changes
+
+- 80f783f: A mask for something that may not appear is marked `"optional": true`, and a list selector with replacement words is no longer blurred. A mask whose selector reached nothing fails `--strict`, which is right for what is always on the page and wrong for a toast or a banner that a given take may never raise: a rehearsal cuts the pauses, and the take failed for a thing that was never there to hide. An optional mask hides its element the moment it shows, does not fail `--strict` or a rehearsal when it never showed, and is still named in the take's last lines and by `vos validate`, as information; `meta.masks[]` carries `optional`. The refusal for a plain mask now names the flag.
+
+  Fixed beside it: the blur's style rule was the mask's selector with the mark appended, so a list (`.account, .owner` with `as: "text"`) blurred every element of all but its last branch, the replacement words included. The rule is keyed on the mark alone. The real value was hidden either way.
+
+- Updated dependencies [80f783f]
+  - @vosjs/studio-core@0.51.2
+
 ## 0.17.1
 
 ### Patch Changes

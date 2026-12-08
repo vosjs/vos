@@ -1,5 +1,27 @@
 # @vosjs/cli
 
+## 0.104.0
+
+### Minor Changes
+
+- 80f783f: `vos frames <take> --sheet`: the cut at a glance, in one labelled picture. The stills of a run are tiled into `stills/sheet.png`, each with its output time written under it, under one line naming the take, the cut's length and the clock. Alone, `--sheet` picks twelve frames evenly from the cut's first to its last (`--sheet=24` for more, 2 to 60); with `--times`, `--frame`, `--at-zooms` or `--at-moments` a bare `--sheet` tiles those, a zoom's tile carries its id and its media, and one that did not render says `NOT RENDERED`. `--json` answers `sheet: { file, tiles, cols, rows, width, height }`. The labels are drawn by the browser that made the stills, so a sheet no longer needs an ffmpeg built with `drawtext`. A wide frame runs four across (six for a long sheet) at 320 px on its long side, a tall one six or eight.
+- 80f783f: A mask for something that may not appear is marked `"optional": true`, and a list selector with replacement words is no longer blurred. A mask whose selector reached nothing fails `--strict`, which is right for what is always on the page and wrong for a toast or a banner that a given take may never raise: a rehearsal cuts the pauses, and the take failed for a thing that was never there to hide. An optional mask hides its element the moment it shows, does not fail `--strict` or a rehearsal when it never showed, and is still named in the take's last lines and by `vos validate`, as information; `meta.masks[]` carries `optional`. The refusal for a plain mask now names the flag.
+
+  Fixed beside it: the blur's style rule was the mask's selector with the mark appended, so a list (`.account, .owner` with `as: "text"`) blurred every element of all but its last branch, the replacement words included. The rule is keyed on the mark alone. The real value was hidden either way.
+
+- 80f783f: `vos validate` names a page's sound that an edit to the cut left behind. An audio clip is placed in output seconds, and a page's sound is placed when the take is planned, at the output time its footage moment has then. A speed span, a trim or a moved segment made afterwards moves that moment and leaves the clip where it was: the sound lands early or late, and until now nothing said so (after one rate change a clip sat 3.5 s late and was recomputed by hand). `vos validate <take>` now warns for each such clip, with where it starts, where the cut now plays the moment it was heard, and how far apart in which direction, and points at `vos plan <take>`, which places a page's sound again and keeps every clip a person added. A clip whose moment the cut no longer holds is named too. A clip that was never placed (left out, or deleted) is not: that is a choice.
+
+  `@vosjs/render-core/record` exports `stalePageSound(doc, media)`, the read behind it, judged by the same placement `withPageSound` runs.
+
+### Patch Changes
+
+- 80f783f: `--at` on `vos score` and `vos music pick` reads a joined take's step however it is reasonably written, and a miss names the steps there are. A later input's step is `m1:<step>`; a join names everything else of that input `m1-…`, so `m1-<step>` is now read as the same step (a step whose own id is that whole name still wins). `primary:<step>` names the first input's when two inputs share an id, which the refusal used to suggest and the flag did not accept. A name that matches nothing is answered with the working names (`open, ready, m1:ready, m1:share`), and the usage lines show the joined form.
+- 80f783f: A caption that did not land is said on its own line, with its reason, and none is left out in silence. `vos plan --captions` and `vos join --captions` put what they left out in one `not landed: a; b; c` clause of the success summary, where it was missed; it is now a list under a count (`3 of 4 step captions anchored`, then `1 step caption NOT landed:` and a line per caption). The plan's own beat captions (from `LAUNCH.md` roles) dropped a caption without a word when its step was not in the take, was skipped by the recorder, or was cut out of the film: each now says which. What a plan could not propose is listed the same way.
+- Updated dependencies [80f783f]
+- Updated dependencies [80f783f]
+  - @vosjs/render-core@0.18.0
+  - @vosjs/studio-core@0.51.2
+
 ## 0.103.0
 
 ### Minor Changes
