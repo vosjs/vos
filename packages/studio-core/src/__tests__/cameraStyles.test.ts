@@ -146,8 +146,8 @@ describe("glide's curve", () => {
   it('gathers speed over its first frames and never jolts', () => {
     const fastest = Math.max(...steps)
     const on = steps.indexOf(fastest) + 1
-    // The traced moves put their fastest frame fifth to eighth, carrying
-    // 8.4 to 8.8 % of the move.
+    // The traced moves put their fastest frame seventh to ninth, carrying
+    // 8.4 to 8.9 % of the move; this curve's is its sixth.
     expect(fastest).toBeGreaterThan(0.08)
     expect(fastest).toBeLessThan(0.092)
     expect(on).toBeGreaterThanOrEqual(5)

@@ -234,18 +234,20 @@ export function pumpFreeChainGap(
 // of the move on it keeps the clock of a critically damped spring (a
 // natural frequency of 13.4 to 14.3 a second): a tenth to half in 0.09 s,
 // a tenth to nine tenths in 0.25 s, then a long settle. It sets off softer
-// than that spring would from rest: it gathers speed over its first six
-// frames, and its fastest frame carries 8.4 to 8.8 % of the move.
+// than that spring would from rest: its fastest frame is its seventh to
+// ninth and carries 8.4 to 8.9 % of the move.
 // (0.25, 0, 0.14, 1) over 0.53 s is the cubic that sits on those frames.
 // Rendered and read back the way the clips were read, it stays within
-// 1.6 % of the move of their median, takes 0.083 s from a tenth to half
-// and 0.256 s from a tenth to nine tenths, and its fastest frame carries
-// 8.9 %. Its last hundredth lands a tenth of a second sooner than theirs:
+// 1.8 % of the move of their median, takes 0.083 s from a tenth to half
+// and 0.256 s from a tenth to nine tenths, and its fastest frame is its
+// sixth and carries 8.9 %. Its last hundredth lands a tenth of a second
+// sooner than theirs:
 // a cubic from rest cannot hold a spring's tail. A cubic and not the
 // timeline's own `spring()`, which sets off harder than the frames do,
 // stops half a percent short and steps onto its target on its last frame.
 // The curve this replaced, (0.36, 0, 0.4, 1) over 0.6 s, took twice as
-// long to gather speed and reached half only at a quarter of a second.
+// many frames to gather speed and reached half only at a quarter of a
+// second.
 const GLIDE_EASE = 'css-bezier(0.25, 0, 0.14, 1)'
 /** Seconds one of glide's moves takes: every move, on the one curve. */
 const GLIDE_MOVE = 0.53
