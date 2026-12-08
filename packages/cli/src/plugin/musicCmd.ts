@@ -4,7 +4,7 @@
  *
  *   vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops]
  *                [--bpm 90-120] [--min-length <s>] [--q <words>] [--json]
- *   vos music pick <take|config.json> [--at <step id|seconds>] [--mood <slug|tag>]
+ *   vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>]
  *                [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]...
  *                [--top 3] [--json]
  *
@@ -41,7 +41,7 @@ const MULTI_FLAGS = new Set(['like'])
 
 const USAGE =
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
-  'vos music pick <take|config.json> [--at <step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]'
+  'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]'
 
 const mmss = (s: number) => {
   const whole = Math.round(s)

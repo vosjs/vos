@@ -318,6 +318,36 @@ export function raisedLine(report: StepCaptionReport): string {
   return `captions over ${whose} sit at the top: the lower third is where ${report.raised.length === 1 ? 'that take was' : 'those takes were'} pressed (move one with transform.y)`
 }
 
+/**
+ * What a plan left out, one thing per line under a count, or '' with
+ * nothing left out. A list a reader can act on: joined into one line it
+ * read as a clause of the sentence saying the plan worked, and was missed.
+ * `head` is the count's noun phrase, given both ways ("caption NOT landed",
+ * "captions NOT landed").
+ */
+export function leftOutLines(
+  items: readonly string[],
+  head: { one: string; many: string },
+  indent = '  ',
+): string {
+  if (!items.length) return ''
+  return (
+    `\n${indent}${items.length} ${items.length === 1 ? head.one : head.many}:` +
+    items.map((s) => `\n${indent}  ${s}`).join('')
+  )
+}
+
+/** `leftOutLines` for step captions. */
+export const captionsNotLanded = (
+  report: Pick<StepCaptionReport, 'skipped'>,
+  indent = '  ',
+): string =>
+  leftOutLines(
+    report.skipped,
+    { one: 'step caption NOT landed', many: 'step captions NOT landed' },
+    indent,
+  )
+
 export function bareCaptionsFlag(argv: readonly string[]): string[] {
   return argv.map((a, i) =>
     a === '--captions' && (i + 1 >= argv.length || argv[i + 1].startsWith('--'))

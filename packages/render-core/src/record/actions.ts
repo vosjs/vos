@@ -477,7 +477,9 @@ export function validateActions(
     errors.push('settle must be true or false')
   if (obj.mask !== undefined) {
     if (!Array.isArray(obj.mask)) {
-      errors.push('mask must be an array of { selector, as?, text? }')
+      errors.push(
+        'mask must be an array of { selector, as?, text?, optional? }',
+      )
     } else {
       obj.mask.forEach((raw, i) => {
         const at = `mask[${i}]`
@@ -490,6 +492,10 @@ export function validateActions(
           errors.push(`${at}: as "text" needs the text to show instead`)
         if (m.as !== 'text' && m.text !== undefined)
           errors.push(`${at}: text is only read with as "text"`)
+        if (m.optional !== undefined && typeof m.optional !== 'boolean')
+          errors.push(
+            `${at}: optional must be true or false (true for something that may not appear in this take, a toast or a banner)`,
+          )
       })
     }
   }

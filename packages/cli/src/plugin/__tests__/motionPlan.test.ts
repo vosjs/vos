@@ -493,6 +493,40 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     expect(lintDoc(p.doc).problems).toEqual([])
   })
 
+  it('says why, for every caption it cannot place: no step, a skipped step, a step the cut leaves out', () => {
+    const d = doc()
+    // Step 1 was skipped by the recorder, and the cut takes out 4.15 to 8 s,
+    // which is where step 3 begins (4.2 s).
+    d.source.meta.steps![1] = { ...d.source.meta.steps![1], skipped: true }
+    d.segments = [
+      { in: 0, out: 4.15 },
+      { in: 8, out: 34 },
+    ]
+    const p = proposeMotion(d, {
+      words: { brand: 'vosso' },
+      launch: { music: 'none', endCard: 'none' },
+      captions: [
+        { step: 1, caption: 'Hover the card' },
+        { step: 2, caption: 'Open it' },
+        { step: 3, id: 'loads', caption: 'It loads' },
+        { step: 9, caption: 'A step the take never had' },
+        { step: 12, id: 'renamed', caption: 'A step renamed since' },
+      ],
+      catalog,
+    })
+    const caps = (p.doc.overlays ?? []).filter((o) =>
+      o.id.startsWith('caption-'),
+    )
+    expect(caps.map((c) => c.id)).toEqual(['caption-2'])
+    // Four captions asked for and not placed: four reasons, none silent.
+    expect(p.skipped.filter((s) => s.startsWith('caption for step'))).toEqual([
+      'caption for step 1: the recorder skipped it',
+      'caption for step "loads": the cut leaves it out',
+      'caption for step 9: the take records no such step (the script changed since it was recorded?)',
+      'caption for step "renamed": the take records no such step (the script changed since it was recorded?)',
+    ])
+  })
+
   it('a caption leaves when its step ends, never lingering over the steps after it', () => {
     // Captions on steps 1 and 3 only: step 2 (an uncaptioned click) plays
     // between them. Step 1's caption leaves at 3.5 s, where its step ends,

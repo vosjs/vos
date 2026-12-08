@@ -34,6 +34,7 @@ import {
   unrenderedZoomLine,
   writeIndexJson,
 } from './framesTake'
+import { sheetCount, sheetTimes, writeSheet } from './framesSheet'
 import {
   deliverTake,
   readLaunchBesideTake,
@@ -96,6 +97,7 @@ import {
   sayValue,
 } from '@vosjs/render-core/record'
 import type { ReadyMode, ReadyReport } from '@vosjs/render-core/record'
+import { stalePageSoundWarnings } from './pageSoundCheck'
 import { WallError, wallVerdict } from './wall'
 import {
   EXPOSURE_ADVICE,
@@ -194,7 +196,13 @@ import { cmdScore } from './score'
 import { cmdAudio } from './audio'
 import { cmdMusic } from './musicCmd'
 import { PlatformBehindError } from './platformEngine'
-import { bareCaptionsFlag, landStepCaptions, raisedLine } from './stepCaptions'
+import {
+  bareCaptionsFlag,
+  captionsNotLanded,
+  landStepCaptions,
+  leftOutLines,
+  raisedLine,
+} from './stepCaptions'
 import type { StepCaptionReport } from './stepCaptions'
 import { cmdLook } from './look'
 import {
@@ -223,6 +231,7 @@ const BOOLEAN_FLAGS = new Set([
   'at-zooms',
   'at-moments',
   'at-still',
+  'sheet',
   'no-frames',
   'media',
   'print',
@@ -274,7 +283,7 @@ Take pipeline
   vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <slug|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
   vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <url|slug>] [--set <path=value>]... [--json]
-  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--size WxH] [--out dir] [--background <url|slug>] [--set <path=value>]... [--strict] [--json]
+  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--sheet[=N]] [--size WxH] [--out dir] [--background <url|slug>] [--set <path=value>]... [--strict] [--json]
             --at-zooms stills every zoom span's apex on every media of the take and renders it again with the zooms off: a zoom whose frame matches its zoom-off twin did not render, and says so (exit 2 under --strict)
   vos check-video <file.mp4|webm> [--out dir] [--strict] [--json]
             the rendered file itself, no ffmpeg: duration, size, codecs, resolution, frame rate; full-frame scene changes (a warning when a 5 s window holds more than one); loudness (short-term every 3 s, integrated, sample peak; a warning below -23 or above -9 LUFS); the first and last frames as PNGs (a warning when either is near-uniform). Exit 2 on any warning under --strict
@@ -294,10 +303,10 @@ Take pipeline
             --keep-edits joins again over an edited joined take and keeps its edits: inputs are matched to their media by source file (join.json records each input's path and footage hash), a kept input keeps its id and everything on it (segments in their edited order, spans, rejections, anchored layers, its sound), the frame, export, styles and still stay, a new input is joined fresh under a new id (and only it is captioned or re-planned), a re-recorded input (changed footage at its path, or the same script at a new one) keeps its edits re-timed by its steps as vos plan --reuse does, and an input that is gone takes its edits with it, each named. A new input's segments go before the next kept input's; reordering the kept inputs regroups the segments in argument order. The first input must stay the primary. --force replaces the take instead
   vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]
             the library as an agent reads it, one line per track: slug, genre, length, tempo (a ? on an uncertain beat), vocals, loops, the sentence a person wrote. The facts are GET /api/music's
-  vos music pick <take|config.json> [--at <step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top 3] [--json]
+  vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top 3] [--json]
             the beds that fit THIS film, best first, each with its reasons and the vos score line that places it: the film's length, its cuts (captions, joins, page changes, zoom marks), its payoff (--at, else the step marked "payoff": true, else the last step marked "zoom": true, else the last cut before the end card) and its voice are read from the document and every track is scored (a swell on the payoff, cuts on the beat, the asked mood or words, calm under a voice, an ending that meets the film's) after the hard rules (covers the film or loops, no quiet intro under frame one, no sung lead under a voice). --json carries every track, the refused with their reason. Ties fall to the take, so two films asking the same thing get different beds
-  vos score <take> --track <slug|file|best> [--at <step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]
-            the film's music as one audio clip (id score): reads the track's loudness, finds its strongest swell and offsets the track so the swell lands at --at (a step, resolved through the cut, or output seconds); without --at it starts where the track first rises above its median level. --track best runs vos music pick and places its first pick, its payoff as --at unless one is given. The clip carries its measured loudness and a target, --normalize (default -16 LUFS), with --gain (default 0.5) a trim on it; --normalize off plays it at --gain alone
+  vos score <take> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]
+            the film's music as one audio clip (id score): reads the track's loudness, finds its strongest swell and offsets the track so the swell lands at --at (a step, resolved through the cut, or output seconds; in a joined take a later input's step is m1:<step id>, and a name that matches nothing is answered with the steps there are); without --at it starts where the track first rises above its median level. --track best runs vos music pick and places its first pick, its payoff as --at unless one is given. The clip carries its measured loudness and a target, --normalize (default -16 LUFS), with --gain (default 0.5) a trim on it; --normalize off plays it at --gain alone
   vos audio measure <take> [--json]
             every audio clip's loudness (BS.1770 integrated LUFS and sample peak, the meter check-video reads a render with), written beside it in doc.json as loudness { lufs, peakDb, at, src }; a clip's normalize (a target in LUFS, -30..-6) plays it at the gain that reaches it, past 1 if need be, capped so its peak stays under -1 dBFS, and only once it is measured for its own key
   vos port inventory <page.html|project dir> [--render <their render.mp4>] [--out port] [--json]
@@ -590,7 +599,11 @@ stops the take there. --json reports { event: "step", phase, i, id, do,
 ms } as each step starts and ends.
 frames captures PNG stills at OUTPUT times (seconds or % of duration);
 --at-zooms adds every zoom span's apex, --at-moments every digest moment —
-the agent's eyes (--size WxH for an exact size). render
+the agent's eyes (--size WxH for an exact size). --sheet also tiles the
+run's stills into one picture, stills/sheet.png, each with its output time
+written under it: the cut at a glance, in one file. Alone it picks 12
+frames evenly across the cut (--sheet=24 for more); with --times,
+--at-zooms or --at-moments it tiles those. render
 --range a..b --draft spot-checks a doc edit in seconds (half res, low
 bitrate; range in OUTPUT seconds); a --range render keeps its audio.
 deliver renders the take to a release's video destinations in one pass —
@@ -758,7 +771,7 @@ function strictReason(rec: {
   skipped: unknown[]
   disabled?: unknown[]
   capped: boolean
-  masks?: { selector: string; hits: number }[]
+  masks?: { selector: string; hits: number; optional?: boolean }[]
   meta?: { steps?: { do: string; timedOut?: boolean }[] }
 }): string {
   const parts = [`${rec.skipped.length} skipped step(s)`]
@@ -770,7 +783,7 @@ function strictReason(rec: {
   const missed = maskMisses(rec)
   if (missed.length)
     parts.push(
-      `${missed.length} mask(s) that hid nothing (${missed.join(', ')}): whatever they were for may be showing`,
+      `${missed.length} mask(s) that hid nothing (${missed.join(', ')}): whatever they were for may be showing (one for something that may not appear, a toast or a banner, is marked "optional": true)`,
     )
   return parts.join(' + ')
 }
@@ -853,21 +866,40 @@ function pageSoundNote(rec: Pick<RecordResult, 'media'>): string {
   return `\n  page sound: ${heard.length} source(s) heard; ${kept.length} kept in page-sound/ and placed as audio clips (source "page")${lost.length ? `; not kept: ${lost.map((m) => `${m.src || 'a media element'} (${m.fetchError ?? 'no file'})`).join(', ')}` : ''}`
 }
 
-/** A mask whose selector never reached an element hid nothing. */
-function maskMisses(rec: {
-  masks?: { selector: string; hits: number }[]
+/**
+ * A mask whose selector never reached an element hid nothing. One the
+ * script marked `optional` (a toast that may not show in this take) is no
+ * miss: it is named apart, as information.
+ */
+export function maskMisses(rec: {
+  masks?: { selector: string; hits: number; optional?: boolean }[]
 }): string[] {
-  return (rec.masks ?? []).filter((m) => m.hits === 0).map((m) => m.selector)
+  return (rec.masks ?? [])
+    .filter((m) => m.hits === 0 && !m.optional)
+    .map((m) => m.selector)
+}
+
+/** The optional masks that reached nothing this take, in one line, or ''. */
+export function optionalMaskNote(rec: {
+  masks?: { selector: string; hits: number; optional?: boolean }[]
+}): string {
+  const idle = (rec.masks ?? []).filter((m) => m.hits === 0 && m.optional)
+  if (!idle.length) return ''
+  return `optional mask${idle.length === 1 ? '' : 's'} ${idle.map((m) => `"${m.selector}"`).join(', ')} reached nothing in this take: what ${idle.length === 1 ? 'it is' : 'they are'} for did not appear`
 }
 
 /** What the recorder noticed (the account's name, its recent items), in words: information, never a failure. */
 function noticeNote(rec: {
   notices: Parameters<typeof noticeLine>[0][]
+  masks?: { selector: string; hits: number; optional?: boolean }[]
 }): string {
-  if (!rec.notices.length) return ''
+  // An optional mask with nothing to hide is information too.
+  const idle = optionalMaskNote(rec)
+  const idleLine = idle ? `\n  ${idle}` : ''
+  if (!rec.notices.length) return idleLine
   return `\n  NOTICED in the frame (${rec.notices.length}):\n${rec.notices
     .map((n) => `    - ${noticeLine(n)}`)
-    .join('\n')}\n  ${noticeAdvice(rec.notices)}`
+    .join('\n')}\n  ${noticeAdvice(rec.notices)}${idleLine}`
 }
 
 /** What the frame shows, in words, for the end of a record or a rehearsal. */
@@ -1925,10 +1957,8 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
   const zoomAuto = s.doc.zoom.filter((z) => z.source !== 'manual').length
   const zoomManual = s.doc.zoom.length - zoomAuto
   const captionLines = captions
-    ? `\n  ${captions.landed.length} step caption${captions.landed.length === 1 ? '' : 's'} anchored to their steps` +
-      (captions.skipped.length
-        ? `\n  not landed: ${captions.skipped.join('; ')}`
-        : '') +
+    ? `\n  ${captions.landed.length}${captions.skipped.length ? ` of ${captions.landed.length + captions.skipped.length}` : ''} step caption${captions.landed.length + captions.skipped.length === 1 ? '' : 's'} anchored to their steps` +
+      captionsNotLanded(captions) +
       (captions.held.length ? `\n  ${captions.held.join('\n  ')}` : '') +
       (captions.raised.length ? `\n  ${raisedLine(captions)}` : '') +
       (captions.uncaptioned.length
@@ -1949,9 +1979,10 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
     ? (s.motion.notes.length
         ? `\n  proposed: ${s.motion.notes.join(', ')}`
         : '') +
-      (s.motion.skipped.length
-        ? `\n  not proposed: ${s.motion.skipped.join('; ')}`
-        : '') +
+      leftOutLines(s.motion.skipped, {
+        one: 'thing NOT proposed',
+        many: 'things NOT proposed',
+      }) +
       (s.motion.held.length ? `\n  ${s.motion.held.join('\n  ')}` : '')
     : ''
   const reuseLines = s.reuse
@@ -2225,7 +2256,7 @@ async function cmdFrames(argv: string[]): Promise<number> {
   const dir = positionals[0]
   if (!dir)
     throw new UsageError(
-      'vos frames <take> [--times 0,50%,100%] [--frame <t>] [--at-zooms] [--size WxH] [--out dir]',
+      'vos frames <take> [--times 0,50%,100%] [--frame <t>] [--at-zooms] [--sheet] [--size WxH] [--out dir]',
     )
   const r = createReporter(flags.json === true)
 
@@ -2249,6 +2280,15 @@ async function cmdFrames(argv: string[]): Promise<number> {
   const atMoments = flags['at-moments'] === true
   const atStill = flags['at-still'] === true
   const strict = flags.strict === true
+  // --sheet tiles this run's stills into one labelled picture. With no
+  // times of its own it picks them: evenly across the cut, 12 or --sheet=N.
+  const sheet = sheetCount(flags.sheet)
+  const picked =
+    frameRaw !== undefined || timesRaw !== undefined || atZooms || atMoments
+  if (typeof flags.sheet === 'string' && picked)
+    throw new UsageError(
+      `--sheet=${flags.sheet} asks for ${flags.sheet} evenly spaced frames, and this run names its own (--times, --frame, --at-zooms or --at-moments). Use a bare --sheet to tile those, or drop them`,
+    )
   let times: number[]
   try {
     times =
@@ -2258,7 +2298,9 @@ async function cmdFrames(argv: string[]): Promise<number> {
           ? parseTimes(timesRaw, duration)
           : atZooms || atMoments
             ? []
-            : parseTimes('0,25%,50%,75%,100%', duration)
+            : sheet !== null
+              ? sheetTimes(duration, sheet)
+              : parseTimes('0,25%,50%,75%,100%', duration)
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e))
   }
@@ -2286,6 +2328,10 @@ async function cmdFrames(argv: string[]): Promise<number> {
       },
     })
     const index = await writeIndexJson(result)
+    const tiled =
+      sheet !== null && result.frames.length
+        ? await writeSheet(browser, result, resolve(dir))
+        : null
     for (const z of result.skippedZooms ?? [])
       r.warn(
         `zoom ${z.id}${z.media ? ` (media ${z.media})` : ''} has no apex to still: ${z.reason}`,
@@ -2304,8 +2350,9 @@ async function cmdFrames(argv: string[]): Promise<number> {
         frames: result.frames,
         ...(result.skippedZooms ? { skippedZooms: result.skippedZooms } : {}),
         ...(atZooms ? { unrenderedZooms: unrendered.length } : {}),
+        ...(tiled ? { sheet: tiled } : {}),
       },
-      `Wrote ${result.frames.length} still(s) to ${result.outDir} (${result.width}x${result.height})\n  ${result.frames.map((f) => `${f.time.toFixed(2)}s${f.kind === 'zoom' ? ` [zoom apex${zoomTag(f)}]` : f.kind === 'moment' ? ` [${f.momentId}]` : ''} → ${f.file}`).join('\n  ')}`,
+      `Wrote ${result.frames.length} still(s) to ${result.outDir} (${result.width}x${result.height})\n  ${result.frames.map((f) => `${f.time.toFixed(2)}s${f.kind === 'zoom' ? ` [zoom apex${zoomTag(f)}]` : f.kind === 'moment' ? ` [${f.momentId}]` : ''} → ${f.file}`).join('\n  ')}${tiled ? `\n  Sheet: ${tiled.file} (${tiled.tiles} frames, ${tiled.cols} across, ${tiled.width}x${tiled.height}; each frame's output time is written under it)` : ''}`,
     )
     return unrendered.length && strict ? EXIT_USAGE : EXIT_OK
   } finally {
@@ -2857,10 +2904,12 @@ async function cmdValidate(argv: string[]): Promise<number> {
   )
   if (notices.length) notices.push(noticeAdvice(take.meta.notices ?? []))
   for (const m of take.meta.masks ?? [])
-    if (m.hits === 0)
+    if (m.hits === 0 && !m.optional)
       warnings.push(
-        `mask "${m.selector}" reached no element, so it hid nothing: whatever it was for may be showing`,
+        `mask "${m.selector}" reached no element, so it hid nothing: whatever it was for may be showing (a mask for something that may not appear, a toast or a banner, is marked "optional": true)`,
       )
+  const idleMasks = optionalMaskNote({ masks: take.meta.masks })
+  if (idleMasks) notices.push(idleMasks)
   if (take.meta.wall)
     warnings.push(
       `recorded past a wall: asked for ${take.meta.wall.asked}, landed on ${take.meta.wall.landed}. This footage may be the wrong page`,
@@ -2876,6 +2925,13 @@ async function cmdValidate(argv: string[]): Promise<number> {
     )
     problems.push(...probe.problems)
     warnings.push(...probe.warnings)
+    // A page's sound left behind by an edit to the cut: said with where it
+    // is and where its moment now plays, and the verb that places it again.
+    warnings.push(
+      ...stalePageSoundWarnings(take.doc, take.meta.media, target).map(
+        (w) => `doc.json: ${w}`,
+      ),
+    )
     // A sound the document names in the take must be there: a render that
     // cannot read it plays the film without it, and says so only in a log.
     for (const ref of docAudioRefs(take.doc)) {

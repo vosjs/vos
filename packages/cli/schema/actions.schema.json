@@ -72,7 +72,7 @@
     },
     "mask": {
       "type": "array",
-      "description": "Hidden BEFORE the first frame is captured and kept hidden across navigations and re-renders: what a signed-in account shows that must not ship. The real value is never in a frame, never in the recording, never pushed. `vos record` reports what it still sees afterwards (meta.exposures), and a mask whose selector reached nothing fails --strict.",
+      "description": "Hidden BEFORE the first frame is captured and kept hidden across navigations and re-renders: what a signed-in account shows that must not ship. The real value is never in a frame, never in the recording, never pushed. `vos record` reports what it still sees afterwards (meta.exposures), and a mask whose selector reached nothing fails --strict (unless it is marked optional).",
       "items": {
         "type": "object",
         "required": ["selector"],
@@ -95,6 +95,11 @@
             "type": "string",
             "minLength": 1,
             "description": "On a stage of several desktop apps: the app the element is in."
+          },
+          "optional": {
+            "type": "boolean",
+            "default": false,
+            "description": "For something that may not appear in a given take (a toast, a banner, a dialog one path opens): reaching no element is then no miss and does not fail --strict; it is hidden the moment it does appear. Never for what is always on the page: there a mask that reached nothing means the selector is wrong and the thing is showing."
           }
         }
       }

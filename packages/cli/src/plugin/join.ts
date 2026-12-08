@@ -71,7 +71,7 @@ import {
 } from './media'
 import { EXIT_OK, createReporter } from './output'
 import { loudnessFact, measureTrack } from './score'
-import { landStepCaptions, raisedLine } from './stepCaptions'
+import { captionsNotLanded, landStepCaptions, raisedLine } from './stepCaptions'
 import { publicScript } from './takeScript'
 import { scriptDrift, scriptDriftLine } from './scriptStep'
 import { oneZoomPerBeat, perBeatLine, zoomModeOf } from './beats'
@@ -936,11 +936,9 @@ export async function cmdJoin(argv: string[]): Promise<number> {
       ? '\n  --captions: no new input to caption (a re-join captions only the inputs it adds; the kept ones keep their captions as edited)'
       : only && !stepped.length
         ? `\n  --captions: ${bareWords}, so there is nothing to caption`
-        : `\n  ${captions.landed.length} step caption${captions.landed.length === 1 ? '' : 's'} landed${onNew}` +
-          (captions.skipped.length
-            ? `; not landed: ${captions.skipped.join('; ')}`
-            : '') +
-          (bareWords ? `; ${bareWords}` : '')
+        : `\n  ${captions.landed.length}${captions.skipped.length ? ` of ${captions.landed.length + captions.skipped.length}` : ''} step caption${captions.landed.length + captions.skipped.length === 1 ? '' : 's'} landed${onNew}` +
+          (bareWords ? `; ${bareWords}` : '') +
+          captionsNotLanded(captions)
   const beatLine = !perBeat
     ? ''
     : only && !newMedia.length

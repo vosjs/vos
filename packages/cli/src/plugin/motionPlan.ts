@@ -566,10 +566,31 @@ export function proposeMotion(
       const step = steps.find(
         (s) => (c.id !== undefined && s.id === c.id) || s.step === c.step,
       )
-      if (!step || step.skipped) continue
+      // A caption that cannot be placed is said with its reason, never
+      // left out in silence: the script asked for these words.
+      const name = c.id !== undefined ? JSON.stringify(c.id) : c.step
+      if (!step) {
+        skipped.push(
+          `caption for step ${name}: the take records no such step (the script changed since it was recorded?)`,
+        )
+        continue
+      }
+      if (step.skipped) {
+        skipped.push(`caption for step ${name}: the recorder skipped it`)
+        continue
+      }
       const ref = step.id ?? step.step
       const t = resolveLayerAnchor(doc, { step: ref, at: 'start' }, rated).start
-      if (t === null || t < 0 || t >= footage) continue
+      if (t === null) {
+        skipped.push(`caption for step ${name}: the cut leaves it out`)
+        continue
+      }
+      if (t < 0 || t >= footage) {
+        skipped.push(
+          `caption for step ${name}: it begins at ${t.toFixed(2)}s, outside the footage (0 to ${footage.toFixed(2)}s)`,
+        )
+        continue
+      }
       const until = resolveLayerAnchor(
         doc,
         { step: ref, at: 'end' },
