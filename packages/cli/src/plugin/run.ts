@@ -163,6 +163,7 @@ import { cmdFolder } from './folder'
 import { cmdAsset } from './asset'
 import { cmdDelete } from './remove'
 import { cmdRestore, cmdTrash } from './trash'
+import { cmdList } from './list'
 import { cmdAsk, cmdNote, cmdNotes, noteIds } from './notes'
 import { cmdBuild } from './buildProgram'
 import { cmdCompare } from './compare'
@@ -407,6 +408,13 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             and every account signed in stays stored (vos switch).
             --handoff https://vos.so/h/… exchanges the setup link a
             signed-in person's line carries for a key, once, no click
+  vos list  [--folder <slug|id|none>] [--q <words>]
+            [--visibility private|unlisted|public|shared]
+            [--sort updated|newest|title] [--limit <n> | --all] [--json]
+            the videos on your vos.so account, one line each: id, title,
+            who sees it, its project, its last edit. Fifty by default,
+            newest edit first; --all reads every page. --q matches a
+            title, or the first characters of an id. Also: vos ls
   vos fetch <vosId|watch-url> [--out dir] [--media] [--json]
             writes config.json + vos.json (no auth needed for public programs);
             a take vos also gets its doc.json, and --media its footage, its
@@ -3374,6 +3382,9 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdZoom(rest)
       case 'fetch':
         return await cmdFetch(rest)
+      case 'list':
+      case 'ls':
+        return await cmdList(rest)
       case 'duplicate':
         return await cmdDuplicate(rest)
       case 'login':

@@ -134,6 +134,11 @@ export const manifest: PluginManifest = {
       summary: 'download a hosted program: config.json + vos.json tracking',
     },
     {
+      name: 'list',
+      summary:
+        'the videos on your vos.so account: id, title, who sees it, its project, last edit (--folder, --q, --visibility, --all)',
+    },
+    {
       name: 'push',
       summary: 'push a config.json or take to vos.so (private; versioned)',
     },
