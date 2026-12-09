@@ -1314,6 +1314,12 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
           `frame.shadowContact must be 0..1 (got ${String(sc)}); absent = no contact layer`,
         )
       }
+      const shs = frame.shadowSide
+      if (shs !== undefined && (!isNum(shs) || shs < -1 || shs > 1)) {
+        problems.push(
+          `frame.shadowSide must be -1..1 (got ${String(shs)}): the share of the shadow's drop thrown sideways, right when positive; absent = straight down`,
+        )
+      }
       const shc = frame.shadowColor
       if (shc !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(shc))) {
         problems.push(

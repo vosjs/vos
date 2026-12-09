@@ -10,10 +10,17 @@ import {
   focusBounds,
   focusForViewportCentre,
   levelForFocusFraction,
+  restGround,
   zoomView,
   zoomViewport,
 } from '../layout'
-import { DEFAULT_BROWSER_BAR, DEFAULT_FRAME_STYLE } from '../types'
+import {
+  BASE_FRAME_STYLE,
+  DEFAULT_BROWSER_BAR,
+  DEFAULT_FRAME_STYLE,
+  FOOTAGE_FRAME_STYLE,
+  NEW_TAKE_PADDING,
+} from '../types'
 import type { CardLayout } from '../layout'
 import type { FrameStyle } from '../types'
 
@@ -24,8 +31,8 @@ import type { FrameStyle } from '../types'
  * update BOTH implementations together (see layout.ts header).
  */
 describe('computeCardLayout (golden vs ON_FRAME math)', () => {
-  it('contain-fits a 16:9 video inside default padding on a 1920×1080 canvas', () => {
-    const frame = { ...DEFAULT_FRAME_STYLE } // padding 48, bar off
+  it('contain-fits a 16:9 video inside 48 px of padding on a 1920×1080 canvas', () => {
+    const frame = { ...DEFAULT_FRAME_STYLE, padding: 48 } // bar off
     const l = computeCardLayout(frame, { width: 1600, height: 900 }, 1920, 1080)
     // s = 1, pad = 48 → avail 1824×984; sc = min(1824/1600, 984/900) = 984/900
     const sc = 984 / 900
@@ -40,6 +47,7 @@ describe('computeCardLayout (golden vs ON_FRAME math)', () => {
   it('reserves the browser-bar strip above the video (card = bar + video)', () => {
     const frame: FrameStyle = {
       ...DEFAULT_FRAME_STYLE,
+      padding: 48,
       browserBar: { ...DEFAULT_BROWSER_BAR, kind: 'mac-dark', height: 44 },
     }
     const l = computeCardLayout(frame, { width: 1600, height: 900 }, 1920, 1080)
@@ -264,30 +272,28 @@ describe('the camera models (zoomView / zoomViewport / focusForViewportCentre)',
     expect(cameraCentring(1 + CAMERA_CENTRE_RAMP / 2)).toBeCloseTo(0.5, 9)
   })
 
-  it('the stage camera clamps only to the cover band; the magnifier to the whole frame', () => {
+  it('the stage camera clamps only to the padding line; the magnifier to the whole frame', () => {
+    const g = restGround(l)
     for (const level of [1.5, 1.8, 2.5, 4]) {
       const stage = focusBounds(level, l, 'stage')
-      // The band, analytically: the focus may come within b/L of the card's
-      // edge, b = CAMERA_COVER_MIN/2 of the frame. (The magnifier's bounds
-      // are not comparable: they bound where the WINDOW may sit, and a
-      // focus at its bound puts the target at the frame's edge; here a
-      // focus at the bound puts the target at the centre.)
-      const b = (CAMERA_COVER_MIN / 2) * l.W
-      expect(stage.minX).toBeCloseTo((l.cardX + b / level - l.dx) / l.dw, 9)
+      // The line, analytically: with the focus at the centre the frame
+      // shows V/2L of content each way, and may show g px of ground past
+      // the card's edge. (The magnifier's bounds are not comparable: they
+      // bound where the WINDOW may sit, and a focus at its bound puts the
+      // target at the frame's edge; here a focus at the bound puts the
+      // target at the centre.)
+      expect(stage.minX).toBeCloseTo(
+        (l.cardX + (l.W / 2 - g.left) / level - l.dx) / l.dw,
+        9,
+      )
       expect(stage.maxX).toBeCloseTo(
-        (l.cardX + l.cardW - b / level - l.dx) / l.dw,
+        (l.cardX + l.cardW - (l.W / 2 - g.right) / level - l.dx) / l.dw,
         9,
       )
       expect(clampFocus(0.5, 0.5, level, l, 'stage')).toEqual({
         cx: 0.5,
         cy: 0.5,
       })
-      // A corner focus lands where the card's corner leaves exactly
-      // (1 − CAMERA_COVER_MIN) / 2 of the frame as ground on each side.
-      const f = clampFocus(0, 0, level, l, 'stage')
-      const v = zoomViewport(level, f.cx, f.cy, l, 'stage')
-      const cornerX = (l.cardX - v.x * l.W) * level // screen px of the card's left edge
-      expect(cornerX / l.W).toBeCloseTo((1 - CAMERA_COVER_MIN) / 2, 3)
     }
     // Level 1 pins to the centre in both (nothing to aim).
     expect(focusBounds(1, l, 'stage')).toEqual(focusBounds(1, l, 'card'))
@@ -319,5 +325,193 @@ describe('the camera models (zoomView / zoomViewport / focusForViewportCentre)',
     expect(cameraModel({})).toBe('card')
     expect(cameraModel({ camera: 'stage' })).toBe('stage')
     expect(cameraModel({ camera: 'card' })).toBe('card')
+  })
+})
+
+/**
+ * THE PADDING LINE: at a stage-camera apex the frame shows no more ground on
+ * a side than its padding shows there at rest. Read the way a render would
+ * be: where the card's edges stand on screen.
+ */
+describe('the padding line under zoom', () => {
+  const VIDEO = { width: 1600, height: 900 }
+  const at = (frame: Partial<FrameStyle>, W = 1920, H = 1080, video = VIDEO) =>
+    computeCardLayout({ ...DEFAULT_FRAME_STYLE, ...frame }, video, W, H)
+  /** Ground on screen at each side, px, with the focus where it clamps. */
+  const ground = (l: CardLayout, level: number, cx: number, cy: number) => {
+    const f = clampFocus(cx, cy, level, l, 'stage')
+    const v = zoomViewport(level, f.cx, f.cy, l, 'stage')
+    const sx = (r: number) => (r - v.x * l.W) * level
+    const sy = (r: number) => (r - v.y * l.H) * level
+    return {
+      left: Math.max(0, sx(l.cardX)),
+      right: Math.max(0, l.W - sx(l.cardX + l.cardW)),
+      top: Math.max(0, sy(l.cardY)),
+      bottom: Math.max(0, l.H - sy(l.cardY + l.cardH)),
+    }
+  }
+
+  it('a corner target stops with the corner on the padding, at every padding and level', () => {
+    for (const padding of [24, 48, 72, 90])
+      for (const level of [1.4, 1.8, 2.2, 3]) {
+        const l = at({ padding })
+        expect(l.pad).toEqual({
+          left: padding,
+          right: padding,
+          top: padding,
+          bottom: padding,
+        })
+        const tl = ground(l, level, 0, 0)
+        expect(tl.left).toBeCloseTo(padding, 6)
+        expect(tl.top).toBeCloseTo(padding, 6)
+        expect(tl.right).toBe(0)
+        expect(tl.bottom).toBe(0)
+        const br = ground(l, level, 1, 1)
+        expect(br.right).toBeCloseTo(padding, 6)
+        expect(br.bottom).toBeCloseTo(padding, 6)
+        // The line is the PADDING, never the card's own margin: on the axis
+        // the fit left room on, the card stands further in at rest than a
+        // zoom lets the ground show.
+        expect(l.cardX).toBeGreaterThan(padding)
+      }
+  })
+
+  it('a target inside the lines is centred, with no ground beside it', () => {
+    const l = at({ padding: 72 })
+    const f = clampFocus(0.5, 0.4, 2, l, 'stage')
+    expect(f).toEqual({ cx: 0.5, cy: 0.4 })
+    expect(ground(l, 2, 0.5, 0.4)).toEqual({
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+    })
+  })
+
+  it('a great deal of padding never shows more than a tenth of the frame', () => {
+    const l = at({ padding: 300 })
+    const cap = (1 - CAMERA_COVER_MIN) / 2
+    expect(restGround(l)).toEqual({
+      left: cap * 1920,
+      right: cap * 1920,
+      top: cap * 1080,
+      bottom: cap * 1080,
+    })
+    // 300 px of card at 3 reaches both lines on both axes.
+    const tl = ground(l, 3, 0, 0)
+    expect(tl.left).toBeCloseTo(cap * 1920, 6)
+    expect(tl.top).toBeCloseTo(cap * 1080, 6)
+  })
+
+  it('no padding shows no ground, and a side that bleeds shows none', () => {
+    const none = ground(at({ padding: 0 }), 2, 0, 0)
+    expect(none.left).toBeCloseTo(0, 6)
+    expect(none.top).toBeCloseTo(0, 6)
+    // A hero placement: room at the sides and above, the bottom off the frame.
+    const l = at({
+      inset: { left: 0.08, right: 0.08, top: 0.16, bottom: -0.02 },
+    })
+    expect(l.pad?.bottom).toBeCloseTo(-0.02 * 1080, 6)
+    const g = restGround(l)
+    expect(g.bottom).toBe(0)
+    expect(g.left).toBeCloseTo(0.08 * 1920, 6)
+    // 16% of the height is past the cap: the cap stands.
+    expect(g.top).toBeCloseTo(((1 - CAMERA_COVER_MIN) / 2) * 1080, 6)
+    const bl = ground(l, 2, 0, 1)
+    expect(bl.left).toBeCloseTo(0.08 * 1920, 6)
+    expect(bl.bottom).toBeCloseTo(0, 6)
+  })
+
+  it('each side keeps its own line', () => {
+    const l = at({
+      inset: { left: 0.02, right: 0.06, top: 0.03, bottom: 0.05 },
+    })
+    const tl = ground(l, 2.5, 0, 0)
+    const br = ground(l, 2.5, 1, 1)
+    expect(tl.left).toBeCloseTo(0.02 * 1920, 6)
+    expect(tl.top).toBeCloseTo(0.03 * 1080, 6)
+    expect(br.right).toBeCloseTo(0.06 * 1920, 6)
+    expect(br.bottom).toBeCloseTo(0.05 * 1080, 6)
+  })
+
+  it('a card too narrow to reach both lines is centred between them', () => {
+    // 4:3 footage in a 16:9 frame: 1312 px of card, 2296 at 1.75 reaches;
+    // 1.2 does not (1574 against 1824).
+    const l = at({ padding: 48 }, 1920, 1080, { width: 1200, height: 900 })
+    const level = 1.2
+    expect(l.cardW * level).toBeLessThan(1920 - 96)
+    for (const cx of [0, 0.5, 1]) {
+      const g = ground(l, level, cx, 0.5)
+      expect(g.left).toBeCloseTo(g.right, 6)
+      expect(g.left).toBeGreaterThan(48)
+    }
+    const reach = ground(l, 1.75, 0, 0.5)
+    expect(reach.left).toBeCloseTo(48, 6)
+  })
+
+  it('the rule is the same at every render size and under a bar', () => {
+    for (const [W, H] of [
+      [1280, 720],
+      [3840, 2160],
+      [1080, 1920],
+    ]) {
+      const l = at(
+        {
+          padding: 72,
+          browserBar: { ...DEFAULT_BROWSER_BAR, kind: 'mac-dark', height: 44 },
+        },
+        W,
+        H,
+      )
+      const pad = 72 * (H / 1080)
+      const cap = (g: number, V: number) =>
+        Math.min(g, ((1 - CAMERA_COVER_MIN) / 2) * V)
+      const tl = ground(l, 3, 0, 0)
+      // The bar is card: the line holds above it, not above the footage.
+      if (l.cardW * 3 >= W - 2 * cap(pad, W))
+        expect(tl.left).toBeCloseTo(cap(pad, W), 5)
+      if (l.cardH * 3 >= H - 2 * cap(pad, H))
+        expect(tl.top).toBeCloseTo(cap(pad, H), 5)
+    }
+  })
+
+  it("a layout built by hand, with no padding on it, holds the card's own margins", () => {
+    const { pad: _pad, ...bare } = at({ padding: 48 })
+    const g = restGround(bare)
+    // 85 px of margin where the fit left room, against 48 of padding.
+    expect(g.left).toBeCloseTo(bare.cardX, 9)
+    expect(g.right).toBeCloseTo(1920 - bare.cardX - bare.cardW, 9)
+    expect(g.left).toBeGreaterThan(80)
+    expect(g.top).toBeCloseTo(48, 9)
+    expect(g.bottom).toBeCloseTo(48, 9)
+  })
+
+  it('the magnifier is untouched: its card covers the frame', () => {
+    const l = at({ padding: 72 })
+    for (const level of [1.5, 2, 3]) {
+      const f = clampFocus(0, 0, level, l, 'card')
+      const v = zoomViewport(level, f.cx, f.cy, l, 'card')
+      // The window's left edge is at the card's left edge or inside it.
+      expect(v.x * l.W).toBeGreaterThanOrEqual(l.cardX - 1e-6)
+    }
+  })
+})
+
+describe('the room a new take opens with', () => {
+  it('is NEW_TAKE_PADDING on the base frame, and none on finished footage', () => {
+    expect(BASE_FRAME_STYLE.padding).toBe(NEW_TAKE_PADDING)
+    expect(DEFAULT_FRAME_STYLE.padding).toBe(NEW_TAKE_PADDING)
+    expect(NEW_TAKE_PADDING).toBe(72)
+    expect(FOOTAGE_FRAME_STYLE.padding).toBe(0)
+    // The card at about the share of the frame the house looks give theirs.
+    const l = computeCardLayout(
+      BASE_FRAME_STYLE,
+      { width: 1920, height: 1080 },
+      1920,
+      1080,
+    )
+    expect(l.cardH / 1080).toBeCloseTo(1 - (2 * NEW_TAKE_PADDING) / 1080, 6)
+    expect(l.cardW / 1920).toBeGreaterThan(0.84)
+    expect(l.cardW / 1920).toBeLessThan(0.88)
   })
 })

@@ -52,7 +52,13 @@ function runFrame(
   frame: FrameStyle,
   W: number,
   H: number,
-): { clips: number[][]; draws: number[][]; shadowFills: number } {
+): {
+  clips: number[][]
+  draws: number[][]
+  shadowFills: number
+  /** Each shadow fill's [offsetX, offsetY, blur], in the order cast. */
+  cast: number[][]
+} {
   const { config, data } = lowerToComposition(makeDoc(frame))
   const onFrame = new Function(
     `"use strict"; return (${config.onFrame as string})`,
@@ -64,6 +70,8 @@ function runFrame(
   let shadowFills = 0
   let lastRounded: number[] | null = null
   let shadowSet = false
+  const cast: number[][] = []
+  const shadowNow = { shadowOffsetX: 0, shadowOffsetY: 0, shadowBlur: 0 }
   const c2d = new Proxy(
     {},
     {
@@ -75,7 +83,14 @@ function runFrame(
           if (key === 'roundRect' || key === 'rect')
             lastRounded = args.slice(0, 4) as number[]
           if (key === 'clip' && lastRounded) clips.push(lastRounded)
-          if (key === 'fill' && shadowSet) shadowFills++
+          if (key === 'fill' && shadowSet) {
+            shadowFills++
+            cast.push([
+              shadowNow.shadowOffsetX,
+              shadowNow.shadowOffsetY,
+              shadowNow.shadowBlur,
+            ])
+          }
           if (key === 'restore') shadowSet = false
           if (key === 'drawImage' && args.length >= 5)
             draws.push(args.slice(-4) as number[])
@@ -83,6 +98,8 @@ function runFrame(
       },
       set: (_t, key: string, value: unknown) => {
         if (key === 'shadowColor' && typeof value === 'string') shadowSet = true
+        if (key in shadowNow && typeof value === 'number')
+          shadowNow[key as keyof typeof shadowNow] = value
         return true
       },
     },
@@ -120,7 +137,7 @@ function runFrame(
     },
   }
   onFrame(ctx, content, 1 / 30)
-  return { clips, draws, shadowFills }
+  return { clips, draws, shadowFills, cast }
 }
 
 afterEach(() => {
@@ -221,5 +238,68 @@ describe('the card shadow', () => {
         .shadowFills,
     ).toBe(1)
     expect(runFrame({ ...base, shadow: 0 }, 1920, 1080).shadowFills).toBe(0)
+  })
+})
+
+describe("the shadow's side", () => {
+  const base = { ...DEFAULT_FRAME_STYLE, browserBar: DEFAULT_BROWSER_BAR }
+  const sideOf = (frame: FrameStyle) => {
+    const flat = runFrame({ ...frame, shadowSide: 0 }, 1920, 1080).cast
+    const thrown = runFrame(frame, 1920, 1080).cast
+    expect(thrown).toHaveLength(flat.length)
+    // Sideways travel as a share of each layer's drop; drop and blur as cast.
+    return thrown.map((c, i) => {
+      expect(c[1]).toBe(flat[i][1])
+      expect(c[2]).toBe(flat[i][2])
+      return (c[0] - flat[i][0]) / c[1]
+    })
+  }
+
+  it('absent, every layer is cast where it always was', () => {
+    const was = runFrame({ ...base, shadowContact: 0.2 }, 1920, 1080).cast
+    const zero = runFrame(
+      { ...base, shadowContact: 0.2, shadowSide: 0 },
+      1920,
+      1080,
+    ).cast
+    expect(was).toHaveLength(5)
+    expect(zero).toEqual(was)
+    // One body off the canvas, brought back by the same offset: no layer
+    // is thrown sideways.
+    expect(new Set(was.map((c) => c[0])).size).toBe(1)
+  })
+
+  it('throws each layer sideways by that share of its own drop, the contact layer too', () => {
+    for (const side of [1, 0.5, -0.5, -1])
+      for (const share of sideOf({
+        ...base,
+        shadowContact: 0.2,
+        shadowSide: side,
+      }))
+        expect(share).toBeCloseTo(side, 9)
+  })
+
+  it('reads no further than as far sideways as down', () => {
+    for (const share of sideOf({ ...base, shadowSide: 4 }))
+      expect(share).toBeCloseTo(1, 9)
+    for (const share of sideOf({ ...base, shadowSide: -4 }))
+      expect(share).toBeCloseTo(-1, 9)
+  })
+
+  it('scales with the frame, as the drop does', () => {
+    const small = runFrame({ ...base, shadowSide: 1 }, 960, 540).cast
+    const flat = runFrame({ ...base, shadowSide: 0 }, 960, 540).cast
+    small.forEach((c, i) => expect(c[0] - flat[i][0]).toBeCloseTo(c[1], 9))
+    expect(small[3][1]).toBeCloseTo(22, 9)
+  })
+
+  it('is a frame field the lowering leaves out of the data when absent', () => {
+    const plain = lowerToComposition(makeDoc(base)).data as {
+      frame: FrameStyle
+    }
+    expect('shadowSide' in plain.frame).toBe(false)
+    const thrown = lowerToComposition(makeDoc({ ...base, shadowSide: 0.5 }))
+      .data as { frame: FrameStyle }
+    expect(thrown.frame.shadowSide).toBe(0.5)
   })
 })

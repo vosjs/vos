@@ -44,6 +44,15 @@ export interface CardLayout {
   cardY: number
   cardW: number
   cardH: number
+  /**
+   * The frame's padding on each side, comp px: the box the card was fitted
+   * inside (`frame.padding`, or the side's `frame.inset`; negative where the
+   * card bleeds). The card's own margin is at least this on every side and
+   * more on the axis the fit left room on. It is the line the stage camera
+   * holds under zoom (`restGround`). Absent on a layout built by hand: the
+   * card's own margins stand in.
+   */
+  pad?: { left: number; right: number; top: number; bottom: number }
 }
 
 /**
@@ -113,6 +122,7 @@ export function computeCardLayout(
       cardY: padT,
       cardW: availW,
       cardH: availH + barH,
+      pad: { left: padL, right: padR, top: padT, bottom: padB },
     }
   }
   const sc = Math.min(availW / vw, availH / vh)
@@ -132,6 +142,7 @@ export function computeCardLayout(
     cardY: dy - barH,
     cardW: dw,
     cardH: dh + barH,
+    pad: { left: padL, right: padR, top: padT, bottom: padB },
   }
 }
 
@@ -287,11 +298,13 @@ export function focusBounds(
     return { minX: 0.5, maxX: 0.5, minY: 0.5, maxY: 0.5 }
   }
   if (camera === 'stage') {
-    // The stage camera clamps only to the cover band: the card must still
-    // cover the central CAMERA_COVER_MIN of the frame at the apex, so a
-    // corner target sits near the centre with a strip of ground beside it
-    // rather than half a frame of it (a centred corner would put the card's
-    // edge at the centre).
+    // The stage camera clamps only to the padding line: at an apex the
+    // ground beside the card is at most what the frame's padding leaves at
+    // rest on that side (restGround), so a corner target stops with its
+    // corner on the line the composition already drew, with a strip of
+    // ground beside it rather than half a frame of it (a centred corner
+    // would put the card's edge at the centre).
+    const g = restGround(layout)
     const x = stageAxisBounds(
       layout.dx,
       layout.dw,
@@ -299,6 +312,8 @@ export function focusBounds(
       layout.cardW,
       layout.W,
       level,
+      g.left,
+      g.right,
     )
     const y = stageAxisBounds(
       layout.dy,
@@ -307,6 +322,8 @@ export function focusBounds(
       layout.cardH,
       layout.H,
       level,
+      g.top,
+      g.bottom,
     )
     return { minX: x.min, maxX: x.max, minY: y.min, maxY: y.max }
   }
@@ -355,11 +372,42 @@ function axisBounds(
 }
 
 /**
- * The stage camera's axis bounds. With the focus centred, the frame's
- * central band of half-width `b = CAMERA_COVER_MIN / 2 · viewport` shows
- * content [f − b/L, f + b/L]; requiring that inside the cover range gives
- * f ∈ [o + b/L, o + c − b/L]. Bounds that cross (a level too low for the
- * band) collapse to their midpoint, like the magnifier's.
+ * The most ground the stage camera may show on each side at an apex, comp
+ * px: the frame's padding on that side, never more than the
+ * `(1 − CAMERA_COVER_MIN) / 2` of the frame the band always allowed, and
+ * none where the card bleeds past the frame at rest. So a zoom toward a
+ * corner stops with that corner on the padding line: the frame never shows
+ * more ground under zoom than its padding shows at rest.
+ */
+export function restGround(layout: CardLayout): {
+  left: number
+  right: number
+  top: number
+  bottom: number
+} {
+  const p = layout.pad ?? {
+    left: layout.cardX,
+    right: layout.W - layout.cardX - layout.cardW,
+    top: layout.cardY,
+    bottom: layout.H - layout.cardY - layout.cardH,
+  }
+  const side = (pad: number, viewport: number) =>
+    Math.min(((1 - CAMERA_COVER_MIN) / 2) * viewport, Math.max(0, pad))
+  return {
+    left: side(p.left, layout.W),
+    right: side(p.right, layout.W),
+    top: side(p.top, layout.H),
+    bottom: side(p.bottom, layout.H),
+  }
+}
+
+/**
+ * The stage camera's axis bounds. With the focus centred, the frame shows
+ * content [f − V/2L, f + V/2L]; letting at most `gLo` px of ground show
+ * before the cover range and `gHi` after it gives
+ * f ∈ [o + (V/2 − gLo)/L, o + c − (V/2 − gHi)/L]. Bounds that cross (a
+ * level too low for the card to reach both lines) collapse to their
+ * midpoint, like the magnifier's: the card is centred between its lines.
  */
 function stageAxisBounds(
   anchorOff: number,
@@ -368,10 +416,13 @@ function stageAxisBounds(
   coverSize: number,
   viewport: number,
   level: number,
+  gLo: number,
+  gHi: number,
 ): { min: number; max: number } {
-  const b = (CAMERA_COVER_MIN / 2) * viewport
-  let lo = (coverOff + b / level - anchorOff) / anchorSize
-  let hi = (coverOff + coverSize - b / level - anchorOff) / anchorSize
+  let lo = (coverOff + (viewport / 2 - gLo) / level - anchorOff) / anchorSize
+  let hi =
+    (coverOff + coverSize - (viewport / 2 - gHi) / level - anchorOff) /
+    anchorSize
   if (lo > hi) {
     const mid = (lo + hi) / 2
     lo = mid
@@ -446,10 +497,12 @@ export function cameraModel(
 export const CAMERA_CENTRE_RAMP = 0.3
 
 /**
- * The fraction of the frame (each axis, centred) the card must still cover
- * at a stage-camera apex. 0.8 leaves a strip of ground a tenth of the
- * frame wide beside a corner target, the composition a filmed card reads
- * as; 1 would be the magnifier's rule, 0 no clamp at all.
+ * The LEAST of the frame (each axis, centred) the card must still cover at
+ * a stage-camera apex: a floor under the padding line (`restGround`), so a
+ * frame with a great deal of padding still shows no more than a tenth of
+ * itself as ground beside a corner target. A frame with less padding than
+ * that covers more (its padding is the line); 1 would be the magnifier's
+ * rule, 0 no clamp at all.
  */
 export const CAMERA_COVER_MIN = 0.8
 

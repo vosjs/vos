@@ -131,6 +131,7 @@ export const LAYOUT_FRAME_FIELDS = [
   'shadow',
   'shadowContact',
   'shadowColor',
+  'shadowSide',
   'inset',
   'border',
   'borderWidth',

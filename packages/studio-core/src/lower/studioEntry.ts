@@ -1464,6 +1464,8 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
       var lcX0 = lcMg, lcY0 = lcMg
       var lcSh = lcCard.shadow == null ? ${LAYER_CARD_SHADOW} : lcCard.shadow
       var lcRgb = '0,0,0'
+      // the frame's light, as the primary's card reads it
+      var lcSd = Math.max(-1, Math.min(1, +lcCard.shadowSide || 0))
       var lcHex = lcCard.shadowColor
       if (typeof lcHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(lcHex)) lcRgb = parseInt(lcHex.slice(1, 3), 16) + ',' + parseInt(lcHex.slice(3, 5), 16) + ',' + parseInt(lcHex.slice(5, 7), 16)
       // the shadows are cast by a body drawn off the canvas and brought back
@@ -1474,7 +1476,7 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
         for (var lcj = 0; lcj < lcL.length; lcj++) {
           lcX.save()
           lcX.shadowColor = 'rgba(' + lcRgb + ',' + +(lcSh * lcL[lcj][2]).toFixed(3) + ')'
-          lcX.shadowBlur = lcL[lcj][0] * lcS; lcX.shadowOffsetX = lcD; lcX.shadowOffsetY = lcL[lcj][1] * lcS
+          lcX.shadowBlur = lcL[lcj][0] * lcS; lcX.shadowOffsetX = lcD + lcSd * lcL[lcj][1] * lcS; lcX.shadowOffsetY = lcL[lcj][1] * lcS
           lcX.fillStyle = '#000'
           rr(lcX0 - lcD, lcY0, lcW, lcH, lcRad, lcX); lcX.fill()
           lcX.restore()
@@ -1483,7 +1485,7 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
       if (lcCard.shadowContact > 0) {
         lcX.save()
         lcX.shadowColor = 'rgba(' + lcRgb + ',' + lcCard.shadowContact + ')'
-        lcX.shadowBlur = 10 * lcS; lcX.shadowOffsetX = lcD; lcX.shadowOffsetY = 3 * lcS
+        lcX.shadowBlur = 10 * lcS; lcX.shadowOffsetX = lcD + lcSd * 3 * lcS; lcX.shadowOffsetY = 3 * lcS
         lcX.fillStyle = '#000'
         rr(lcX0 - lcD, lcY0, lcW, lcH, lcRad, lcX); lcX.fill()
         lcX.restore()
