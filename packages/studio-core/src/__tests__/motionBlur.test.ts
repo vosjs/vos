@@ -6,13 +6,20 @@ import {
   lowerToComposition,
 } from '../lower/lowerToComposition'
 import { copyStyle, pickStyle } from '../digest/style'
+import { projectFromArtifact } from '../ingest'
 import { ZOOM_STYLES } from '../zoomStyle'
 import {
   DEFAULT_CAM_STYLE,
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
+  NEW_TAKE_MOTION_BLUR,
 } from '../types'
-import type { CursorTrack, ProjectDoc, ZoomSpan } from '../types'
+import type {
+  CursorTrack,
+  ProjectDoc,
+  RecordingArtifact,
+  ZoomSpan,
+} from '../types'
 
 // Motion blur (doc.motionBlur, the shutter in seconds). A frame where nothing
 // moves is the one paint a take has always had, call for call; a frame where
@@ -348,5 +355,35 @@ describe('motion blur', () => {
     expect(pickStyle(blurred).motionBlur).toBe(MOTION_BLUR_SHUTTER)
     expect(copyStyle(blurred, doc).motionBlur).toBe(MOTION_BLUR_SHUTTER)
     expect('motionBlur' in pickStyle(doc)).toBe(false)
+  })
+
+  it('is on for a new take, at the shutter the switch writes', () => {
+    // One number in two modules (types cannot import the lowering).
+    expect(NEW_TAKE_MOTION_BLUR).toBe(MOTION_BLUR_SHUTTER)
+    const fresh = projectFromArtifact(
+      {
+        videoKey: 'recording.webm',
+        cursor: [],
+        meta: {
+          dpr: 1,
+          zoom: 1,
+          t0: 0,
+          durationMs: 4000,
+          width: SPACE.w,
+          height: SPACE.h,
+          fps: 30,
+          captureSurface: 'tab',
+        },
+      } as unknown as RecordingArtifact,
+      'recording.webm',
+    ).doc
+    expect(fresh.motionBlur).toBe(MOTION_BLUR_SHUTTER)
+    // and it reaches the frame program's data as that shutter
+    expect(lowerToComposition(fresh).data.motionBlur).toBe(MOTION_BLUR_SHUTTER)
+  })
+
+  it('stays off where a reference has it off: a copy removes the field', () => {
+    // `doc` stores no shutter, as every take cut before the default does.
+    expect('motionBlur' in copyStyle(doc, blurred)).toBe(false)
   })
 })

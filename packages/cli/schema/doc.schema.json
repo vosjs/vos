@@ -184,7 +184,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 0.0417,
-          "description": "Motion blur: the shutter, in seconds. While the camera moves (a zoom's ramp, a pan, a follow) the card is smeared along its path across that long, and so is the cursor while it travels; a frame where neither moves is unchanged. Absent or 0 = none. Write 0.016667 (1/60 s, what the studio's switch writes): a full frame at 60 fps, half a frame at 30. Capped at 1/24 s. Tilt and overlay layers are not smeared."
+          "description": "Motion blur: the shutter, in seconds. While the camera moves (a zoom's ramp, a pan, a follow) the card is smeared along its path across that long, and so is the cursor while it travels; a frame where neither moves is unchanged. Absent or 0 = none; a new take is planned with 0.016667, and removing the field switches the blur off. Write 0.016667 (1/60 s, what the studio's switch writes): a full frame at 60 fps, half a frame at 30. Capped at 1/24 s. Tilt and overlay layers are not smeared."
         },
         "speedParams": {
           "type": "object",
