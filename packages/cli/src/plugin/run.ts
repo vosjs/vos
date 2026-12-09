@@ -549,7 +549,7 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             vos folder pull; restore stays a gesture on the recipe page
 
 create = record then render in one command: drives the flow, auto-plans effects, and writes the video.
---strict aborts before rendering on any skipped selector. For the full
+--strict stops the take at the first skipped step and renders nothing. For the full
 loop (inspect frames, edit doc.json, re-render) use the verbs below.
 
 The take directory is the unit of work: recording.webm + cursor.json +
@@ -576,7 +576,17 @@ script edits.
 record --strict exits 2 when any selector was skipped, an expect never
 held, a click landed on a disabled control, an await timed out, or the
 take hit --max-duration (the done event lists skipped[], disabled[] and
-capped either way). Step 1 runs once the first page has stopped changing
+capped either way). It STOPS THE TAKE at the first step that is skipped
+(a selector that never appeared, an expect that never held, a download
+that never came, a paste that could not be made): the steps after it
+were written for the page that step would have left, each would wait
+out its own miss, and the take is thrown away whatever they do. The done
+event then carries stopped { step, id, reason, cause: "skip", notRun }
+and the footage up to that step is kept. Without --strict a skip is a
+skip and the take goes on; --dry-run always runs every step, so one
+rehearsal lists every miss. A disabled click, a peer's miss and an await
+that went on (onTimeout: "continue") are reported at the end, as before.
+Step 1 runs once the first page has stopped changing
 (after load, 800 ms with no DOM change, at most 8 s); --ready networkidle
 (or "ready" in actions.json) waits for network idle instead, at most 45 s,
 which a page holding a socket open never reaches. The done event's ready
@@ -824,6 +834,20 @@ function timedOutAwaits(rec: {
  * is a warning (`navTimeout` in the done event), or every take of them
  * would fail.
  */
+/**
+ * A take `--strict` ended at the first step that was skipped: the
+ * script's to fix, so it leaves by the strict exit and not as an error.
+ */
+export function stoppedBySkip(rec: {
+  stopped: { cause?: string } | null
+}): boolean {
+  return rec.stopped?.cause === 'skip'
+}
+
+/** What to do about it: one miss is named, and a rehearsal names the rest. */
+const STOPPED_BY_SKIP_NEXT =
+  'Fix that step, then rehearse the whole script with --dry-run, which runs every step and lists every miss, before recording again.'
+
 export function strictFails(rec: RecordResult): boolean {
   return (
     rec.skipped.length > 0 ||
@@ -1665,6 +1689,8 @@ async function cmdRecord(argv: string[]): Promise<number> {
         context,
         confirm,
         stopOnHang: flags.strict === true,
+        // --strict: the first step that is skipped ends the take.
+        stopOnSkip: flags.strict === true,
         verbose: flags.verbose === true,
         onEvent: (e) => r.event(e),
         onArrival: wallGate(flags, r, {
@@ -1685,9 +1711,12 @@ async function cmdRecord(argv: string[]): Promise<number> {
       ? `\n  SKIPPED ${rec.skipped.length} step(s): ${rec.skipped.map(skippedLine).join(', ')}`
       : ''
     const stepNote = stepReportNote(rec)
-    // An await that gave up stopped the take: the directory holds the
-    // footage up to it, whole, and the command fails in words.
+    // The take stopped at a step: the directory holds the footage up to
+    // it, whole, and the command fails in words. A step that was skipped
+    // under --strict is the script's to fix, the strict exit; an await
+    // that gave up or a page that stopped answering is an error.
     if (rec.stopped) {
+      const bySkip = stoppedBySkip(rec)
       r.done(
         {
           take: outDir,
@@ -1700,12 +1729,15 @@ async function cmdRecord(argv: string[]): Promise<number> {
           skips: rec.skips,
           outputs: rec.outputs,
           pageErrors: rec.pageErrors,
+          ...(bySkip ? { strictFailed: true } : {}),
           ...kept.fields,
           ...teardownField(rec),
         },
-        `FAILED: ${rec.stopped.reason}.\n  The footage up to it is in ${outDir}.${skippedNote}${stepNote}${navTimeoutNote(rec)}${kept.line}${teardownNote(rec)}`,
+        bySkip
+          ? `STRICT: ${rec.stopped.reason}.\n  The footage up to it is in ${outDir}. ${STOPPED_BY_SKIP_NEXT}${stepNote}${navTimeoutNote(rec)}${kept.line}${teardownNote(rec)}`
+          : `FAILED: ${rec.stopped.reason}.\n  The footage up to it is in ${outDir}.${skippedNote}${stepNote}${navTimeoutNote(rec)}${kept.line}${teardownNote(rec)}`,
       )
-      return EXIT_ERROR
+      return bySkip ? EXIT_USAGE : EXIT_ERROR
     }
     r.done(
       {
@@ -1810,6 +1842,8 @@ async function cmdCreate(argv: string[]): Promise<number> {
         context,
         confirm,
         stopOnHang: flags.strict === true,
+        // --strict: the first step that is skipped ends the take.
+        stopOnSkip: flags.strict === true,
         verbose: flags.verbose === true,
         onEvent: (e) => r.event(e),
         onArrival: wallGate(flags, r, {
@@ -1824,8 +1858,9 @@ async function cmdCreate(argv: string[]): Promise<number> {
     const plan = await cut.plan(backdrop)
     const kept = previousCutReport(outDir, cut.previousCut(), plan)
 
-    // An await that gave up stopped the take: nothing is rendered.
+    // The take stopped at a step: nothing is rendered.
     if (rec.stopped) {
+      const bySkip = stoppedBySkip(rec)
       r.done(
         {
           take: outDir,
@@ -1833,12 +1868,15 @@ async function cmdCreate(argv: string[]): Promise<number> {
           stopped: rec.stopped,
           skipped: rec.skipped,
           rendered: false,
+          ...(bySkip ? { strictFailed: true } : {}),
           ...kept.fields,
           ...teardownField(rec),
         },
-        `FAILED: ${rec.stopped.reason}. NOT rendering; the footage up to it is in ${outDir}.${kept.line}${teardownNote(rec)}`,
+        bySkip
+          ? `STRICT: ${rec.stopped.reason}. NOT rendering; the footage up to it is in ${outDir}. ${STOPPED_BY_SKIP_NEXT}${kept.line}${teardownNote(rec)}`
+          : `FAILED: ${rec.stopped.reason}. NOT rendering; the footage up to it is in ${outDir}.${kept.line}${teardownNote(rec)}`,
       )
-      return EXIT_ERROR
+      return bySkip ? EXIT_USAGE : EXIT_ERROR
     }
 
     if (flags.strict === true && strictFails(rec)) {

@@ -226,11 +226,24 @@ export interface DisabledClick {
   selector: string
 }
 
-/** An `await` that timed out with `onTimeout: "fail"`: the take stopped there. */
+/**
+ * The take stopped at a step and the steps after it did not run: an
+ * `await` that timed out with `onTimeout: "fail"`, or, where the host
+ * asked for it, a page that stopped answering (`stopOnHang`) or a step
+ * that was skipped (`stopOnSkip`).
+ */
 export interface StoppedTake {
   step: number
   id?: string
   reason: string
+  /**
+   * Why: `skip` is a step that could not be done (its selector never
+   * appeared, its expect never held, its download never came), which is
+   * the script's to fix; `await` and `hang` are the page's.
+   */
+  cause?: 'await' | 'hang' | 'skip'
+  /** How many steps after it did not run. */
+  notRun?: number
 }
 
 /** Thrown before anything is captured: a guarded step the command did not confirm, a download with nowhere to land. */
@@ -403,6 +416,17 @@ export interface RecordOpts {
    * it the step is a skip and the take goes on.
    */
   stopOnHang?: boolean
+  /**
+   * A step that is skipped stops the take there (`--strict`): its
+   * selector never appeared, its expect never held, its download never
+   * came, its paste could not be made. The steps after it were written
+   * for the page that step would have left, so they mostly miss too,
+   * each after its own wait, and a strict take with a skip is thrown
+   * away whatever they do. Without it a skip is a skip and the take goes
+   * on. Never read in a rehearsal, which runs every step so that one
+   * pass lists every miss.
+   */
+  stopOnSkip?: boolean
   /** How often a long `await` reports it is still waiting (default 30 s). */
   awaitHeartbeatMs?: number
   /**
@@ -1777,6 +1801,7 @@ async function recordTakeSteps(
             step: stepIdx,
             ...(step.id ? { id: step.id } : {}),
             reason: `${tag} await: ${conditionMiss(cond, out.last, ms)}, so the take stopped there. Raise its timeout, or set onTimeout: "continue" to go on without it`,
+            cause: 'await',
           }
           extra.reason = stopped.reason
           log(`   ${stopped.reason}`)
@@ -1914,7 +1939,22 @@ async function recordTakeSteps(
           step: stepIdx,
           ...(step.id ? { id: step.id } : {}),
           reason: `${tag} ${step.do}: ${reason}, so the take stopped there`,
+          cause: 'hang',
         }
+    }
+    // --strict: the first step that was skipped stops the take here. A
+    // rehearsal runs on, so one pass lists every miss.
+    if (opts.stopOnSkip && !dry && !stopped && skipped.length > skippedBefore) {
+      const miss = skipped[skipped.length - 1]
+      const notRun = actions.steps.length - stepIdx - 1
+      stopped = {
+        step: stepIdx,
+        ...(step.id ? { id: step.id } : {}),
+        reason: `${tag} ${step.do}: ${miss.reason ?? `'${miss.selector}' never appeared`}, so the take stopped there${notRun > 0 ? ` and the ${notRun === 1 ? 'step' : `${notRun} steps`} after it did not run` : ''}`,
+        cause: 'skip',
+        ...(notRun > 0 ? { notRun } : {}),
+      }
+      log(`   ${stopped.reason}`)
     }
     // The step's own reads after it (its words, the scans) get a beat each.
     pageBound.start(POST_STEP_READ_MS)
