@@ -328,7 +328,14 @@ async function renderInPage(opts: {
 
     await output.finalize()
     const buf = output.target.buffer
-    await fetch('/save?name=' + opts.outName, { method: 'POST', body: buf })
+    // A Blob, never the bytes: a bytes body is reported whole to the
+    // browser's driver, which cannot hold one past about 95 MiB (the
+    // encode page's note, render-core `encodePage.ts`).
+    const saved = await fetch('/save?name=' + opts.outName, {
+      method: 'POST',
+      body: new Blob([buf]),
+    })
+    if (!saved.ok) throw new Error('save failed: ' + saved.status)
     w.__done = { ok: true, bytes: buf.byteLength }
   } catch (e) {
     w.__error = String((e instanceof Error && e.stack) || e)

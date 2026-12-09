@@ -71,7 +71,12 @@ try {
   }
   await output.finalize()
   const buf = output.target.buffer
-  const res = await fetch(${JSON.stringify(o.save.url)}, { method: ${JSON.stringify(o.save.method)}, headers: { 'content-type': 'video/webm' }, body: buf })
+  // Sent as a BLOB, never as the bytes themselves. A browser driven over
+  // the debugging protocol reports every request body made of bytes to its
+  // driver, whole, inside one message; past about 95 MiB that message is
+  // longer than the driver can hold as a string, and the driver dies with
+  // the recording still in this page. A Blob body is not reported.
+  const res = await fetch(${JSON.stringify(o.save.url)}, { method: ${JSON.stringify(o.save.method)}, headers: { 'content-type': 'video/webm' }, body: new Blob([buf], { type: 'video/webm' }) })
   if (!res.ok) throw new Error('save failed: ' + res.status)
   // Two hosts, two completion words: the CLI's take server polls __done,
   // the fleet's page runner polls __renderComplete.

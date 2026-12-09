@@ -9,7 +9,14 @@ import {
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
 } from '@vosjs/studio-core'
-import { FULL_BLEED_FRAME, cmdJoin, joinDocs } from '../join'
+import {
+  FULL_BLEED_FRAME,
+  cmdJoin,
+  joinDocs,
+  keptLinkLine,
+  linkKeptAcrossReplace,
+} from '../join'
+import { readSyncState } from '../platform'
 import {
   CAPTION_TOP_Y,
   STEP_CAPTIONS_FROM,
@@ -229,6 +236,105 @@ describe('vos join', () => {
       await readFile(join(out, 'doc.json'), 'utf8'),
     ) as ProjectDoc
     expect(again.media!.map((m) => m.id)).toEqual(['m1'])
+  })
+
+  it('--force replaces the take and keeps its link to the vos', async () => {
+    const a = await writeTake('link-a', takeA(), {})
+    const b = await writeTake('link-b', takeB(), {})
+    const out = join(root, 'linked-film')
+    expect(await cmdJoin([a, b, '--out', out])).toBe(0)
+    // As a push leaves it: the vos, the base version, whose it is, and the
+    // files a fetch brought home.
+    const link = {
+      vosId: 'vos-film',
+      versionId: 'version-3',
+      pushedAt: '2026-12-08T00:00:00.000Z',
+      title: 'The film',
+      origin: 'https://vos.so',
+      account: { id: 'acct-1', handle: 'maker' },
+      owner: { id: 'acct-1', handle: 'maker' },
+      hostedMedia: {
+        'recording.webm': { ref: 'asset:old', sha256: 'abc' },
+      },
+    }
+    await writeFile(join(out, 'vos.json'), JSON.stringify(link))
+    await writeFile(join(out, 'stale.txt'), 'from the join before')
+
+    const said: string[] = []
+    const write = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation((chunk) => {
+        said.push(String(chunk))
+        return true
+      })
+    try {
+      expect(await cmdJoin([a, b, '--out', out, '--force', '--json'])).toBe(0)
+    } finally {
+      write.mockImplementation(() => true)
+    }
+
+    // The take is replaced: what the join before left is gone, and the
+    // document is written anew.
+    expect(existsSync(join(out, 'stale.txt'))).toBe(false)
+    const doc = JSON.parse(
+      await readFile(join(out, 'doc.json'), 'utf8'),
+    ) as ProjectDoc
+    expect(doc.media!.map((m) => m.id)).toEqual(['m1'])
+    // Its link is not: the same vos and base, so a push adds a version.
+    const { hostedMedia: _files, ...kept } = link
+    expect(JSON.parse(await readFile(join(out, 'vos.json'), 'utf8'))).toEqual(
+      kept,
+    )
+    expect(readSyncState(out)).toEqual(kept)
+    // The record of files brought home went with the files it vouched for.
+    expect(linkKeptAcrossReplace(out)?.hostedMedia).toBeUndefined()
+    // And the result says which vos it still tracks.
+    const done = said
+      .flatMap((s) => s.split('\n'))
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as { event?: string; tracks?: string })
+      .find((e) => e.tracks)
+    expect(done?.tracks).toBe('vos-film')
+    expect(keptLinkLine(kept, 'film')).toBe(
+      'film still tracks vos vos-film: vos push film adds a version to it (delete film/vos.json to push a new vos instead)',
+    )
+  })
+
+  it('--force over a take that tracked nothing links it to nothing', async () => {
+    const a = await writeTake('bare-a', takeA(), {})
+    const b = await writeTake('bare-b', takeB(), {})
+    const out = join(root, 'bare-film')
+    expect(await cmdJoin([a, b, '--out', out])).toBe(0)
+    expect(await cmdJoin([a, b, '--out', out, '--force'])).toBe(0)
+    expect(existsSync(join(out, 'vos.json'))).toBe(false)
+    // An input's own link is never the joined take's.
+    await writeFile(
+      join(a, 'vos.json'),
+      JSON.stringify({ vosId: 'vos-a', versionId: 'v1' }),
+    )
+    expect(await cmdJoin([a, b, '--out', out, '--force'])).toBe(0)
+    expect(existsSync(join(out, 'vos.json'))).toBe(false)
+  })
+
+  it('reads a take’s link from the old push.json, never a program’s meta.json', async () => {
+    const old = join(root, 'old-link')
+    await mkdir(old, { recursive: true })
+    await writeFile(
+      join(old, 'push.json'),
+      JSON.stringify({ vosId: 'vos-old', versionId: 'v9' }),
+    )
+    expect(linkKeptAcrossReplace(old)).toEqual({
+      vosId: 'vos-old',
+      versionId: 'v9',
+    })
+    const program = join(root, 'program-dir')
+    await mkdir(program, { recursive: true })
+    await writeFile(
+      join(program, 'meta.json'),
+      JSON.stringify({ id: 'vos-program', currentVersionId: 'v2' }),
+    )
+    expect(linkKeptAcrossReplace(program)).toBeNull()
+    expect(linkKeptAcrossReplace(join(root, 'nowhere'))).toBeNull()
   })
 
   it('refuses an --out inside an input, and one input', async () => {
