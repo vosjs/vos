@@ -541,6 +541,24 @@ describe('lintDoc', () => {
     expect(long.warnings.some((w) => w.includes('motionBlur'))).toBe(true)
   })
 
+  it("reads frame.shadowSide as the share of the shadow's drop thrown sideways", () => {
+    const side = (shadowSide: unknown) =>
+      lintDoc(
+        makeDoc({
+          frame: { ...makeDoc().frame, shadowSide },
+        } as unknown as Partial<ProjectDoc>),
+      )
+    for (const ok of [0, 0.5, 1, -1, -0.25]) {
+      expect(side(ok).problems).toEqual([])
+      expect(side(ok).warnings).toEqual([])
+    }
+    // a direction written as a word, or past all of the drop, is refused
+    for (const bad of ['right', true, 1.5, -2, Number.NaN])
+      expect(side(bad).problems.some((p) => p.includes('shadowSide'))).toBe(
+        true,
+      )
+  })
+
   it('catches tilt overlap, degree range, bad source, and bad tiltStyle', () => {
     const r = lintDoc(
       makeDoc({

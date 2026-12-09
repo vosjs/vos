@@ -388,6 +388,7 @@ export {
   focusForViewportCentre,
   levelForFocusFraction,
   recommendedExportResolution,
+  restGround,
   zoomView,
   zoomViewport,
 } from './layout'

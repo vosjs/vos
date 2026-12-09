@@ -789,7 +789,7 @@ export interface ZoomSpan {
    * (0.35, 0.5 = a third of the way across, centred vertically), under the
    * stage camera. Absent = the centre. A placed span is a composition the
    * author chose (ground beside the card included), so the stage camera's
-   * cover band does not clamp it. A span that follows the cursor
+   * padding line does not clamp it. A span that follows the cursor
    * (`focusMode: 'auto'`) ignores it, and the magnifier camera has no use
    * for it (its focus never moves on screen).
    */
@@ -1294,6 +1294,15 @@ export interface FrameStyle {
    */
   shadowColor?: string
   /**
+   * Which way the shadow is thrown, -1..1: the share of each layer's drop
+   * that also goes sideways, right when positive and left when negative. At
+   * 1 every layer falls as far to the right as it falls down (light from
+   * the top left). It is the frame's light, so every card in the frame and
+   * a layer's own card are thrown the same way. Absent = 0, straight down,
+   * byte-identical to before the field existed.
+   */
+  shadowSide?: number
+  /**
    * Per-side card placement as FRACTIONS of the frame (left/right of its
    * width, top/bottom of its height), each overriding `padding` on its side
    * when present. A negative side BLEEDS the card past the frame edge (the
@@ -1339,8 +1348,10 @@ export interface FrameStyle {
    * never sit near the frame's centre. `'stage'` is a camera: the card
    * scales AND slides so the focus lands at the frame's centre (blended in
    * over the first CAMERA_CENTRE_RAMP of level, so level 1 is the identity),
-   * the focus is never clamped, and past the card's edge the frame shows
-   * the ground, radius and shadow, the way a filmed card reads. New takes
+   * the focus is clamped only to the padding line (the frame never shows
+   * more ground beside the card than its padding shows at rest:
+   * `restGround`), and past the card's edge the frame shows the ground,
+   * radius and shadow, the way a filmed card reads. New takes
    * open on `'stage'` (BASE_FRAME_STYLE); the layout helpers, the digest's
    * framing window and the studio's aiming rect all read this field.
    */
@@ -2304,6 +2315,9 @@ export const DEFAULT_BROWSER_BAR: BrowserBarStyle = {
   height: 44,
 }
 
+/** The padding a new take opens with (`BASE_FRAME_STYLE`), design px. */
+export const NEW_TAKE_PADDING = 90
+
 /**
  * The frame with no backdrop: the card, its chrome and a flat ground. A
  * host that opens new takes on a backdrop builds its own opening frame
@@ -2313,7 +2327,11 @@ export const DEFAULT_BROWSER_BAR: BrowserBarStyle = {
 export const BASE_FRAME_STYLE: FrameStyle = {
   // Brand default: signal red → amber (sunset warmth; deliberately not AI-purple).
   background: 'linear-gradient(135deg, #ff5148, #ffb03a)',
-  padding: 48,
+  // The room a new take opens with, design px at 1080 high: the card at
+  // 83% of the frame's height, a little more room than the house looks
+  // give theirs (84 to 86% of the frame's width). A document stores its
+  // own number.
+  padding: NEW_TAKE_PADDING,
   radius: 12,
   shadow: 0.4,
   border: 0,

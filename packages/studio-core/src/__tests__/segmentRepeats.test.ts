@@ -796,8 +796,13 @@ describe('byte parity for a forward cut', () => {
     // drawn path sets off, which moves the cursor arrays and the fade's
     // keys and nothing else (the same corpus with every `cursor`,
     // `cursorFade` and `pts` left out hashed the same before and after).
+    // And a new take opens with more padding and the stage camera holds the
+    // padding line under zoom, which moves `frame.padding`, what is laid
+    // out from it, and the zoom track (the corpus with its padding held at
+    // 48 and `zoomTrack` left out hashed the same before and after; under
+    // the magnifier at 48 the whole of it did).
     expect(hash.digest('hex')).toBe(
-      '42fde139c4331963314e8365dc97c4b15605247602bb29297306b5372b7de09a',
+      'ca02bf432280a7e683f4149e3d1949c564e40518235b97e94e498b48b9d31f07',
     )
   })
 })

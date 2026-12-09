@@ -2990,6 +2990,11 @@ const ON_FRAME = `(ctx, content, dt) => {
   // ground.
   var shC = cfr.shadowContact || 0
   var shRgb = '0,0,0'
+  // Which way the shadows are thrown: the share of each layer's drop that
+  // also goes sideways. The frame's, never a card's: one light for the
+  // frame. 0 adds nothing to an offset, so a frame without the field casts
+  // what it always did.
+  var shSd = Math.max(-1, Math.min(1, +frame.shadowSide || 0))
   var shHex = cfr.shadowColor
   if (typeof shHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(shHex)) {
     shRgb = parseInt(shHex.slice(1, 3), 16) + ',' + parseInt(shHex.slice(3, 5), 16) + ',' + parseInt(shHex.slice(5, 7), 16)
@@ -3111,7 +3116,7 @@ const ON_FRAME = `(ctx, content, dt) => {
     for (var shI = 0; shI < shL.length; shI++) {
       c.save()
       c.shadowColor = 'rgba(' + shRgb + ',' + +(shadow * shL[shI][2]).toFixed(3) + ')'
-      c.shadowBlur = shL[shI][0] * s2; c.shadowOffsetX = shD; c.shadowOffsetY = shL[shI][1] * s2
+      c.shadowBlur = shL[shI][0] * s2; c.shadowOffsetX = shD + shSd * shL[shI][1] * s2; c.shadowOffsetY = shL[shI][1] * s2
       c.fillStyle = '#000'
       rr(shX, cardY, cardW, cardH, radius); c.fill()
       c.restore()
@@ -3121,7 +3126,7 @@ const ON_FRAME = `(ctx, content, dt) => {
   if (shC > 0 && !mtt) {
     c.save()
     c.shadowColor = 'rgba(' + shRgb + ',' + shC + ')'
-    c.shadowBlur = 10 * s2; c.shadowOffsetX = shD; c.shadowOffsetY = 3 * s2
+    c.shadowBlur = 10 * s2; c.shadowOffsetX = shD + shSd * 3 * s2; c.shadowOffsetY = 3 * s2
     c.fillStyle = '#000'
     rr(shX, cardY, cardW, cardH, radius); c.fill()
     c.restore()
@@ -3156,7 +3161,7 @@ const ON_FRAME = `(ctx, content, dt) => {
         c.save()
         c.shadowColor = 'rgba(' + shRgb + ',' + +mtA.toFixed(3) + ')'
         c.shadowBlur = (mtI < shL.length ? shL[mtI][0] : 10) * s2
-        c.shadowOffsetX = shD
+        c.shadowOffsetX = shD + shSd * (mtI < shL.length ? shL[mtI][1] : 3) * s2
         c.shadowOffsetY = (mtI < shL.length ? shL[mtI][1] : 3) * s2
         c.drawImage(mtC, ceX - shD / ceZs, ceY, ceW, ceH)
         c.restore()
@@ -3968,6 +3973,11 @@ export function studioLayerData(
                     ...(o.frame.shadowColor
                       ? { shadowColor: o.frame.shadowColor }
                       : {}),
+                    // The frame's light: a layer's card is thrown the way
+                    // the footage's is.
+                    ...(rec?.frame?.shadowSide
+                      ? { shadowSide: rec.frame.shadowSide }
+                      : {}),
                   }
                 : null
               const lmFacts =
@@ -4457,7 +4467,7 @@ function loweredZoomSpans(
     return {
       ...z,
       aim,
-      // A span placed on screen is the author's composition: no cover band.
+      // A span placed on screen is the author's composition: no padding line.
       ...clampFocus(
         z.cx,
         z.cy,

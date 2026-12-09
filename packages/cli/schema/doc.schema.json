@@ -128,7 +128,7 @@
                   "x": { "type": "number", "minimum": 0, "maximum": 1 },
                   "y": { "type": "number", "minimum": 0, "maximum": 1 }
                 },
-                "description": "where the target lands ON SCREEN at the apex, as FRACTIONS of the frame (0.35, 0.5 = a third of the way across, centred), under the stage camera (frame.camera: 'stage'). Absent = the centre. A placed span is the author's composition, ground beside the card included, so the stage camera's cover band does not clamp it. Ignored on a span that follows the cursor (focusMode 'auto')"
+                "description": "where the target lands ON SCREEN at the apex, as FRACTIONS of the frame (0.35, 0.5 = a third of the way across, centred), under the stage camera (frame.camera: 'stage'). Absent = the centre. A placed span is the author's composition, ground beside the card included, so the stage camera's padding line does not clamp it. Ignored on a span that follows the cursor (focusMode 'auto')"
               },
               "source": {
                 "enum": ["auto", "manual"],
@@ -507,6 +507,12 @@
               "pattern": "^#[0-9a-fA-F]{6}$",
               "description": "shadow colour as #rrggbb; the strengths are its alpha. Absent = black"
             },
+            "shadowSide": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "which way the shadow is thrown: the share of each layer's drop that also goes sideways, right when positive and left when negative (1 = as far right as down). The frame's light, so every card in the frame is thrown the same way. Absent = 0, straight down"
+            },
             "inset": {
               "type": "object",
               "additionalProperties": false,
@@ -567,7 +573,7 @@
             "camera": {
               "type": "string",
               "enum": ["card", "stage"],
-              "description": "The zoom camera's model. card (absent; every older take) is the magnifier: the card scales about the focus, which stays where it is on screen, and the focus is clamped so the zoomed card always covers the canvas. stage is a camera: the card scales and slides so the focus lands at the frame's centre, the focus is never clamped, and past the card's edge the frame shows the ground. New takes open on stage"
+              "description": "The zoom camera's model. card (absent; every older take) is the magnifier: the card scales about the focus, which stays where it is on screen, and the focus is clamped so the zoomed card always covers the canvas. stage is a camera: the card scales and slides so the focus lands at the frame's centre, and past the card's edge the frame shows the ground, held to the padding line: a zoom shows no more ground on a side than the frame's padding there (and never more than a tenth of the frame), so a target near an edge stands off-centre instead of pulling the backdrop in. New takes open on stage"
             },
             "focus": {
               "type": "object",

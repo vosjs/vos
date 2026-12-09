@@ -199,6 +199,8 @@ describe('the card painter on its own plane', () => {
     const onFrame = bothFrames(config)
     const calls: string[] = []
     const arcs: number[][] = []
+    /** Every shadow offset set, in order: ['shadowOffsetX', 12], ... */
+    const offsets: [string, number][] = []
     const c2d = new Proxy(
       {},
       {
@@ -211,7 +213,14 @@ describe('the card painter on its own plane', () => {
             if (key === 'arc') arcs.push(args as number[])
           }
         },
-        set: () => true,
+        set: (_t, key: string, value: unknown) => {
+          if (
+            (key === 'shadowOffsetX' || key === 'shadowOffsetY') &&
+            typeof value === 'number'
+          )
+            offsets.push([key, value])
+          return true
+        },
       },
     )
     const el = {
@@ -290,6 +299,7 @@ describe('the card painter on its own plane', () => {
       group,
       calls,
       arcs,
+      offsets,
       objects: refs.objects as {
         group: typeof group
         cards?: Map<string, { mesh: MeshStub }>
@@ -379,6 +389,50 @@ describe('the card painter on its own plane', () => {
     // and evenly: no step hides in it
     const steps = xs.slice(1).map((x, i) => x - xs[i])
     expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.6)
+  })
+
+  it("a layer's card is thrown the way the frame's shadow is", () => {
+    const cast = (shadowSide?: number) => {
+      const d = doc({
+        overlays: [layer({ frame: { shadowContact: 0.2 } })],
+        frame:
+          shadowSide === undefined
+            ? DEFAULT_FRAME_STYLE
+            : { ...DEFAULT_FRAME_STYLE, shadowSide },
+      })
+      const card = (
+        lowerToComposition(d).stack[STUDIO_ENTRY_ID].overlays as {
+          card: Record<string, unknown>
+        }[]
+      )[0].card
+      const h = harness(d)
+      h.frame(2)
+      // [sideways, down] for every shadow cast, the primary card's and the
+      // layer card's alike.
+      const pairs: number[][] = []
+      for (let i = 0; i + 1 < h.offsets.length; i++)
+        if (
+          h.offsets[i][0] === 'shadowOffsetX' &&
+          h.offsets[i + 1][0] === 'shadowOffsetY'
+        )
+          pairs.push([h.offsets[i][1], h.offsets[i + 1][1]])
+      return { card, pairs }
+    }
+    const flat = cast()
+    // Absent, the card's facts carry no side: the data is what it was.
+    expect('shadowSide' in flat.card).toBe(false)
+    // The primary card's four layers and the layer card's four and its
+    // contact layer.
+    expect(flat.pairs).toHaveLength(9)
+    for (const side of [1, -0.5]) {
+      const thrown = cast(side)
+      expect(thrown.card.shadowSide).toBe(side)
+      expect(thrown.pairs).toHaveLength(9)
+      thrown.pairs.forEach((p, i) => {
+        expect(p[1]).toBe(flat.pairs[i][1])
+        expect((p[0] - flat.pairs[i][0]) / p[1]).toBeCloseTo(side, 9)
+      })
+    }
   })
 
   it('a flat layer never makes a plane', () => {
