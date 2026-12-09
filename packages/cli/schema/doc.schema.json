@@ -100,13 +100,13 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1,
-                "description": "focus X as a NORMALIZED [0..1] fraction of the video frame (0.5 = center). NOT pixels."
+                "description": "focus X as a NORMALIZED [0..1] fraction of the VIDEO, the recording itself (0 = its left edge, 0.5 = center), never of the output frame: the video sits inside the frame\u2019s padding, so the same number is a different place on screen. NOT pixels. `vos zoom` computes it from a recorded element or a rect and says where it lands."
               },
               "cy": {
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1,
-                "description": "focus Y as a NORMALIZED [0..1] fraction of the video frame (0.5 = center). NOT pixels."
+                "description": "focus Y as a NORMALIZED [0..1] fraction of the VIDEO, the recording itself (0 = its top edge, 0.5 = center), never of the output frame: the video sits inside the frame\u2019s padding, so the same number is a different place on screen. NOT pixels. `vos zoom` computes it from a recorded element or a rect and says where it lands."
               },
               "ease": {
                 "type": "string",

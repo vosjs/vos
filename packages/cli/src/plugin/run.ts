@@ -57,6 +57,7 @@ import {
   isCalloutShape,
   registerFrom,
 } from './callout'
+import { composeZoom, parsePoint, parseRect, zoomLine } from './zoomAim'
 import { formatFinding } from './kitPicture'
 import { validateKit } from './validateKit'
 import { digestTake, parseTranscript } from './digestTake'
@@ -302,6 +303,8 @@ Take pipeline
   vos brand <url> [--out BRAND.md] [--json]
   vos open <take> [--studio <url>] [--print]
   vos callout <take> <note|tag|code> --step <id> [--title "…"] [--body "…"] [--kicker "…"] [--code "…"|--code-file f] [--seconds 3] [--side auto|right|left|below|above] [--mark ring|underline|none] [--leader] [--color #hex (the mark and leader; the kicker is --accent)] [--brand BRAND.md] [--ground #hex] [--accent #hex] [--font "…"] [--body-px <n> (the body size on the delivered frame)] [--id x] [--print] [--json]
+  vos zoom <take> (--span <id> | --step <id> | --in <s> --out <s> [--media <id>]) [--on <step> | --press <source s> | --rect x,y,w,h [--px]] [--level <1..5> | --fill <0..1>] [--screen x,y] [--dry-run] [--json]
+            a zoom AIMED at a thing: say when (an existing span to re-aim, the step it plays over, or source seconds of a new one) and what (by default the step's own element; --on another recorded step's element, --press the element pressed at a source second, --rect a rect in fractions of the video or, with --px, in the recording's px), and the level and focus are computed through the functions the render uses. The done line says what the frame will show (how much of it the target fills and where it lands), so a framing is one command and not a render, a look and another try. The level is fitted inside the camera style's range unless --level or --fill says otherwise; --screen x,y lands the target at a place on the frame (stage camera). The span is written source "manual", which a re-plan never touches
   vos validate <actions.json|take|kit.json> [--picture] [--json]
   vos actions from-agent-browser <steps.jsonl> [--out actions.json] [--url <url>] [--viewport WxH] [--json]
   vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <slug|url|none>] [--json]
@@ -2842,6 +2845,78 @@ async function cmdCallout(argv: string[]): Promise<number> {
   return EXIT_OK
 }
 
+async function cmdZoom(argv: string[]): Promise<number> {
+  const { positionals, flags } = parseArgs(
+    argv,
+    new Set([...BOOLEAN_FLAGS, 'px']),
+  )
+  const dir = positionals[0]
+  if (!dir)
+    throw new UsageError(
+      'vos zoom <take> (--span <id> | --step <id> | --in <s> --out <s> [--media <id>]) [--on <step> | --press <source s> | --rect x,y,w,h [--px]] [--level <1..5> | --fill <0..1>] [--screen x,y] [--dry-run] [--json]',
+    )
+  const r = createReporter(flags.json === true)
+  const take = await loadTake(dir)
+  if (!take.doc) throw new UsageError(`${dir} has no doc.json — run plan first`)
+  const num = (name: string): number | undefined =>
+    hasFlag(flags, name) ? numFlag(flags, name, NaN) : undefined
+  const rectRaw = strFlag(flags, 'rect')
+  const screenRaw = strFlag(flags, 'screen')
+  if (flags.px === true && rectRaw === undefined)
+    throw new UsageError(
+      '--px says a --rect is in the recording’s px: give --rect',
+    )
+  const composed = composeZoom(take.doc, {
+    span: strFlag(flags, 'span'),
+    step: strFlag(flags, 'step'),
+    in: num('in'),
+    out: num('out'),
+    on: strFlag(flags, 'on'),
+    press: num('press'),
+    rect: rectRaw !== undefined ? parseRect(rectRaw) : undefined,
+    px: flags.px === true,
+    media: strFlag(flags, 'media'),
+    level: num('level'),
+    fill: num('fill'),
+    screen:
+      screenRaw !== undefined ? parsePoint(screenRaw, '--screen') : undefined,
+  })
+  const lint = lintDoc(composed.next)
+  const facts = {
+    span: composed.span,
+    was: composed.was,
+    target: composed.target,
+    rect: composed.rect,
+    media: composed.media || null,
+    aim: composed.aim,
+    notes: composed.notes,
+  }
+  if (lint.problems.length) {
+    r.done(
+      {
+        valid: false,
+        problems: lint.problems,
+        warnings: lint.warnings,
+        ...facts,
+      },
+      `the zoom would not validate:\n  ${lint.problems.join('\n  ')}`,
+    )
+    return EXIT_ERROR
+  }
+  const dry = flags['dry-run'] === true
+  if (!dry) await writeJson(take.paths.doc, composed.next, true)
+  // Only what the lint says of THIS span: the rest of the take is validate's.
+  const mine = lint.warnings.filter((w) =>
+    new RegExp(`\\b${composed.span.id}\\b`).test(w),
+  )
+  r.done(
+    { ...facts, written: !dry, warnings: mine },
+    zoomLine(composed, dry ? null : take.paths.doc) +
+      (mine.length ? `\n  warnings:\n  ${mine.join('\n  ')}` : ''),
+  )
+  return EXIT_OK
+}
+
 async function cmdValidate(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
   const target = positionals[0]
@@ -3295,6 +3370,8 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdValidate(rest)
       case 'callout':
         return await cmdCallout(rest)
+      case 'zoom':
+        return await cmdZoom(rest)
       case 'fetch':
         return await cmdFetch(rest)
       case 'duplicate':

@@ -68,6 +68,11 @@ export const manifest: PluginManifest = {
       summary:
         'see a recording before cutting it: moments (clicks, typing, scrolls, idle, scenes) + footage frames + crops, in doc units',
     },
+    {
+      name: 'zoom',
+      summary:
+        'aim a zoom at a recorded element or a rect: fits the level, writes cx/cy and says where the target lands in the frame',
+    },
     { name: 'open', summary: 'serve the take into the vos.so studio' },
     {
       name: 'validate',
