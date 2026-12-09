@@ -50,7 +50,7 @@ import {
   clampFocus,
   docCardLayout,
 } from '../layout'
-import { smoothCursor } from '../planner/smoothing'
+import { smoothCursor, smoothingLead } from '../planner/smoothing'
 import {
   BACKGROUND_Z,
   CAMERA_FAR,
@@ -2706,10 +2706,13 @@ const ON_FRAME = `(ctx, content, dt) => {
   // painter for both draw sites (in the card, and the ghost across a
   // boundary); r is the dot's radius, so an arrow stands 2r tall.
   var curArrow = !!(d.cursorStyle && d.cursorStyle.style === 'arrow')
-  // The motion blur's helpers (see the card passes). The dot's place at a
-  // source moment, between the track's samples where the one paint steps to
-  // the sample before; the source time an output offset spans, nothing
-  // across a cut; a scratch canvas kept on the document.
+  // The dot's place at a source moment, on the line between the track's two
+  // samples around it: the one read for every draw of the dot, the smear's
+  // copies included. The track is baked at 60 a second, so a step to the
+  // sample before would be a pointer at half the frame rate under a slow
+  // span. Then the motion blur's helpers (see the card passes): the source
+  // time an output offset spans, nothing across a cut; a scratch canvas
+  // kept on the document.
   function mbCurAt(cu, T) {
     var i = 0
     for (var j = 0; j < cu.length; j++) { if (cu[j].t <= T) i = j }
@@ -3241,6 +3244,9 @@ const ON_FRAME = `(ctx, content, dt) => {
   // cursor coordinate space + drawn radius (shared by click effects + the dot)
   var space = (actM ? actM.cursorSpace : d.cursorSpace) || { w: vw, h: vh }
   var curSize = ((d.cursorStyle && d.cursorStyle.size) || 24) * s2 * 0.5
+  // A click's ring and orb are drawn for the pointer they bloom under: they
+  // grow with its size, from what they were at 24.
+  var ckSz = ((d.cursorStyle && d.cursorStyle.size) || 24) / 24
   // click effects — pure f(t): d.clicks are
   // OUTPUT-anchored records baked at lowering (sorted by ot; re-baked on every
   // edit, so they can't go stale), drawn UNDER the cursor and inside the zoom
@@ -3303,7 +3309,7 @@ const ON_FRAME = `(ctx, content, dt) => {
         var ckU2 = (t - (ck.ot - ckPre)) / ckRD
         if (ckU2 >= 0 && ckU2 <= 1) {
           var ckFade = (1 - ckU2) * (1 - ckU2) * (1 - ckU2)
-          var ckR = curSize * 0.8 + (1 - ckFade) * 44 * s2 * ckK
+          var ckR = curSize * 0.8 + (1 - ckFade) * 44 * ckSz * s2 * ckK
           var ckA = Math.min(1, ckFade * 0.65 * ckK)
           var ckLw = Math.max(1.5 * s2, 3 * s2 * (1 - ckU2))
           c.save()
@@ -3332,7 +3338,7 @@ const ON_FRAME = `(ctx, content, dt) => {
         var ckU3 = (t - (ck.ot - ckPre)) / ckPD
         if (ckU3 >= 0 && ckU3 <= 1) {
           var ckE3 = 1 - (1 - ckU3) * (1 - ckU3) * (1 - ckU3)
-          var ckR3 = Math.max(1, 34 * s2 * ckK * (0.35 + 0.65 * ckE3))
+          var ckR3 = Math.max(1, 34 * ckSz * s2 * ckK * (0.35 + 0.65 * ckE3))
           var ckA3 = Math.min(1, 4 * ckU3 * (1 - ckU3) * 0.45 * ckK)
           var ckC3 = ckCol ? ckCol[0] + ',' + ckCol[1] + ',' + ckCol[2] : '255,255,255'
           var ckG = c.createRadialGradient(ckAx, ckAy, 0, ckAx, ckAy, ckR3)
@@ -3441,10 +3447,9 @@ const ON_FRAME = `(ctx, content, dt) => {
   // in cursorStyle.off hide the dot the same way, by time (cxoF).
   var cur = (actM ? actM.cursor : d.cursor) || []
   if (cur.length && !video.__vosMissing && !(d.cursorStyle && d.cursorStyle.visible === false)) {
-    var px = cur[0].x, py = cur[0].y
-    for (var j = 0; j < cur.length; j++) { if (cur[j].t <= srcT) { px = cur[j].x; py = cur[j].y } }
-    var ax = dx + (px / (space.w || vw)) * dw
-    var ay = dy + (py / (space.h || vh)) * dh
+    var cuP = mbCurAt(cur, srcT)
+    var ax = dx + (cuP[0] / (space.w || vw)) * dw
+    var ay = dy + (cuP[1] / (space.h || vh)) * dh
     // Idle fade: a sparse SOURCE-time opacity curve baked by cursorIdleFade.
     // Linear between keys — opacity needs no easing, and the ramps are already
     // shaped by where the keys sit. Absent/empty = the cursor never dwells.
@@ -4114,8 +4119,8 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
   // visual clip ends, and past its footage the card holds its last frame.
   const footageEnd = durationSec(doc, rated)
   const duration = outputEnd(doc, footageEnd)
-  // clickSnap only when effects are on, so an effects-off doc's path (and its
-  // lowered data) stays byte-identical to the pre-click-effects lowering.
+  // clickSnap only when effects are on: with none there is no ring for the
+  // dot to be under on time.
   const fx = doc.cursor.clickFx
   const smoothed = smoothCursor(doc.source.cursor, {
     factor: doc.cursor.smoothing,
@@ -4129,6 +4134,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
       ? cursorIdleFade(doc.source.cursor, {
           space: { w: doc.source.meta.width, h: doc.source.meta.height },
           sourceDuration: (doc.source.meta.durationMs || 0) / 1000,
+          lead: smoothingLead(doc.cursor.smoothing),
         })
       : []
   // Clamp each span's focus so the zoomed card always covers the canvas —
@@ -4219,6 +4225,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
                 ? cursorIdleFade(m.cursor, {
                     space: { w: m.meta.width, h: m.meta.height },
                     sourceDuration: (m.meta.durationMs || 0) / 1000,
+                    lead: smoothingLead(doc.cursor.smoothing),
                   })
                 : []
             return {

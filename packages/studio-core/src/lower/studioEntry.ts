@@ -1550,11 +1550,18 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
           lcX.save()
           lcX.strokeStyle = 'rgba(255,255,255,' + (0.9 * (1 - lcU)) + ')'
           lcX.lineWidth = Math.max(1, 3 * lcS * (1 - lcU * 0.6))
-          lcX.beginPath(); lcX.arc(lcX0 + (lcCk.x / (lcSp.w || lcNW)) * lcW, lcMY + (lcCk.y / (lcSp.h || lcNH)) * lcMH, lcSize * 0.8 + lcFade * 44 * lcS, 0, Math.PI * 2); lcX.stroke()
+          lcX.beginPath(); lcX.arc(lcX0 + (lcCk.x / (lcSp.w || lcNW)) * lcW, lcMY + (lcCk.y / (lcSp.h || lcNH)) * lcMH, lcSize * 0.8 + lcFade * 44 * ((lcCu.size || 24) / 24) * lcS, 0, Math.PI * 2); lcX.stroke()
           lcX.restore()
         }
-        var lcPts = lcCu.pts, lcPX = lcPts[0].x, lcPY = lcPts[0].y
-        for (var lcp = 0; lcp < lcPts.length; lcp++) { if (lcPts[lcp].t <= lcT) { lcPX = lcPts[lcp].x; lcPY = lcPts[lcp].y } }
+        // on the line between the two samples around the moment, as the
+        // primary's dot is read
+        var lcPts = lcCu.pts, lcPi = 0
+        for (var lcp = 0; lcp < lcPts.length; lcp++) { if (lcPts[lcp].t <= lcT) lcPi = lcp }
+        var lcPa = lcPts[lcPi], lcPb = lcPts[lcPi + 1], lcPX = lcPa.x, lcPY = lcPa.y
+        if (lcPb && lcPb.t > lcPa.t && lcT > lcPa.t) {
+          var lcPu = Math.min(1, (lcT - lcPa.t) / (lcPb.t - lcPa.t))
+          lcPX = lcPa.x + (lcPb.x - lcPa.x) * lcPu; lcPY = lcPa.y + (lcPb.y - lcPa.y) * lcPu
+        }
         // the take's cursor-off ranges, at OUTPUT time like the primary's
         var lcOffA = cxoAlpha(lcCu.off, t)
         if (lcOffA > 0.01) {
