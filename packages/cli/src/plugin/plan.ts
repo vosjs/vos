@@ -74,7 +74,7 @@ export interface PlanSummary {
 export interface PlanOptions {
   /**
    * Style transfer at the data layer: a signed-off take whose
-   * zoomStyle/zoomParams/speedParams/tiltStyle/frame/cursor/cam/export are
+   * zoomStyle/zoomParams/motionBlur/speedParams/tiltStyle/frame/cursor/cam/export are
    * copied onto this take BEFORE the planners run, so the auto spans are
    * proposed under the series' camera. The cut (spans, overlays, audio) is
    * never touched; a field absent on the reference is removed here too.

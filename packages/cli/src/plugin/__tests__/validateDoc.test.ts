@@ -523,6 +523,24 @@ describe('lintDoc', () => {
     expect(r.warnings).toEqual([])
   })
 
+  it('reads motionBlur as a shutter in seconds', () => {
+    const blur = (motionBlur: unknown) =>
+      lintDoc(makeDoc({ motionBlur } as unknown as Partial<ProjectDoc>))
+    for (const ok of [1 / 60, 0.016667, 0, 1 / 30]) {
+      expect(blur(ok).problems).toEqual([])
+      expect(blur(ok).warnings).toEqual([])
+    }
+    // a switch written as a word, or a negative shutter, is refused
+    for (const bad of [true, 'on', -0.01, Number.NaN])
+      expect(blur(bad).problems.some((p) => p.includes('motionBlur'))).toBe(
+        true,
+      )
+    // past the longest shutter painted it still renders, at the cap: said
+    const long = blur(0.2)
+    expect(long.problems).toEqual([])
+    expect(long.warnings.some((w) => w.includes('motionBlur'))).toBe(true)
+  })
+
   it('catches tilt overlap, degree range, bad source, and bad tiltStyle', () => {
     const r = lintDoc(
       makeDoc({

@@ -1,0 +1,6 @@
+---
+'@vosjs/studio-core': minor
+'@vosjs/cli': minor
+---
+
+Motion blur on a take. `doc.motionBlur` is a shutter in seconds (`MOTION_BLUR_SHUTTER`, 1/60 s, is the one a host's switch writes; absent or 0 is none, and the frame program caps it at `MOTION_BLUR_MAX_SHUTTER`, 1/24 s). While the camera moves across the shutter (a zoom's ramp, a pan, a follow) the card is painted once and resampled along the camera's path, and the cursor is smeared along its own while it travels; a frame where neither moves makes the same draw calls and the same pixels as before. The lowering puts the shutter in `data.motionBlur` only when the document asks for one, so every stored document lowers byte for byte as it did, and switching it is a live data change. A floating take is smeared through its matte and a cover fit cuts the smeared cursor to the card. Tilt, the card's pose, a cover fit's follow and layers on the overlay plane are not smeared. A host that cannot afford the smear while it plays merges `motionBlurAtRest` into the data, and the blur is then a paused frame's alone. `motionBlur` is a style field (`pickStyle`, `copyStyle`, `vos plan --style`), the CLI's schema and `vos validate` know it, and `motionBlurShutter(doc)` reads the shutter a document asks for.

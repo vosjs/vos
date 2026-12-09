@@ -1936,6 +1936,29 @@ const CREATE_TIMELINE = `(ctx, content, duration) => {
   return tl
 }`
 
+/**
+ * The shutter a take's motion blur is switched on with, in seconds: a full
+ * frame at 60 fps and half a frame (a film shutter) at 30. `doc.motionBlur`
+ * holds this number; the amount is the product's, so a host offers a switch
+ * and writes this.
+ */
+export const MOTION_BLUR_SHUTTER = 1 / 60
+/** The longest shutter the frame program will paint, in seconds. */
+export const MOTION_BLUR_MAX_SHUTTER = 1 / 24
+// A smear is copies of the picture MOTION_BLUR_STEP pixels apart at the point
+// of the frame that travels furthest (wider and thin text shows a comb of its
+// copies), up to MOTION_BLUR_TAPS of them. The card's resample doubles its
+// copies a pass, so the count is a power of two.
+const MOTION_BLUR_STEP = 1.5
+const MOTION_BLUR_TAPS = 128
+
+/** The shutter a document asks for, in seconds: 0 when it asks for none. */
+export function motionBlurShutter(doc: { motionBlur?: unknown }): number {
+  const s = doc.motionBlur
+  if (typeof s !== 'number' || !(s > 0)) return 0
+  return Math.min(s, MOTION_BLUR_MAX_SHUTTER)
+}
+
 // The compositor. Deterministic: a pure function of ctx.time + ctx.data.
 const ON_FRAME = `(ctx, content, dt) => {
   var r = content.refs
@@ -2683,6 +2706,116 @@ const ON_FRAME = `(ctx, content, dt) => {
   // painter for both draw sites (in the card, and the ghost across a
   // boundary); r is the dot's radius, so an arrow stands 2r tall.
   var curArrow = !!(d.cursorStyle && d.cursorStyle.style === 'arrow')
+  // The motion blur's helpers (see the card passes). The dot's place at a
+  // source moment, between the track's samples where the one paint steps to
+  // the sample before; the source time an output offset spans, nothing
+  // across a cut; a scratch canvas kept on the document.
+  function mbCurAt(cu, T) {
+    var i = 0
+    for (var j = 0; j < cu.length; j++) { if (cu[j].t <= T) i = j }
+    var a = cu[i], b = cu[i + 1]
+    if (!b || !(b.t > a.t) || T <= a.t) return [a.x, a.y]
+    var u = Math.min(1, (T - a.t) / (b.t - a.t))
+    return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u]
+  }
+  function mbSrcD(off) {
+    if (!off) return 0
+    var v = TL.mapTime(d.segments || [], t + off) - TL.mapTime(d.segments || [], t)
+    return Math.abs(v) > 16 * Math.abs(off) + 0.02 ? 0 : v
+  }
+  function mbCanvas(key, w, h) {
+    var o = ns[key]
+    if (!o) { var e = document.createElement('canvas'); o = ns[key] = { cv: e, c: e.getContext('2d') } }
+    if (o.cv.width !== w || o.cv.height !== h) { o.cv.width = w; o.cv.height = h }
+    return o
+  }
+  // The mean of the dot's copies across the shutter, laid over cc. A copy is
+  // [x, y, k, ex, ey]: the dot's place in card space and the scale and
+  // offset it is drawn under. Each is drawn whole on its own, then added at
+  // 1 / n, so a copy's edge stays over its own body. clip is the card's box
+  // under a cover fit ([x, y, w, h, radius], card space): each copy is cut
+  // to it under its own pose, as the one paint cuts the dot to the card.
+  function mbDotSmear(cc, cvs, n, at, r, a, lw, clip) {
+    var pts = [], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+    for (var j = 0; j < n; j++) {
+      var p = at(j)
+      pts.push(p)
+      var reach = (2 * r + 2 * lw) * p[2] + 2
+      var ex = p[2] * p[0] + p[3], ey = p[2] * p[1] + p[4]
+      x0 = Math.min(x0, ex - reach); y0 = Math.min(y0, ey - reach)
+      x1 = Math.max(x1, ex + reach); y1 = Math.max(y1, ey + reach)
+    }
+    var bx = Math.max(0, Math.floor(x0)), by = Math.max(0, Math.floor(y0))
+    var bw = Math.min(cvs.width, Math.ceil(x1)) - bx, bh = Math.min(cvs.height, Math.ceil(y1)) - by
+    if (!(bw > 0 && bh > 0)) return
+    // Two scratch canvases the size of the smear's own box (they only grow,
+    // in steps): a canvas drawn from is copied whole each time it changes,
+    // and a frame-sized one made the dot cost what a card does.
+    var acc = mbRoom('mbDotAcc', bw, bh), tmp = mbRoom('mbDotTmp', bw, bh)
+    acc.c.setTransform(1, 0, 0, 1, 0, 0)
+    acc.c.globalCompositeOperation = 'source-over'; acc.c.globalAlpha = 1
+    acc.c.clearRect(0, 0, bw, bh)
+    acc.c.globalCompositeOperation = 'lighter'; acc.c.globalAlpha = 1 / n
+    for (var k = 0; k < n; k++) {
+      tmp.c.setTransform(1, 0, 0, 1, 0, 0)
+      tmp.c.clearRect(0, 0, bw, bh)
+      tmp.c.setTransform(pts[k][2], 0, 0, pts[k][2], pts[k][3] - bx, pts[k][4] - by)
+      if (clip) { tmp.c.save(); rr(clip[0], clip[1], clip[2], clip[3], clip[4], tmp.c); tmp.c.clip() }
+      drawCur(tmp.c, pts[k][0], pts[k][1], r, a, lw)
+      if (clip) tmp.c.restore()
+      acc.c.drawImage(tmp.cv, 0, 0, bw, bh, 0, 0, bw, bh)
+    }
+    cc.save()
+    cc.setTransform(1, 0, 0, 1, 0, 0)
+    cc.drawImage(acc.cv, 0, 0, bw, bh, bx, by, bw, bh)
+    cc.restore()
+  }
+  function mbRoom(key, w, h) {
+    var o = ns[key]
+    if (!o) { var e = document.createElement('canvas'); e.width = 0; e.height = 0; o = ns[key] = { cv: e, c: e.getContext('2d') } }
+    if (o.cv.width < w) o.cv.width = 128 * Math.ceil(w / 128)
+    if (o.cv.height < h) o.cv.height = 128 * Math.ceil(h / 128)
+    return o
+  }
+  // The one paint resampled in 2D, by doubling: a pass averages what it has
+  // with the same picture carried on by the step so far, so p passes make
+  // n = 2^p copies from 2 draws each. The step is the root of the map from
+  // the first copy's pose (a) to the last's (b): the path inside one
+  // shutter is taken as even. from holds the paint with a margin of mg; the
+  // last pass lands in the card.
+  function mb2dPass(cc, cvs, from, n, a, b, bx, by, mg) {
+    var passes = 1
+    while ((1 << passes) < n) passes++
+    var kD = b[0] / a[0], oDx = b[1] - a[1] * kD, oDy = b[2] - a[2] * kD
+    var m = Math.pow(kD, 1 / (n - 1))
+    var g = Math.abs(kD - 1) < 1e-9 ? 1 / (n - 1) : (m - 1) / (kD - 1)
+    var cx = oDx * g, cy = oDy * g
+    var ox = bx + mg, oy = by + mg
+    var pong = mbCanvas('mbPong', from.cv.width, from.cv.height)
+    for (var j = 0; j < passes; j++) {
+      var e = 1 << j, s = Math.pow(m, e)
+      var f = Math.abs(m - 1) < 1e-12 ? e : (s - 1) / (m - 1)
+      var src = j % 2 === 0 ? from : pong
+      var last = j === passes - 1
+      var dc = last ? cc : (j % 2 === 0 ? pong.c : from.c)
+      var sh = last ? mg : 0
+      // The two halves are 127 and 128 parts of 255, never 0.5 twice: half
+      // is not a whole level of alpha, so two halves add to 256 parts and a
+      // flat field comes out a level lighter wherever its value is odd,
+      // which tints the whole card on every moving frame. These two add to
+      // one exactly. The larger part changes sides each pass, so neither
+      // end of the smear is the heavier.
+      var wa = j % 2 === 0 ? 127 : 128
+      dc.save()
+      dc.setTransform(1, 0, 0, 1, 0, 0)
+      dc.globalCompositeOperation = 'copy'; dc.globalAlpha = wa / 255
+      dc.drawImage(src.cv, -sh, -sh)
+      dc.globalCompositeOperation = 'lighter'; dc.globalAlpha = (255 - wa) / 255
+      dc.setTransform(s, 0, 0, s, cx * f + ox * (1 - s) - sh, cy * f + oy * (1 - s) - sh)
+      dc.drawImage(src.cv, 0, 0)
+      dc.restore()
+    }
+  }
   function drawCur(cc, x, y, r, a, lw) {
     cc.save()
     if (curArrow) {
@@ -2724,14 +2857,39 @@ const ON_FRAME = `(ctx, content, dt) => {
   var tpT = t
   if (tpG) { c = gh.c2d; cv = gh.canvas; video = trGEl; actM = trGM; amId = trOut.media; srcT = trOut.at; cfr = trGFr; tpT = trA.t - 0.001 }
   else { c = lvC; cv = lvCv; video = lvVideo; actM = lvActM; amId = lvAmId; srcT = lvSrcT; cfr = lvCfr }
+  // MOTION BLUR (d.motionBlur: the shutter, in seconds; absent, none). When
+  // the camera moves across the shutter the card is painted ONCE, at the
+  // pose the shutter opens on and into a scratch canvas with a margin the
+  // travel fits in, and that one paint is resampled along the camera's path
+  // into the live card (mbOne is the count of copies). The dot is left out
+  // of the paint and laid over as its own smear, each copy at its own
+  // moment. The first trip round the loop is a probe: it runs the layout,
+  // reads how far the picture and the dot travel across the shutter, and
+  // either goes on as the one paint a take has always had (nothing moves:
+  // the same draw calls, the same pixels) or starts again in the scratch.
+  // The footage is the one frame for t throughout; only the camera and the
+  // dot move inside a shutter. Tilt and the card's pose are the mesh's and
+  // a cover fit's follow moves the footage inside the card: none of the
+  // three is smeared. A host that cannot afford the smear while it plays
+  // merges d.motionBlurAtRest, and the blur is then a paused frame's alone.
+  var mbSh = !tpG && r.card && !d.zoomSuppressed && c.getTransform && d.motionBlur > 0 && !(d.motionBlurAtRest && playing)
+    ? Math.min(d.motionBlur, ${MOTION_BLUR_MAX_SHUTTER}) : 0
+  var mbProbed = false, mbBase = tpT, mbCurN = 0
+  var mbOne = 0, mbMg = 0, mbDot = null
+  for (;;) {
+  if (mbOne) {
+    tpT = mbBase + (0.5 / mbOne - 0.5) * mbSh
+    var mbPt = mbCanvas('mbPaint', cW + 2 * mbMg, cH + 2 * mbMg)
+    c = mbPt.c; cv = mbPt.cv
+  }
   // The CARD layer canvas starts transparent each frame — the padding around
   // the contain-fit card shows the background layer through the plane's alpha.
   // Under overscan the canvas is larger than the frame and every frame-space
   // draw below rides a base translation to its centre.
-  var okOn = cW !== W || cH !== H
+  var okOn = cW !== W || cH !== H || mbOne > 0
   if (okOn) c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, cv.width, cv.height)
-  if (okOn) c.setTransform(1, 0, 0, 1, (cW - W) / 2, (cH - H) / 2)
+  if (okOn) c.setTransform(1, 0, 0, 1, (cW - W) / 2 + (mbOne ? mbMg : 0), (cH - H) / 2 + (mbOne ? mbMg : 0))
   // Footage is nearly always drawn SMALLER than it was recorded (a 1920
   // recording in a padded 1080 card, or a 440-wide tile): the default
   // bilinear tap aliases and blurs a large downscale; 'high' resamples.
@@ -2834,6 +2992,57 @@ const ON_FRAME = `(ctx, content, dt) => {
     shRgb = parseInt(shHex.slice(1, 3), 16) + ',' + parseInt(shHex.slice(3, 5), 16) + ',' + parseInt(shHex.slice(5, 7), 16)
   }
 
+  if (!mbProbed) {
+    mbProbed = true
+    if (mbSh > 0) {
+      // A pose is where the zoom puts the card: screen = k * p + [ox, oy]
+      // (the transform below, as numbers).
+      var mbPose = function (z) {
+        var l = z && z[0] > 1.001 ? z[0] : 1
+        if (l === 1) return [1, 0, 0]
+        var px = dx + z[1] * dw, py = dy + z[2] * dh
+        if (frame.camera !== 'stage') return [l, px * (1 - l), py * (1 - l)]
+        var qx = z.length > 5 ? z[4] * W : W / 2, qy = z.length > 5 ? z[5] * H : H / 2
+        var ct = z.length > 3 ? z[3] : -1
+        if (ct < 0) { var cu = Math.max(0, Math.min(1, (l - 1) / ${CAMERA_CENTRE_RAMP})); ct = cu * cu * (3 - 2 * cu) }
+        return [l, qx - (px + ((qx - px) / l) * (1 - ct)) * l, qy - (py + ((qy - py) / l) * (1 - ct)) * l]
+      }
+      var mbZt = d.zoomTrack, mbHas = mbZt && mbZt.keyframes && mbZt.keyframes.length
+      var mbPa = mbHas ? mbPose(TL.sample(mbZt, mbBase - mbSh / 2, TL.lerpArray)) : [1, 0, 0]
+      var mbPb = mbHas ? mbPose(TL.sample(mbZt, mbBase + mbSh / 2, TL.lerpArray)) : [1, 0, 0]
+      // How far the picture travels across the shutter: a pose is affine,
+      // so no point of the frame travels further than one of its corners.
+      var mbTr = 0
+      for (var mbK = 0; mbK < 4; mbK++) {
+        var mbQx = mbK & 1 ? W : 0, mbQy = mbK & 2 ? H : 0
+        var mbX = (mbQx - mbPa[1]) / mbPa[0] * mbPb[0] + mbPb[1], mbY = (mbQy - mbPa[2]) / mbPa[0] * mbPb[0] + mbPb[2]
+        mbTr = Math.max(mbTr, Math.sqrt((mbX - mbQx) * (mbX - mbQx) + (mbY - mbQy) * (mbY - mbQy)))
+      }
+      // ... and the dot, on screen, each end under its own pose.
+      var mbCt = 0
+      var mbCu = (actM ? actM.cursor : d.cursor) || []
+      if (mbCu.length && !video.__vosMissing && !(d.cursorStyle && d.cursorStyle.visible === false)) {
+        var mbSp = (actM ? actM.cursorSpace : d.cursorSpace) || { w: vw, h: vh }
+        var mbCa = mbCurAt(mbCu, srcT + mbSrcD(-mbSh / 2)), mbCb = mbCurAt(mbCu, srcT + mbSrcD(mbSh / 2))
+        var mbAx = (dx + (mbCa[0] / (mbSp.w || vw)) * dw) * mbPa[0] + mbPa[1], mbAy = (dy + (mbCa[1] / (mbSp.h || vh)) * dh) * mbPa[0] + mbPa[2]
+        var mbBx = (dx + (mbCb[0] / (mbSp.w || vw)) * dw) * mbPb[0] + mbPb[1], mbBy = (dy + (mbCb[1] / (mbSp.h || vh)) * dh) * mbPb[0] + mbPb[2]
+        mbCt = Math.sqrt((mbBx - mbAx) * (mbBx - mbAx) + (mbBy - mbAy) * (mbBy - mbAy))
+      }
+      // Copies stand ${MOTION_BLUR_STEP} pixels apart at the point that travels
+      // furthest, a power of two of them (the resample doubles its copies
+      // a pass). The camera moving resamples the card; the dot moving alone
+      // smears the dot alone. The margin only grows, in steps, so the
+      // scratch is sized a few times and not every frame.
+      if (mbTr > 0.5) {
+        mbOne = 2
+        while (mbOne * ${MOTION_BLUR_STEP} < Math.max(mbTr, mbCt) && mbOne < ${MOTION_BLUR_TAPS}) mbOne *= 2
+        mbMg = Math.max(ns.mbMg || 0, 32 * Math.ceil((mbTr + 2) / 32))
+        ns.mbMg = mbMg
+        continue
+      }
+      if (mbCt > 1) mbCurN = Math.max(2, Math.min(${MOTION_BLUR_TAPS}, Math.ceil(mbCt / ${MOTION_BLUR_STEP})))
+    }
+  }
   c.save()
   // d.zoomSuppressed = editor aiming mode: the host merges it into ctx.data
   // while the focus overlay is up so the full frame renders. Never persisted.
@@ -3265,11 +3474,46 @@ const ON_FRAME = `(ctx, content, dt) => {
       if (tpG) trQa = [tqX, tqY]
       else { trQb = [tqX, tqY]; trQs = curSize * ckPress; trQw = s2 }
     } else if (cuA * cxoF > 0.01) {
-      drawCur(c, ax, ay, curSize * ckPress, cuA * cxoF, 2 * s2)
+      if (mbOne) {
+        // left out of the one paint: smeared over the resampled card below
+        mbDot = { r: curSize * ckPress, a: cuA * cxoF, lw: 2 * s2 }
+      } else if (mbCurN > 1) {
+        // The dot moving over a still card: the mean of its copies laid over
+        // the one paint, which over a card that does not move is the average
+        // exactly.
+        // The card's own clip (a cover fit) is still on c and cuts it.
+        var mbT = c.getTransform()
+        mbDotSmear(c, cv, mbCurN, function (j) {
+          var p = mbCurAt(cur, srcT + mbSrcD(((j + 0.5) / mbCurN - 0.5) * mbSh))
+          return [dx + (p[0] / (space.w || vw)) * dw, dy + (p[1] / (space.h || vh)) * dh, mbT.a, mbT.e, mbT.f]
+        }, curSize * ckPress, cuA * cxoF, 2 * s2, null)
+      } else {
+        drawCur(c, ax, ay, curSize * ckPress, cuA * cxoF, 2 * s2)
+      }
     }
   }
   if (fitCover) c.restore()
   c.restore()
+  if (mbOne) {
+    // Back to the live card: the one paint is resampled into it along the
+    // camera's path, and the dot laid over as its own smear, each copy under
+    // the pose of its own moment.
+    var mbFrom = { cv: cv, c: c }
+    c = lvC; cv = lvCv
+    var mbOx = (cW - W) / 2, mbOy = (cH - H) / 2
+    mb2dPass(c, cv, mbFrom, mbOne, mbPose(TL.sample(mbZt, mbBase + (0.5 / mbOne - 0.5) * mbSh, TL.lerpArray)), mbPose(TL.sample(mbZt, mbBase + (0.5 - 0.5 / mbOne) * mbSh, TL.lerpArray)), mbOx, mbOy, mbMg)
+    if (mbDot) {
+      var mbDn = mbCt > 1 ? Math.max(2, Math.min(${MOTION_BLUR_TAPS}, Math.ceil(mbCt / ${MOTION_BLUR_STEP}))) : 1
+      mbDotSmear(c, cv, mbDn, function (j) {
+        var off = ((j + 0.5) / mbDn - 0.5) * mbSh
+        var ps = mbPose(TL.sample(mbZt, mbBase + off, TL.lerpArray))
+        var p = mbCurAt(cur, srcT + mbSrcD(off))
+        return [dx + (p[0] / (space.w || vw)) * dw, dy + (p[1] / (space.h || vh)) * dh, ps[0], ps[1] + mbOx, ps[2] + mbOy]
+      }, mbDot.r, mbDot.a, mbDot.lw, fitCover ? [cardX, cardY, cardW, cardH, radius] : null)
+    }
+  }
+  break
+  }
   if (tpG && gh.texture) gh.texture.needsUpdate = true
   }
 
@@ -4009,6 +4253,12 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
     ...clickFxData(doc, rated),
     // Rated segments so zoom spans land at their speed-adjusted output times.
     zoomTrack,
+    // The motion blur's shutter, in seconds (doc.motionBlur). Absent when
+    // the document asks for none: byte parity, and the frame program then
+    // paints the card once, as it always has.
+    ...(motionBlurShutter(doc) > 0
+      ? { motionBlur: motionBlurShutter(doc) }
+      : {}),
     // Pinned layers' marks and leaders: the referent (normalised video
     // fractions) plus the leader's tip track, painted by ON_FRAME beside the
     // camera. Absent when no pinned layer asks for either — byte parity.
