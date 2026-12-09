@@ -1242,7 +1242,18 @@ export interface AudioClip {
    * replaces only these; absent = a clip someone added.
    */
   source?: 'page'
+  /**
+   * What the sound IS, stated: `music` (a track under the video), `effect`
+   * (a short sound at a moment) or `voice` (a voice-over, narration).
+   * Written by whoever placed the clip and changeable by a person; it is a
+   * name, so it changes nothing about how the clip plays. Absent = read
+   * from the clip's file and provenance (`soundKind`).
+   */
+  kind?: AudioKind
 }
+
+/** The kinds a sound clip may state (`AudioClip.kind`). */
+export type AudioKind = 'music' | 'effect' | 'voice'
 
 /**
  * A file's measured loudness (BS.1770, K-weighted, gated), stored next to

@@ -11,6 +11,7 @@
  * notes (footage upscaling, sub-minimum spans) that still render fine.
  */
 import {
+  AUDIO_KINDS,
   pageDisplayUrl,
   NORMALIZE_MAX_LUFS,
   NORMALIZE_MIN_LUFS,
@@ -1191,6 +1192,14 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
     if (a.gain !== undefined && (!isNum(a.gain) || a.gain < 0 || a.gain > 1)) {
       problems.push(
         `${name}: gain must be 0..1 (to lift a quiet file, give it a loudness target: normalize, in LUFS)`,
+      )
+    }
+    if (
+      a.kind !== undefined &&
+      !(AUDIO_KINDS as readonly unknown[]).includes(a.kind)
+    ) {
+      problems.push(
+        `${name}: kind must be one of ${AUDIO_KINDS.map((k) => `"${k}"`).join(', ')} (got ${JSON.stringify(a.kind)}), or absent to let the clip's file say what it is`,
       )
     }
     lintLoudness(a, name, problems, warnings)

@@ -35,6 +35,7 @@ import { rankBeds } from '@vosjs/shared/music'
 import {
   NORMALIZE_MAX_LUFS,
   NORMALIZE_MIN_LUFS,
+  SCORE_CLIP_ID,
   clipGain,
   docMediaList,
   docOutputDuration,
@@ -62,7 +63,7 @@ import { loadTake, writeJson } from './take'
 import type { AudioClip, AudioLoudness, ProjectDoc } from '@vosjs/studio-core'
 
 /** The clip a score writes, and replaces on the next run. */
-export const SCORE_ID = 'score'
+export const SCORE_ID = SCORE_CLIP_ID
 
 /**
  * The loudness a score plays at, LUFS, unless `--normalize` says: the level
@@ -858,6 +859,8 @@ export async function cmdScore(argv: string[]): Promise<number> {
     id: SCORE_ID,
     key: track.key,
     name: track.name,
+    // A score is the film's music and says so, a file of your own included.
+    kind: 'music',
     start: 0,
     in: plan.in,
     out: plan.out,

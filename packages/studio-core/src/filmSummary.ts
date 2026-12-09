@@ -15,13 +15,14 @@
  */
 import type { FilmSummary } from '@vosjs/shared/music'
 import { docOutputDuration, voiceKey } from './audioBeds'
+import { isBuiltInEffectKey, isLibraryMusicKey } from './soundKind'
 import { isRecordingDoc } from './doc/studioDoc'
 import { layerStart, resolveAnchor, sourceMomentToOutput } from './lower/anchor'
 import { ratedSegments } from './lower/lowerToComposition'
 import { END_CARD_FROM } from './lower/motion'
 import { docMediaList } from './media'
 import type { StudioDoc } from './doc/studioDoc'
-import type { ProjectDoc } from './types'
+import type { AudioClip, ProjectDoc } from './types'
 
 export type { FilmSummary }
 
@@ -43,9 +44,17 @@ const CUT_MERGE = 0.25
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 
-/** A hosted library track's address, or a built-in effect's: not a voice. */
-const isMusicOrEffect = (key: string): boolean =>
-  /\/music\/[^/?#]+\.mp3(?:[?#]|$)/.test(key) || /\/audio-sfx\//.test(key)
+/**
+ * Whether a clip may be a voice the music has to leave room for. A clip
+ * that says what it is is believed; one that does not is a voice unless its
+ * file is a library track or a built-in effect, which is the careful reading
+ * of a file nothing names.
+ */
+const mayBeVoice = (a: Pick<AudioClip, 'key' | 'kind'>): boolean =>
+  a.kind === 'music' || a.kind === 'effect'
+    ? false
+    : a.kind === 'voice' ||
+      !(isLibraryMusicKey(a.key) || isBuiltInEffectKey(a.key))
 
 /** The scene labels a program declares, output seconds, in order. */
 export function programSceneTimes(config: Record<string, unknown>): number[] {
@@ -180,9 +189,7 @@ export function filmSummaryOf(
         payoff = before[before.length - 1]
     }
     if (opts.voice === undefined) {
-      voice =
-        voiceKey(doc) !== null ||
-        (doc.audio ?? []).some((a) => !isMusicOrEffect(a.key))
+      voice = voiceKey(doc) !== null || (doc.audio ?? []).some(mayBeVoice)
     }
   } else {
     const scenes = programSceneTimes(doc.program.config)
@@ -190,7 +197,7 @@ export function filmSummaryOf(
     if (payoff === undefined && scenes.length)
       payoff = scenes[scenes.length - 1]
     if (opts.voice === undefined) {
-      voice = (doc.audio ?? []).some((a) => !isMusicOrEffect(a.key))
+      voice = (doc.audio ?? []).some(mayBeVoice)
     }
   }
   const tidied = tidy(cuts, duration)

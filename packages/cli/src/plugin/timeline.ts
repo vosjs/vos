@@ -28,6 +28,7 @@ import {
   ratedSegments,
   resolveOverlayAnchors,
   segmentOutputExtents,
+  soundKind,
   spanOutputExtents,
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
@@ -41,6 +42,7 @@ import type {
   OverlayClip,
   ProjectDoc,
   Segment,
+  SoundKind,
 } from '@vosjs/studio-core'
 import type { ActionsFile } from './actions'
 
@@ -141,6 +143,8 @@ export interface TakeTimeline {
   audio: {
     id: string
     name?: string
+    /** What the sound is (`soundKind`): stated on the clip, else derived. */
+    kind: SoundKind
     start: number
     end: number
     in: number
@@ -324,6 +328,7 @@ export function takeTimeline(
   })
 
   const footage = totalDuration(rated)
+  const outputEnd = docOutputDuration(doc)
   return {
     media,
     segments,
@@ -364,6 +369,7 @@ export function takeTimeline(
       return {
         id: a.id,
         ...(a.name ? { name: a.name } : {}),
+        kind: soundKind(a, outputEnd),
         start: r3(a.start),
         end: r3(a.start + len),
         in: r3(a.in),
@@ -371,9 +377,18 @@ export function takeTimeline(
       }
     }),
     footage: r3(footage),
-    end: r3(docOutputDuration(doc)),
+    end: r3(outputEnd),
     still: docStillTime(doc),
   }
+}
+
+/** A sound's kind as `vos info` prints it. */
+const KIND_WORD: Record<SoundKind, string> = {
+  music: 'music',
+  effect: 'effect',
+  voice: 'voice',
+  page: 'page',
+  file: 'unnamed',
 }
 
 const f2 = (v: number): string => v.toFixed(2)
@@ -463,7 +478,7 @@ export function formatTimeline(t: TakeTimeline, label: string): string {
     lines.push('  sound')
     for (const a of t.audio)
       lines.push(
-        `    ${pad(a.id, 12)} ${range(a.start, a.end)} (its file ${range(a.in, a.out)})${a.name ? ` ${a.name}` : ''}`,
+        `    ${pad(a.id, 12)} ${pad(KIND_WORD[a.kind], 9)} ${range(a.start, a.end)} (its file ${range(a.in, a.out)})${a.name ? ` ${a.name}` : ''}`,
       )
   }
   lines.push(`  still ${f2(t.still)}`)
