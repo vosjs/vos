@@ -14,7 +14,9 @@
  * - a MASK hides a selector before the first frame is captured and keeps it
  *   hidden across navigations and re-renders, so the real value is never in
  *   a frame, never in the recording, never pushed. `as: 'text'` swaps the
- *   words (a product reads better than a redaction); `as: 'blur'` blurs.
+ *   words (a product reads better than a redaction); `as: 'blur'` blurs;
+ *   `as: 'fill'` covers with one flat colour, where a blur's shapes would
+ *   still say too much.
  *
  * The matchers are ONE plain-JavaScript source string, evaluated in the page
  * and, by the tests, in Node: a function serialized out of a bundle picks up
@@ -34,9 +36,18 @@ export interface MaskRule {
   selector: string
   /** On a stage of several desktop apps: the app the element is in. */
   app?: string
-  /** `blur` (default) blurs the element; `text` swaps its words for `text`. */
-  as?: 'blur' | 'text'
+  /**
+   * `blur` (default) blurs the element; `text` swaps its words for `text`;
+   * `fill` covers it with one flat colour, so not even its shapes read.
+   */
+  as?: 'blur' | 'text' | 'fill'
   text?: string
+  /**
+   * With `as: 'fill'`: the colour, `#rgb` or `#rrggbb`. Absent, the cover
+   * takes the colour behind what it covers (the element's own background,
+   * else the nearest ancestor's), which is what a desktop take's mask does.
+   */
+  color?: string
   /**
    * For something that may not appear in a given take (a toast, a banner, a
    * dialog one path opens): reaching no element is then no miss, and
@@ -45,6 +56,13 @@ export interface MaskRule {
    * reached nothing means the selector is wrong and the thing is showing.
    */
   optional?: boolean
+}
+
+/** A fill's colour as a script may write it: `#rgb` or `#rrggbb`, nothing else. */
+export function isFillColor(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)
+  )
 }
 
 /**
@@ -328,36 +346,134 @@ export const EXPOSURE_PROBE = `(() => {
  * different selector when it is a list (`.toast, .banner` + the mark blurs
  * every `.toast` marked or not, so one swapped for words was blurred too),
  * and one a stylesheet cannot parse would drop the rule and blur nothing.
+ *
+ * A FILL is a filter too, never a restyle: an SVG flood over the element's
+ * own box, one filter a colour. A filter covers whatever the element
+ * paints (words, a picture, a frame, a canvas, a field's value, its
+ * children) without touching its layout, its style attribute or what the
+ * app reads back, where "background + transparent text" leaves an image,
+ * a canvas and a frame showing. The colour is the rule's, else the colour
+ * BEHIND the element (its own background, else the nearest ancestor's),
+ * read again on every pass, and on a theme switch, so the cover follows it.
+ * The filters live in one zero-size <svg> on the root element, outside
+ * <body>, where an app that re-renders its body does not remove them, and
+ * are put back if a document swap does.
  */
 export function maskInitScript(masks: MaskRule[]): string {
   const rules = masks.map((m) => ({
     selector: m.selector,
-    as: m.as === 'text' ? 'text' : 'blur',
+    as: m.as === 'text' ? 'text' : m.as === 'fill' ? 'fill' : 'blur',
     text: m.text ?? '',
+    color: m.as === 'fill' && isFillColor(m.color) ? m.color : '',
   }))
   return `(() => {
   const RULES = ${JSON.stringify(rules)}
   const hits = (window.__vosMaskHits = window.__vosMaskHits || {})
   for (const r of RULES) hits[r.selector] = hits[r.selector] || 0
-  const css = '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}'
+  const BASE = '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}[data-vos-masked="fill"]{user-select:none !important;clip-path:border-box}'
+  const SVG = 'http://www.w3.org/2000/svg'
+  // Every colour a fill has used, in order: its place is its filter's number.
+  const fills = []
+  const fillOf = (color) => {
+    let n = fills.indexOf(color)
+    if (n < 0) n = fills.push(color) - 1
+    return String(n)
+  }
+  // The colour behind an element: the first background up from it that is
+  // not see-through. Where the page declares none it is the browser's own
+  // ground, white or (a page that asked for the dark scheme) near black.
+  const behind = (el) => {
+    try { return ground(el) } catch { return 'rgb(255,255,255)' }
+  }
+  const ground = (el) => {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor
+      if (!c || c === 'transparent') continue
+      const m = /^rgba?\\(([^)]+)\\)$/.exec(c)
+      if (!m) { if (!/\\/\\s*0(\\.0+)?\\s*\\)$/.test(c)) return c; continue }
+      const p = m[1].split(/[\\s,\\/]+/).filter(Boolean).map(Number)
+      if (p.length < 4 || p[3] >= 0.5) return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'
+    }
+    const scheme = getComputedStyle(document.documentElement).colorScheme || ''
+    const dark = /dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)
+    return dark ? 'rgb(18,18,18)' : 'rgb(255,255,255)'
+  }
   const paint = () => {
     const root = document.head || document.documentElement
-    if (!root || document.getElementById('__vos-mask-style')) return
-    const style = document.createElement('style')
-    style.id = '__vos-mask-style'
-    style.textContent = css
-    root.appendChild(style)
+    if (!root) return
+    const css = BASE + fills.map((_, n) => '[data-vos-fill="' + n + '"]{filter:url(#__vos-fill-' + n + ') !important}').join('')
+    let style = document.getElementById('__vos-mask-style')
+    if (!style) {
+      style = document.createElement('style')
+      style.id = '__vos-mask-style'
+      root.appendChild(style)
+    }
+    if (style.textContent !== css) style.textContent = css
+    if (!fills.length || !document.documentElement) return
+    let svg = document.getElementById('__vos-mask-fills')
+    if (!svg) {
+      svg = document.createElementNS(SVG, 'svg')
+      svg.id = '__vos-mask-fills'
+      svg.setAttribute('aria-hidden', 'true')
+      svg.setAttribute('width', '0')
+      svg.setAttribute('height', '0')
+      svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none')
+      document.documentElement.appendChild(svg)
+    }
+    for (let n = svg.childElementCount; n < fills.length; n++) {
+      const f = document.createElementNS(SVG, 'filter')
+      f.id = '__vos-fill-' + n
+      f.setAttribute('x', '0'); f.setAttribute('y', '0')
+      f.setAttribute('width', '1'); f.setAttribute('height', '1')
+      f.setAttribute('color-interpolation-filters', 'sRGB')
+      const flood = document.createElementNS(SVG, 'feFlood')
+      flood.setAttribute('flood-color', fills[n])
+      flood.setAttribute('flood-opacity', '1')
+      f.appendChild(flood)
+      svg.appendChild(f)
+    }
+  }
+  // A cover that takes the colour behind it follows a theme switch: that is
+  // a class or an attribute on the root or the body (or the system's
+  // setting), which adds and removes nothing, so no pass would run. Watched
+  // from every pass, since a document written again has a new root.
+  const AUTO = RULES.some((r) => r.as === 'fill' && !r.color)
+  let themed = null
+  const watch = () => {
+    if (!AUTO) return
+    if (!themed) {
+      // Once more a moment later, for a background that fades over.
+      const again = () => { apply(); setTimeout(apply, 350) }
+      // Never for a mark of our own: a rule that matches the root or the
+      // body would otherwise call this pass from inside itself, for ever.
+      themed = new MutationObserver((seen) => { if (seen.some((m) => !/^data-vos-/.test(m.attributeName || ''))) again() })
+      try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again) } catch {}
+    }
+    for (const n of [document.documentElement, document.body]) if (n) themed.observe(n, { attributes: true })
   }
   const apply = () => {
-    paint()
+    watch()
+    // What any fill names stays a fill: where two masks reach one element
+    // the stronger one holds, whichever the script wrote first.
+    const filled = new Set()
+    for (const r of RULES) {
+      if (r.as !== 'fill') continue
+      try { for (const el of document.querySelectorAll(r.selector)) filled.add(el) } catch {}
+    }
     for (const r of RULES) {
       let found
       try { found = document.querySelectorAll(r.selector) } catch { continue }
       if (found.length > hits[r.selector]) hits[r.selector] = found.length
       for (const el of found) {
+        if (r.as !== 'fill' && filled.has(el)) continue
         const form = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
-        const mode = r.as === 'text' && !form ? 'text' : 'blur'
+        const mode = r.as === 'fill' ? 'fill' : r.as === 'text' && !form ? 'text' : 'blur'
         if (el.getAttribute('data-vos-masked') !== mode) el.setAttribute('data-vos-masked', mode)
+        if (mode === 'fill') {
+          const n = fillOf(r.color || behind(el))
+          if (el.getAttribute('data-vos-fill') !== n) el.setAttribute('data-vos-fill', n)
+          continue
+        }
         if (mode !== 'text') continue
         const texts = []
         const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
@@ -366,6 +482,10 @@ export function maskInitScript(masks: MaskRule[]): string {
         texts.forEach((n, i) => { const want = i === 0 ? r.text : ''; if (n.nodeValue !== want) n.nodeValue = want })
       }
     }
+    // After the marks: a fill names its colour while it is marked, and the
+    // rule and the filter for a colour first seen in this pass are made here.
+    // In this same turn, so no frame is drawn between a mark and its filter.
+    paint()
   }
   new MutationObserver(apply).observe(document, { childList: true, subtree: true, characterData: true })
   document.addEventListener('DOMContentLoaded', apply)
@@ -411,7 +531,7 @@ export class ExposureLog {
   masks(rules: MaskRule[]): MaskReport[] {
     return rules.map((m) => ({
       selector: m.selector,
-      as: m.as === 'text' ? 'text' : 'blur',
+      as: m.as === 'text' ? 'text' : m.as === 'fill' ? 'fill' : 'blur',
       hits: this.maskHits.get(m.selector) ?? 0,
       ...(m.optional ? { optional: true as const } : {}),
     }))

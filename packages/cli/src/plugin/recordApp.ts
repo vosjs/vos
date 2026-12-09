@@ -649,12 +649,16 @@ export async function cmdRecordApp(
   // A scripted take keeps its script and its step spans, as a page's does:
   // the planner groups presses by step, a pin finds its step, and recording
   // again matches the new steps to the old.
+  // A desktop cover is one flat colour whatever the script called it; the
+  // take records the word the script used (`blur` when it used none).
+  const maskKind = (m: { as?: string } | undefined): 'blur' | 'fill' =>
+    m?.as === 'fill' ? 'fill' : 'blur'
   const maskMeta = (matched: { matched: number }[] | undefined) =>
     masks
       ? {
           masks: masks.map((m, i) => ({
             selector: m.selector,
-            as: 'blur' as const,
+            as: maskKind(actions?.mask?.[i]),
             hits: matched?.[i]?.matched ?? 0,
             ...(actions?.mask?.[i]?.optional
               ? { optional: true as const }
@@ -689,7 +693,7 @@ export async function cmdRecordApp(
             ? {
                 masks: masks.map((m, i) => ({
                   selector: m.selector,
-                  as: 'blur' as const,
+                  as: maskKind(actions?.mask?.[i]),
                   hits:
                     (stopped as { masks?: { matched: number }[] }).masks?.[i]
                       ?.matched ?? 0,

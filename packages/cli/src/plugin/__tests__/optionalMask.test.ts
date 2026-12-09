@@ -120,9 +120,13 @@ describe('the mask’s blur rule', () => {
       { selector: '.card:has(> b)' },
     ])
     expect(() => new Function(src)).not.toThrow()
-    const css = /const css = '([^']*)'/.exec(src)?.[1]
+    const css = /const BASE = '([^']*)'/.exec(src)?.[1]
     expect(css).toBe(
-      '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}',
+      '[data-vos-masked="blur"]{filter:blur(7px) !important;user-select:none !important}[data-vos-masked="fill"]{user-select:none !important;clip-path:border-box}',
+    )
+    // A fill's own rule is keyed on its mark too, and names a filter by number.
+    expect(src).toContain(
+      `'[data-vos-fill="' + n + '"]{filter:url(#__vos-fill-' + n + ') !important}'`,
     )
     // A list with the mark appended would have blurred every .toast, marked
     // or not, the ones swapped for words included.

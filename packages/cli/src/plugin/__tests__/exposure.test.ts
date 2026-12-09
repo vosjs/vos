@@ -137,7 +137,7 @@ describe('mask in actions.json', () => {
     ).toEqual(['mask[0]: as "text" needs the text to show instead'])
     expect(
       validateActions({ steps, mask: [{ selector: '.a', as: 'pixelate' }] }),
-    ).toEqual(['mask[0]: as must be "blur" or "text"'])
+    ).toEqual(['mask[0]: as must be "blur", "fill" or "text"'])
     expect(
       validateActions({ steps, mask: [{ selector: '.a', text: 'x' }] }),
     ).toEqual(['mask[0]: text is only read with as "text"'])
