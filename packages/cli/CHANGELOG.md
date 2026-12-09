@@ -1,5 +1,31 @@
 # @vosjs/cli
 
+## 0.107.0
+
+### Minor Changes
+
+- 7f6f168: A page mask can cover with one flat colour: `"as": "fill"`.
+
+  A blurred element still shows shapes: how long a number is, the outline of a face, the rows of a list. `{ "selector": ".avatar, .qr", "as": "fill" }` covers every match with one flat colour instead, over anything the element paints (words, a picture, a canvas, a frame, a field's value, its children). It is a filter on the element in the page, as the blur is, so the layout does not move, a field keeps its value, and what is under the cover is in no frame of the recording. The colour is the colour behind the thing (the element's own background, else the nearest ancestor's) and follows a theme switched mid-take; `"color": "#rgb"` or `"#rrggbb"` names one instead. A rounded element keeps its corners. `meta.masks[].as` reports `fill`, and `optional` works as on any mask.
+
+  A desktop take's mask was always a flat cover: it accepts `"as": "fill"` as the name of what it does, and refuses a `color` in words, since its colour is read from the frame.
+
+  `@vosjs/render-core/record`: `MaskRule` gains `as: 'fill'` and `color`, and exports `isFillColor`. `@vosjs/studio-core`: `RecordingMeta.masks[].as` admits `fill`.
+
+### Patch Changes
+
+- 7f6f168: `vos join --keep-edits` says which inputs were edited since the last join.
+
+  `--keep-edits` keeps the film's cut of every kept input, so a zoom re-aimed or a trim made in an input take after the join is not in the film, and the join said nothing about it. `join.json` now also holds a fingerprint of each take's document, a field at a time, and the done line names every kept input whose document changed, with the fields that did (`NOT TAKEN: intro (primary) changed since the last join (its segments, zoom)`; `--json`: `keptEdits.notTaken`), and says the two ways on: make the edit in the film's `doc.json`, or `--force`. A film joined before the fingerprint was kept is read by when each input's `doc.json` was written.
+
+- 7f6f168: A read that got no answer is asked once more, and one that still gets none says where it went.
+
+  `vos music pick` (and `vos score`, `vos plan --music`, the backdrop set) read their catalog with a bare request: one dropped connection failed the command with Node's `fetch failed` and nothing else. Every read of the platform now tries a second time after a dropped connection or a gateway's 502, 503 or 504, and a read that still fails names the origin and the network's reason (`could not reach https://vos.so (fetch failed: ECONNRESET); …`). A write is never sent twice.
+
+- Updated dependencies [7f6f168]
+  - @vosjs/render-core@0.19.0
+  - @vosjs/studio-core@0.55.1
+
 ## 0.106.1
 
 ### Patch Changes
