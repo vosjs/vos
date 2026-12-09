@@ -4,7 +4,7 @@
  * A parked cursor is the most common blemish in screen footage: the dot sits in
  * frame through every scroll, every typing passage, every pause, drawing the eye
  * to nothing. This bakes a sparse opacity curve so ON_FRAME can fade it out
- * during dwells and bring it back the moment the cursor moves again.
+ * during dwells and bring it back the moment the drawn cursor moves again.
  *
  * Pure and deterministic — seek must stay a pure function of `t`, so there are
  * no springs and no state. Output is SOURCE-anchored (like the cursor samples
@@ -53,6 +53,13 @@ export interface CursorIdleOptions {
   space: { w: number; h: number }
   /** SOURCE seconds; the trailing dwell runs to here. */
   sourceDuration: number
+  /**
+   * How far ahead of the raw track the drawn path reads (`smoothingLead`),
+   * seconds. The drawn pointer sets off that long before the raw one, so a
+   * dwell that ends in a move ends that much sooner, and the dot is on its
+   * way back while it is still where it faded. Absent = 0.
+   */
+  lead?: number
 }
 
 /** One point on the baked opacity curve. SOURCE seconds → alpha 0..1. */
@@ -105,17 +112,22 @@ export function cursorIdleFade(
   // Still-windows: a window runs until the cursor leaves its anchor by `eps`.
   // Anchoring on the window START (not the previous point) is what makes slow
   // drift accumulate into a break instead of creeping unnoticed.
-  const windows: { s: number; e: number }[] = []
+  // A window that ends in a move WAKES `lead` sooner (the drawn path is
+  // already on its way); the trailing one wakes where the source ends. A
+  // press is looked for up to the window's real end.
+  const lead = Math.max(0, o.lead ?? 0)
+  const windows: { s: number; e: number; wake: number }[] = []
   let anchor = pts[0]
   for (let i = 1; i < pts.length; i++) {
     const dx = pts[i].x - anchor.x
     const dy = pts[i].y - anchor.y
     if (dx * dx + dy * dy > eps * eps) {
-      windows.push({ s: anchor.t, e: pts[i].t })
+      windows.push({ s: anchor.t, e: pts[i].t, wake: pts[i].t - lead })
       anchor = pts[i]
     }
   }
-  windows.push({ s: anchor.t, e: pts[pts.length - 1].t })
+  const tail = pts[pts.length - 1].t
+  windows.push({ s: anchor.t, e: tail, wake: tail })
 
   const clicks = track
     .filter((e) => e.type === 'down' || e.type === 'up')
@@ -128,7 +140,7 @@ export function cursorIdleFade(
     for (;;) {
       const c = clicks.find((t) => t > s && t <= w.e)
       if (c === undefined) {
-        emit(keys, s, w.e)
+        emit(keys, s, w.wake)
         break
       }
       // End early enough to be back at full opacity on the press itself.

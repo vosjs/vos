@@ -900,9 +900,16 @@ export interface CursorStyle {
    * reads as visible (pre-toggle docs).
    */
   visible: boolean
-  /** 0..1 smoothing strength (lerp factor; higher = smoother/laggier). */
+  /**
+   * 0..1: how closely the drawn pointer keeps to the real one. HIGHER
+   * follows more closely (1 is the raw track); lower is calmer. 0.15 is a
+   * critically damped response at the camera's constant (`CURSOR_OMEGA`).
+   */
   smoothing: number
-  /** rendered cursor size in px. */
+  /**
+   * rendered cursor size in px. A click's ring and its glow grow with it
+   * (they are drawn at their designed size at 24).
+   */
   size: number
   /**
    * What the pointer is drawn as. `'arrow'` is an OS-style pointer (a
@@ -2260,6 +2267,14 @@ export const DEFAULT_CLICK_FX: ClickFxStyle = {
   intensity: 'medium',
   color: 'auto',
 }
+
+/**
+ * The size a NEW take's pointer opens at. At 42 the arrow stands 4% of the
+ * frame's height at rest, which is where a pointer reads at a glance on a
+ * phone-sized player; at 24 (every earlier take, which stores its own
+ * number and keeps it) it is 2.3%.
+ */
+export const NEW_TAKE_CURSOR_SIZE = 42
 
 export const DEFAULT_CURSOR_STYLE: CursorStyle = {
   visible: true,

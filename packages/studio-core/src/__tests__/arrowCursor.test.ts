@@ -5,6 +5,7 @@ import { lowerToComposition } from '../lower/lowerToComposition'
 import {
   DEFAULT_CAM_STYLE,
   DEFAULT_CURSOR_STYLE,
+  NEW_TAKE_CURSOR_SIZE,
   DEFAULT_FRAME_STYLE,
 } from '../types'
 import type { CursorStyle, ProjectDoc } from '../types'
@@ -147,6 +148,11 @@ describe('the pointer shape', () => {
       'recording.webm',
     )
     expect(doc.cursor.style).toBe('arrow')
+    // and at the size a new take opens at, where a document that stores the
+    // defaults keeps the size it was cut at
+    expect(doc.cursor.size).toBe(NEW_TAKE_CURSOR_SIZE)
+    expect(NEW_TAKE_CURSOR_SIZE).toBe(42)
+    expect(DEFAULT_CURSOR_STYLE.size).toBe(24)
   })
 
   it("'arrow' paints a closed polygon whose tip is the recorded point, and no dot", () => {

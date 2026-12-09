@@ -8,6 +8,7 @@ import {
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
   FOOTAGE_FRAME_STYLE,
+  NEW_TAKE_CURSOR_SIZE,
   pageDisplayUrl,
   platformBarKind,
 } from './types'
@@ -113,9 +114,14 @@ export function projectFromArtifact(
     segments: [{ in: 0, out: artifact.meta.durationMs / 1000 }], // canonical full-source span
     zoom: [], // planner runs once the doc is loaded (editor) or planned (CLI)
     audio: [],
-    // A new take wears the OS pointer; DEFAULT_CURSOR_STYLE keeps the dot
-    // so a document that stores it renders as it was cut.
-    cursor: { ...DEFAULT_CURSOR_STYLE, style: 'arrow' },
+    // A new take wears the OS pointer, at the size a new take opens at;
+    // DEFAULT_CURSOR_STYLE keeps the dot and its size so a document that
+    // stores them renders as it was cut.
+    cursor: {
+      ...DEFAULT_CURSOR_STYLE,
+      style: 'arrow',
+      size: NEW_TAKE_CURSOR_SIZE,
+    },
     cam: { ...DEFAULT_CAM_STYLE },
     frame: {
       ...baseFrame,

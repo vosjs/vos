@@ -844,7 +844,7 @@ describe('smoothCursor', () => {
     const pts = smoothCursor(track, { factor: 0.2, fps: 30 })
     expect(pts.length).toBeGreaterThan(20)
     expect(pts[0].t).toBeCloseTo(0, 3)
-    // smoothing lags the target — never overshoots the endpoint
+    // the response never passes the endpoint
     expect(Math.max(...pts.map((p) => p.x))).toBeLessThanOrEqual(100)
     expect(pts[pts.length - 1].x).toBeGreaterThan(50)
   })
@@ -898,7 +898,7 @@ describe('smoothCursor', () => {
       expect(Math.hypot(px - last.x, 300 - last.y)).toBeLessThanOrEqual(
         SETTLE_EPS,
       )
-      // it lags, and never passes where the pointer stopped
+      // it never passes where the pointer stopped
       expect(Math.max(...pts.map((p) => p.x))).toBeLessThanOrEqual(px)
     }
   })

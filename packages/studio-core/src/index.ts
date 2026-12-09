@@ -68,7 +68,12 @@ export type {
   ProgramTweenEdit,
   StudioDoc,
 } from './doc/studioDoc'
-export { smoothCursor } from './planner/smoothing'
+export {
+  CURSOR_OMEGA,
+  CURSOR_SMOOTHING,
+  smoothCursor,
+  smoothingLead,
+} from './planner/smoothing'
 export type { SmoothPoint, SmoothOptions } from './planner/smoothing'
 export { planAutoZoom } from './planner/autoZoom'
 export type { PlanOptions } from './planner/autoZoom'

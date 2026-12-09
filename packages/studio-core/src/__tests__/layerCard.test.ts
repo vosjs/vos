@@ -198,6 +198,7 @@ describe('the card painter on its own plane', () => {
     const { config, data } = lowerMerged(d)
     const onFrame = bothFrames(config)
     const calls: string[] = []
+    const arcs: number[][] = []
     const c2d = new Proxy(
       {},
       {
@@ -207,6 +208,7 @@ describe('the card painter on its own plane', () => {
             return () => ({ addColorStop: () => {} })
           return (...args: unknown[]) => {
             calls.push(key + (key === 'drawImage' ? ':' + args.length : ''))
+            if (key === 'arc') arcs.push(args as number[])
           }
         },
         set: () => true,
@@ -287,6 +289,7 @@ describe('the card painter on its own plane', () => {
       frame,
       group,
       calls,
+      arcs,
       objects: refs.objects as {
         group: typeof group
         cards?: Map<string, { mesh: MeshStub }>
@@ -357,6 +360,25 @@ describe('the card painter on its own plane', () => {
     const shown = arcsAt(undefined, 2)
     expect(arcsAt([{ in: 1.5, out: 2.5 }], 2)).toBe(shown - 1)
     expect(arcsAt([{ in: 3, out: 4 }], 2)).toBe(shown)
+  })
+
+  it("the layer's cursor dot is read between its baked samples, as the primary's is", () => {
+    const h = harness(doc({ overlays: [layer({ frame: {} })] }))
+    // Clip-local 0.5 s on: the pointer is half way through its first travel
+    // and no ring is open. Eight readings a quarter of a baked step apart:
+    // a dot that takes the sample before stands still for three of every
+    // four, and one on the line between two samples moves in each.
+    const xs: number[] = []
+    for (let i = 0; i < 8; i++) {
+      h.arcs.length = 0
+      h.frame(1.5 + i / 240)
+      xs.push(h.arcs[h.arcs.length - 1][0])
+    }
+    for (let i = 1; i < xs.length; i++)
+      expect(xs[i] - xs[i - 1]).toBeGreaterThan(0.01)
+    // and evenly: no step hides in it
+    const steps = xs.slice(1).map((x, i) => x - xs[i])
+    expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.6)
   })
 
   it('a flat layer never makes a plane', () => {

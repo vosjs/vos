@@ -148,9 +148,10 @@ describe('extractClicks', () => {
 })
 
 describe('click-synced smoothing', () => {
-  // a fast flick onto the click point: the plain exponential lerp trails a
-  // constant-velocity target by ~v·step·(1−f)/f (~170 px here) at the click
-  // instant; the snap pull must land it on the point in time
+  // a fast flick that ends on the press, with no pause before it: the
+  // response reads ahead, so its move is centred on the flick, but a move
+  // that stops dead is still rounded off, and at the press instant the plain
+  // path is short of the point. The snap pull must land it there in time.
   const track: CursorEvent[] = [
     { t: 0, x: 0, y: 0, type: 'move' },
     { t: 600, x: 0, y: 0, type: 'move' },
@@ -172,8 +173,11 @@ describe('click-synced smoothing', () => {
       smoothCursor(track, { factor: 0.15, clickSnap: true }),
       1,
     )
-    expect(Math.hypot(plain.x - 500, plain.y - 500)).toBeGreaterThan(100)
-    expect(Math.hypot(snapped.x - 500, snapped.y - 500)).toBeLessThan(40)
+    expect(Math.hypot(plain.x - 500, plain.y - 500)).toBeGreaterThan(40)
+    // 1770 px a second into the press with no pause is past what a hand or
+    // the recorder does (a press that follows its trip is held to 2 px in
+    // cursorSmoothing.test.ts); even so it is within a ring's own width
+    expect(Math.hypot(snapped.x - 500, snapped.y - 500)).toBeLessThan(15)
   })
 
   it('is a no-op without clicks or with clickSnap off', () => {
