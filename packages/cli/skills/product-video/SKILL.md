@@ -327,10 +327,10 @@ person before recording**; an answer that does neither was not an answer.
    `references/sessions.md`.
 
 3. **Record**: `vos record --actions actions.json --out take --strict --json`
-   `--strict` always: a skipped selector, a failed `expect`, a click on a
-   disabled control, a timed-out `await` or a capped take → exit 2 with
-   `skipped[]` in the done event (a first load that never goes network-idle
-   is a note, not a failure, since `@vosjs/cli` 0.78). A skip means the
+   `--strict` always: a skipped step, a click on a disabled control, a
+   timed-out `await` or a capped take → exit 2. The take STOPS at the first
+   skipped selector or failed `expect` (0.109+; `stopped` in the done event
+   names it): fix that step, rehearse again for the rest. A skip means the
    flow is broken — fix it, never ship around it. A guarded step records
    only with `--confirm <id>` (pre-flight, 4). The take auto-encodes and
    auto-plans.
