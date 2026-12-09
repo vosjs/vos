@@ -123,6 +123,36 @@ screen; a note says when the target cannot reach the middle at that level
 (it is near the recording's edge) or part of it falls outside. `--dry-run`
 writes nothing. Then one `vos frames take --at-zooms` to look.
 
+## The browser bar shows the wrong address
+
+The bar's address follows the page (`@vosjs/cli` 0.110 and later): the
+take keeps every address its page was at (`source.meta.pages`, origin and
+path, never a query or a hash), and the pill names the one the footage is
+at, through cuts and speed changes. Three things change what it says, all
+data in `doc.json`, so none needs a re-record:
+
+- **It reads `localhost/…`** — the take was recorded on a local or staging
+  app. Set `frame.browserBar.host` to the product's host
+  (`app.acme.com`): every page of that app reads under it and the path
+  still follows (`app.acme.com/settings`, then
+  `app.acme.com/settings/billing`). A page on another site keeps its own
+  name.
+- **It never changes** — `frame.browserBar.url` was typed over. A typed
+  `url` is what the pill says for the whole take, and a `host` beside it
+  does nothing; `vos validate` says so and names the address to set `url`
+  back to. Prefer `host` to a typed `url` on any take that leaves its
+  first page.
+- **A path should not be on screen** (an id, an invite code in the
+  path) — type a `url`, or set `frame.browserBar.showUrl` to `false`.
+  The footage holds no browser chrome of its own, so the pill is the
+  only place the path appears.
+
+On a take recorded with an older CLI the bar turns at the end of the
+step that navigated, a moment after the page; re-record for it to turn
+with the page. A take performed by hand in the extension keeps one
+address. Check with a still either side of a navigation:
+`vos frames take --frame <t> --set 'zoom=[]'`.
+
 ## Dead time
 
 The record done event reports `dead` (`@vosjs/cli` 0.46 and later): a
