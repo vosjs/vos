@@ -74,6 +74,8 @@ describe('musicBedClip', () => {
     })
     expect(clip.start).toBe(0)
     expect(clip.out).toBe(20)
+    // Placed as the music, and says so.
+    expect(clip.kind).toBe('music')
     expect(clip.loop).toBeUndefined()
     expect(clip.gain).toBe(0.5)
     expect(clip.fadeOut).toBe(1.5)

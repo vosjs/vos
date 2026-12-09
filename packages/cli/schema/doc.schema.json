@@ -1700,6 +1700,11 @@
             "enum": ["page"],
             "description": "page: sound the recorded page itself played (a video or audio element heard during the take, meta.media), placed by the plan at the output time it was heard and keyed to the file fetched into page-sound/. A re-plan replaces only these; absent = a clip someone added"
           },
+          "kind": {
+            "type": "string",
+            "enum": ["music", "effect", "voice"],
+            "description": "what the sound IS, stated: music (a track under the video), effect (a short sound at a moment) or voice (a voice-over, narration). A name only: it changes nothing about how the clip plays. Absent = read from the clip (a page clip is the recording's sound, a library track is music, a built-in effect is an effect, the score is music, a file from the top that loops or covers the video is music, any other file is unnamed). State it for a file of your own: a voice-over that covers the whole video otherwise reads as music, which a music pick replaces"
+          },
           "media": {
             "type": "string",
             "description": "the media this belongs to: a `media[].id`; absent = the primary, `source`"

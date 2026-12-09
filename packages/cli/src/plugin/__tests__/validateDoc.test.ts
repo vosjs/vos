@@ -1963,3 +1963,32 @@ describe("the browser bar's host", () => {
     )
   })
 })
+
+describe("a sound's stated kind (audio[].kind)", () => {
+  const clip = (kind?: unknown) => ({
+    id: 'vo',
+    key: 'voice-over.m4a',
+    name: 'Voice-over',
+    start: 0,
+    in: 0,
+    out: 20,
+    duration: 20,
+    gain: 1,
+    fadeIn: 0,
+    fadeOut: 0,
+    ...(kind === undefined ? {} : { kind }),
+  })
+  const problemsOf = (kind?: unknown) =>
+    lintDoc(makeDoc({ audio: [clip(kind)] } as Partial<ProjectDoc>)).problems
+
+  it('takes music, effect and voice, and a clip that states none', () => {
+    for (const kind of ['music', 'effect', 'voice', undefined])
+      expect(problemsOf(kind).filter((p) => p.includes('kind'))).toEqual([])
+  })
+
+  it('names the kinds when a clip states another', () => {
+    expect(problemsOf('ambience')).toContain(
+      'audio vo: kind must be one of "music", "effect", "voice" (got "ambience"), or absent to let the clip\'s file say what it is',
+    )
+  })
+})

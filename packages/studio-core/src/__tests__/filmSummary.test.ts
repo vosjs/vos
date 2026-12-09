@@ -187,6 +187,31 @@ describe('filmSummaryOf, a recording', () => {
     expect(filmSummaryOf(take([]), { seed: 'x', voice: true }).voice).toBe(true)
   })
 
+  it('believes a clip that says what it is', () => {
+    const clip = (key: string, kind: 'music' | 'effect' | 'voice') => ({
+      id: 'c',
+      key,
+      name: 'c',
+      kind,
+      start: 0,
+      in: 0,
+      out: 5,
+      duration: 5,
+      gain: 1,
+      fadeIn: 0,
+      fadeOut: 0,
+    })
+    const voiceOf = (audio: ReturnType<typeof clip>[]) =>
+      filmSummaryOf(take([], { audio }), { seed: 'x' }).voice
+    // A track and a sting of your own are no voice.
+    expect(voiceOf([clip('my-track.mp3', 'music')])).toBe(false)
+    expect(voiceOf([clip('my-sting.wav', 'effect')])).toBe(false)
+    // A voice is one, whatever its file.
+    expect(
+      voiceOf([clip('https://assets.vos.so/music/late-summer.mp3', 'voice')]),
+    ).toBe(true)
+  })
+
   it("carries the ask and the project's beds through", () => {
     const s = filmSummaryOf(take([]), {
       seed: 'x',

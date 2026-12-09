@@ -177,13 +177,23 @@ describe('vos info <take>', () => {
       },
     ])
     expect(t.audio).toEqual([
-      { id: 'score', name: 'Theme', start: 0, end: 15, in: 10, out: 25 },
+      {
+        id: 'score',
+        name: 'Theme',
+        kind: 'music',
+        start: 0,
+        end: 15,
+        in: 10,
+        out: 25,
+      },
     ])
     expect(t.end).toBe(14)
     const text = formatTimeline(t, 'take')
     expect(text).toMatch(/^take: output 14\.00 s \(footage 14\.00 s\), 2 media/)
     expect(text).toMatch(/z2 +primary +12\.50–13\.50 .*→ \(cut\)/)
     expect(text).toMatch(/c1 +text +10\.50–12\.50 anchor m1:share \+0\.5/)
+    // Each sound is named for what it is.
+    expect(text).toMatch(/score +music +0\.00–15\.00 .* Theme/)
   })
 
   it('lists every place a span and a step play on a cut that replays them', () => {

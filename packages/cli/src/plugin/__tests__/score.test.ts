@@ -247,6 +247,8 @@ describe('vos score', () => {
     expect(c).toMatchObject({
       id: SCORE_ID,
       key: 'music/track.wav',
+      // A score says it is the music, a file of your own included.
+      kind: 'music',
       start: 0,
       gain: 0.4,
       fadeIn: 0.8,

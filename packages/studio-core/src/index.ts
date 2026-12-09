@@ -666,6 +666,14 @@ export {
   voiceKey,
 } from './audioBeds'
 export type { MusicBedInput } from './audioBeds'
+export {
+  AUDIO_KINDS,
+  SCORE_CLIP_ID,
+  isBuiltInEffectKey,
+  isLibraryMusicKey,
+  soundKind,
+} from './soundKind'
+export type { SoundKind } from './soundKind'
 
 export { backdropMedia, withBackdrop } from './backdrop'
 export type { Backdrop } from './backdrop'

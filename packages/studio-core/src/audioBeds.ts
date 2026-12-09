@@ -60,6 +60,9 @@ export function musicBedClip(input: MusicBedInput): AudioClip {
     id: input.id,
     key: input.key,
     name: input.name,
+    // Placed as the music, and says so: it stays the music however it is
+    // trimmed or moved afterwards.
+    kind: 'music',
     start: 0,
     in: 0,
     out: track,
@@ -86,10 +89,10 @@ export function musicBedClip(input: MusicBedInput): AudioClip {
 }
 
 /**
- * Is this clip a music BED — background music covering the cut? Beds are
- * what "add a track" replaces (one bed at a time; trying another vibe must
- * not stack). A clip the user moved off 0 or shortened mid-cut stopped
- * being a bed on purpose, so it is theirs to manage and never auto-replaced.
+ * Is this clip SHAPED like a music bed: from the top, looping or covering
+ * the cut? A shape, not a name: what a clip IS comes from `soundKind`, which
+ * reads this only for a file nothing else names. Music that was trimmed,
+ * moved or cut in two is still music there, and no longer a bed here.
  */
 export function isMusicBed(clip: AudioClip, outputDuration: number): boolean {
   if (clip.start > 0.05) return false
