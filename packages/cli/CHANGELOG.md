@@ -1,5 +1,59 @@
 # @vosjs/cli
 
+## 0.108.0
+
+### Minor Changes
+
+- f671f93: A pinned layer can sit over its referent: `"pin": { "step": "plan", "side": "over" }`.
+
+  A pin placed a layer beside the thing it names, a gap off one side, at a fixed screen size. A layer that belongs ON an element (a label over a placeholder, a tint on a control, a badge on a tile) had no way to stay there once the camera moved.
+
+  - **`side: "over"`** puts the layer's centre on the referent's and multiplies the layer's scale by how much the camera magnifies the referent, so it stays over that element through a zoom, a pan and a dragged referent. It is not held inside the frame's margin: it leaves the frame when the element does. Size the layer against the frame at rest, with no zoom.
+  - It is sampled 120 times a second through the layer's life (a layer beside its referent keeps 30): on a fast ramp a straight line between two samples a thirtieth of a second apart leaves the camera's path by several pixels, which shows a sliver of what the layer stands on. A hold still collapses to two keyframes.
+  - `auto` never chooses it. `gap` and `leader` are not read with it and `vos validate` says so; a `mark` still draws round the referent. `vos callout --side over` is refused: a callout sits beside its subject.
+  - **It is not a way to hide anything.** The layer is drawn at play time over the footage, so the recording still holds what is under it. To keep something out of a video, record it with a `mask`.
+
+  A document that carries `side: "over"` needs this studio-core to lower: an earlier one does not know the side.
+
+- f671f93: `vos zoom` aims a zoom at something that was recorded, and says where it will land.
+
+  A zoom's `cx`/`cy` are fractions of the video, the video sits inside the frame's padding, and the camera holds the padding line, so a centre worked out by hand against a rendered frame lands a few hundredths off. The verb does the arithmetic the render does:
+
+  - **What**: `--step <id>` (the element that step acted on), `--on <step>` (another step's element), `--press <seconds>` (the element pressed then) or `--rect x,y,w,h` (fractions of the video; `--px` for the recording's own pixels).
+  - **When**: `--span <id>` re-aims a span and keeps its time, `--step` re-aims the span over that step or adds one around it with the camera style's lead and hold, `--in`/`--out` add one. A new span that would overlap another is refused by name.
+  - **How much**: the level is fitted so the target fills the camera style's share of the frame inside the style's own range; `--fill` or `--level` says otherwise. A fitted level comes down until the whole target is in the frame.
+  - **Where**: `--screen x,y` places the target's centre at a point of the frame (stage camera).
+
+  The done line and `--json` carry the level, the centre written, the centre the render will use once the camera's limits are applied, and the box the target fills on screen as fractions of the frame, with a note when the target cannot reach the middle at that level or part of it falls outside. `--dry-run` writes nothing. A joined take names a step with its input (`m1:ready`).
+
+  studio-core exports `aimZoom(rect, layout, camera, options)`, the fit and the landing in one pure function, beside `zoomWindow` and `zoomCoversRect`.
+
+  The document schema and the README now say which numbers are fractions of the video (a zoom's `cx`/`cy`, a pin's `rect`) and which are fractions of the frame (a layer's `transform.x/y`, a zoom's `screen`).
+
+- f671f93: `vos list` (also `vos ls`) prints the videos on your vos.so account.
+
+  One line a video, newest edit first: the id every other verb takes, the title, who sees it (`private`, `by link`, `public`), the project it is filed in and the day of its last edit, with the tool that pushed the head when an agent did. So the shelf can be read before anything on it is changed, without a browser.
+
+  - It reads fifty and says how many more there are; `--all` reads every page (up to 2000), `--limit <n>` a number of your own.
+  - `--folder <slug|id>` is one project, `--folder none` the videos filed nowhere.
+  - `--q <words>` matches a title, or the first characters of an id.
+  - `--visibility private|unlisted|public|shared` is who sees it; `shared` is by link and public together.
+  - `--sort updated|newest|title`.
+  - `--json` answers `{ videos, count, total }`, each video with its id, title, visibility, project (slug and id), dates, the head's author and its watch and studio addresses.
+
+  It reads the account the key belongs to and nothing else. What is in Trash stays `vos trash`.
+
+### Patch Changes
+
+- f671f93: The Screen Recording lines say that the grant applies when the app next starts.
+
+  macOS records the grant against the app the CLI runs from and applies it when that app next starts, so switching it on under a running terminal, editor or agent host changes nothing until that app is quit and opened again. `vos doctor`'s desktop line, the refusal `vos record --app` and `vos look --app` print, and the README now say so, and that an agent running inside that app ends with it.
+
+- Updated dependencies [f671f93]
+- Updated dependencies [f671f93]
+  - @vosjs/studio-core@0.57.0
+  - @vosjs/render-core@0.19.2
+
 ## 0.107.2
 
 ### Patch Changes
