@@ -47,6 +47,33 @@ It reports the kind and the place, never the string. Fix it in the script
 `vos push` uploads. `MASK hid nothing: <selector>` (exit 2) means the
 selector matched no element, so whatever it was for may be showing.
 
+## The encode failed, or the take has no `recording.webm`
+
+A browser take is on disk BEFORE it is encoded: its frames, cursor track,
+`meta.json` and script are written first and `recording.webm` is made from
+them last. So an encode that crashed, was stopped or ran out of time cost
+no footage. Do not record again:
+
+```bash
+vos encode take      # 0.105 and later: makes recording.webm from the frames the take holds
+vos plan take        # then the plan the take never got
+```
+
+`vos encode` refuses a take that already has its recording (`--force`
+replaces it) and one with no frames left, and says which. `vos open`,
+`vos digest` and `vos push` name the same command when they meet a take
+with frames and no recording. Before 0.105 a long take at 2K could die in
+the encode with `Cannot create a string longer than 0x1fffffe8
+characters`: upgrade, then `vos encode` the take you already have.
+
+## `could not reach <origin>`
+
+The network, not the take. A read of vos.so (the music catalog, the
+backdrops, a pull) is tried twice before it says this (0.107 and later;
+before that one dropped connection was a bare `fetch failed`). Run the
+command again; if it names an origin you did not mean, that is `--origin`
+or `VOS_ORIGIN`.
+
 ## Strict-mode failures (exit 2)
 
 `vos record --strict` exits 2 when a selector was skipped, an `expect`
@@ -111,7 +138,7 @@ Never choose a flow to make `freezePct` smaller.
 | `recording.webm` | the re-render source footage | KEEP |
 | `doc.json` | every editable decision | KEEP — this is the document |
 | `actions.json` | the recipe that recorded it | keep for re-records |
-| `frames/` | encode intermediate (~1GB at 2K) | deletable |
+| `frames/` | encode intermediate (~1GB at 2K) | deletable once `recording.webm` exists; before that it IS the take (`vos encode`) |
 | `meta.json` | capture geometry | keep |
 
 ## Determinism

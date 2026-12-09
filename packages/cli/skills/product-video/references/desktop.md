@@ -204,7 +204,9 @@ that would run it:
   `guard` and `ms` as on a page. `viewport` is the size the window is
   given first, in points; `x`/`y` are the window's points.
 - **Refused, in words, before anything runs**: `url`, `ready`, `peers`,
-  a `mask` with `as: "text"`, a `goto` in `setup` or `teardown`, and the
+  a `mask` with `as: "text"` or a `color` (a desktop cover is always one
+  flat colour, read from the frame; `as: "fill"` is accepted as the name of
+  that from 0.107), a `goto` in `setup` or `teardown`, and the
   steps `paste`, `download`, `await`, an `expect` on `js`, a drag `path`.
   (Before 0.93, `mask`, `setup` and `teardown` are refused too.) Where a page would `await`, give an
   `expect` a `timeout`, which is in SECONDS (`"timeout": 10`), not ms.
