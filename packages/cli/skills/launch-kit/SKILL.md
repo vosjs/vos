@@ -114,7 +114,8 @@ navigates, put a `wait` for the load, so the cut never dwells on a spinner.
   out of the take and out of git; record from a demo account, because a
   launch video showing a real customer's data is a removal-grade mistake.
 - **Existing take**: cut it with the `vos-cut` skill. A hosted take comes
-  home with `vos fetch <vosId|watch-url> --out dir --media`.
+  home with `vos fetch <vosId|watch-url> --out dir --media`; `vos list`
+  names the account's videos when you hold no id.
 - **New version of a shot product**: re-record with `vos record` into the
   SAME take (the footage is replaced, the cut survives as `doc.prev.json`),
   then `vos plan take --reuse` re-times the cut onto the new recording and

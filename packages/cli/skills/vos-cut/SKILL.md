@@ -52,11 +52,31 @@ publish. A Chromium is needed for `digest`, `frames` and `render`.
   product's real components in the repo; use them. The markup is well-formed
   XML and `vos validate` says what would not paint; a CSS animation runs on
   the wall clock and is refused in favour of `anim` and `motion`.
+- **A layer that belongs ON an element rides it.** The exception to
+  "never over it" is a layer that restates or dresses the element itself:
+  a label on a placeholder, a tint on a control, a badge on a tile. Give it
+  `"pin": { "step": "<id>", "side": "over" }` (`@vosjs/cli` 0.108 and
+  later): its centre sits on the element's and it grows with the zoom, so
+  it stays on that element through every camera move, where a layer
+  placed by `transform` slides off at the first zoom. Size its box against
+  the frame at rest: `vos zoom <take> --step <id> --dry-run --json` gives
+  `aim.onScreen.w` over `aim.level`, the element's width there as a
+  fraction of the frame (same for `h`). `gap` and `leader` are not read
+  with it, and `"anim": { "enter": { "kind": "fade" } }` brings it in
+  where it stands instead of rising. **It never hides anything**: it is
+  drawn when the video plays, the recording still holds what is under it,
+  and anyone who can watch the video can fetch that recording. Something
+  that must not be seen is re-recorded with a `mask` (the `product-video`
+  skill); say so rather than cover it.
 - **The doc's units, copied, never converted.** A moment's `focus` is a zoom
   span's `cx`/`cy`; its `rect` is what the zoom must contain. `source`
   extents are footage seconds (zoom/speed/tilt/segments); `output` extents
   are rendered seconds (overlays/audio). Pixel values anywhere are the #1
-  mistake.
+  mistake. A zoom's `cx`/`cy` and a pin's `rect` are fractions of the
+  VIDEO; a layer's `transform` and a zoom's `screen` are fractions of the
+  FRAME, and the two differ by the frame's padding. A centre read off a
+  rendered frame is therefore the wrong number: `vos zoom` does that
+  arithmetic (step 3).
 - **Human edits are sacred.** `doc.manual` in the digest counts spans a human
   decided; a push that touches a node the human edited since your base 409s
   as `protected_conflict`. Keep their values unless the ask names that exact
@@ -72,6 +92,7 @@ publish. A Chromium is needed for `digest`, `frames` and `render`.
 ## 1. See
 
 ```bash
+vos list --q "<title>"          # which hosted take: the account's videos by id, title, project (0.108+)
 vos fetch <vosId> --media        # a hosted take you did not record (doc + footage home)
 vos pull <take> --media          # a take dir already linked to vos.so
 vos folder pull <slug> --media   # a project's takes, recipes included
@@ -163,7 +184,17 @@ Per beat, against `plan` and the recipe:
   span on a lone click the planner skipped when the crop shows it is the
   moment. Level from the rect: a small control wants 1.8-2.2, a panel
   1.4-1.6; when the target is most of the frame's width, the framing lint
-  decides the level, obey it. `cx`/`cy` = the moment's `focus`. Ids you
+  decides the level, obey it. `cx`/`cy` = the moment's `focus`. When the
+  span should frame an ELEMENT (a step's, or what a press landed on),
+  aim it with the verb instead of by hand (`@vosjs/cli` 0.108 and later):
+  `vos zoom <take> --step <id>` adds or re-aims the span over that step,
+  `--span <id> --on <step>` re-aims one and keeps its time, `--press <s>`
+  takes the element pressed at a source second, `--rect x,y,w,h` a region
+  (`--px` for the recording's pixels). It fits the level to the camera
+  style (or takes `--level`), writes the centre, and prints where the
+  target lands in the frame, with a note when it cannot reach the middle;
+  `--dry-run` writes nothing. One nudge, then look, never a loop of
+  guessed centres against rendered frames. Ids you
   mint: `u1`, `u2`… In an editor recording, zoom the LANE where a span
   appears, never the canvas being dragged. Release a zoom BEFORE a click
   that navigates, so the page swap plays wide. A scripted take whose
@@ -335,7 +366,7 @@ never edit that section.
 - re-record a human take, or "fix" footage with a cut it cannot carry;
 - read the video, or send it anywhere;
 - re-plan away spans a human made (`doc.manual`, absent-`source` speed spans);
-- put pixels in `cx`/`cy`/`transform`;
+- put pixels in `cx`/`cy`/`transform`, or lay a layer over something to hide it;
 - speed up playback, or zoom a canvas being dragged;
 - spread a series before its seed is signed off;
 - push without `--label` and `--note`.

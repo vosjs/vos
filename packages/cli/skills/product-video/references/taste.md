@@ -55,8 +55,11 @@ The rubric for judging a take before its render ships. Judge stills
    `--zooms per-beat` (SKILL.md, step 2) rather than deleting spans by
    hand — an un-zoomed second is better than an unmotivated one.
 9. **Focus on the subject, not the cursor resting spot.** `cx/cy` are
-   normalized [0..1]; check the apex still shows the thing the beat is about,
-   with breathing room (the subject inside the middle ~60% of the crop).
+   normalized [0..1] fractions of the video; check the apex still shows the
+   thing the beat is about, with breathing room (the subject inside the
+   middle ~60% of the crop). `vos zoom take --step <id>` aims a span at a
+   step's element and says where it lands, which beats nudging a centre
+   against stills.
 10. **Camera style is a sentence, not a spice rack.** Default `glide` for
     marketing calm; `snappy` only for dense click-through demos; never mix
     intents within one short clip.

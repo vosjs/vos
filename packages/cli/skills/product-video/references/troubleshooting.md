@@ -91,6 +91,25 @@ take hit its cap, with `skipped[]` in the `--json` done event.
 - Always pass `--strict`. The lenient default exits 0 over broken flows,
   which is how bad takes ship.
 
+## A zoom lands beside what it frames
+
+A span's `cx`/`cy` are fractions of the VIDEO, and the video sits inside
+the frame's padding, where the camera also holds the padding line. A
+centre measured on a rendered frame, or converted from the frame's
+pixels, is therefore a few hundredths off, and correcting it by eye is a
+loop. Let the verb do the arithmetic (`@vosjs/cli` 0.108 and later):
+
+```bash
+vos zoom take --step save                 # the span over `save`, aimed at its element
+vos zoom take --span z3 --on chip         # re-aim a span at another step's element
+vos zoom take --in 5.7 --out 7.7 --rect 200,150,480,270 --px --level 1.6
+```
+
+It prints the level, the centre it wrote, and the box the target fills on
+screen; a note says when the target cannot reach the middle at that level
+(it is near the recording's edge) or part of it falls outside. `--dry-run`
+writes nothing. Then one `vos frames take --at-zooms` to look.
+
 ## Dead time
 
 The record done event reports `dead` (`@vosjs/cli` 0.46 and later): a

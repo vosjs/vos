@@ -347,8 +347,8 @@ person before recording**; an answer that does neither was not an answer.
 4. **Tune `doc.json`** (JSON Schema ships in the `@vosjs/cli` npm package:
    `schema/doc.schema.json`):
    - `zoom`: `[{in, out, level, cx, cy, source}]`, SOURCE seconds; levels
-     1.4–2.8; `cx/cy` NORMALIZED [0..1] (0.5,0.5 = center) — NOT pixels; set
-     `"source": "manual"` on spans you touch (survives re-plan).
+     1.4–2.8; `cx/cy` are fractions of the VIDEO, never pixels: aim one at a
+     step with `vos zoom take --step <id>`. `"source": "manual"` survives re-plan.
    - `segments` (trims) · `speed` (`rate` 0.1–16) · `frame.*` · `cursor`.
    - `tilt`: `[{in, out, rx, ry, source}]`, SOURCE seconds — the 3D card
      leans to the pose while active, returns to rest between. DEGREES
@@ -454,7 +454,7 @@ when the ask is a release, not one video.
   window title by its words: `references/multi-app.md`.
 - A zoom that opens before the click it frames: `validate` names it ("points
   beside what was clicked"); start the span after the click, or aim at it.
-- A focus point in pixels: `cx`/`cy` are fractions of the frame.
+- A focus point in pixels, or read off a rendered frame: `vos zoom` aims it.
 - A `type` verb's field click as a zoom target: the field's centre is empty;
   frame the text, and open the span after the click.
 - Routing the cursor through a hover-triggered menu between beats.
