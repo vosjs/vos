@@ -152,6 +152,25 @@ describe('appScaleAt', () => {
 
 describe('composeCallout', () => {
   const register = { ground: '#ffffff', accent: '#3b82f6', body: 14 }
+  it('refuses to sit over what it names: a callout is beside its subject', () => {
+    expect(() =>
+      composeCallout(doc, register, {
+        shape: 'note',
+        words: { title: 'T' },
+        step: 'copy',
+        side: 'over',
+      }),
+    ).toThrow(/--side over would put the callout on top of what it names/)
+    // every side beside it is still written
+    expect(
+      composeCallout(doc, register, {
+        shape: 'note',
+        words: { title: 'T' },
+        step: 'copy',
+        side: 'below',
+      }).clip.pin,
+    ).toEqual({ step: 'copy', side: 'below' })
+  })
   it('writes a note pinned to its step, in the window, in the product hue, sized to the camera', () => {
     const { clip, window } = composeCallout(doc, register, {
       shape: 'note',

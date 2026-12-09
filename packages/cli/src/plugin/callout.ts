@@ -212,6 +212,12 @@ export function composeCallout(
         ? { press: ask.press }
         : undefined
   if (pin) {
+    // A callout is a statement BESIDE its subject: over it, the card would
+    // cover the thing it names.
+    if (ask.side === 'over')
+      throw new Error(
+        '--side over would put the callout on top of what it names: a callout sits beside its subject (auto, right, left, below or above). A layer that belongs ON an element is an overlay in doc.json with "pin": { "step": …, "side": "over" }',
+      )
     if (ask.side && ask.side !== 'auto') pin.side = ask.side
     if (ask.mark && ask.mark !== 'none') pin.mark = ask.mark
     if (ask.leader) pin.leader = true

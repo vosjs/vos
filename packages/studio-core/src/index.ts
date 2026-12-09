@@ -136,8 +136,8 @@ export type {
   TranscriptSegment,
 } from './digest/moments'
 export { SCENE_MOTION, SCENE_QUIET, sceneChanges } from './digest/scenes'
-export { zoomCoversRect, zoomWindow } from './digest/framing'
-export type { ZoomWindow } from './digest/framing'
+export { aimZoom, zoomCoversRect, zoomWindow } from './digest/framing'
+export type { ZoomAim, ZoomAimOptions, ZoomWindow } from './digest/framing'
 export {
   LAYOUT_FRAME_FIELDS,
   REST_TILT_ID,

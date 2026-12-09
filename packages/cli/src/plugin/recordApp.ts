@@ -298,7 +298,7 @@ function strictReason(run: DesktopRunResult): string | null {
 }
 
 export const SCREEN_RECORDING =
-  'Screen Recording is not granted to the app this was run from (the terminal, the editor or the agent host). Switch it on in System Settings, Privacy & Security, Screen & System Audio Recording, then start that app again.'
+  'Screen Recording is not granted to the app this was run from (the terminal, the editor or the agent host). Switch it on in System Settings, Privacy & Security, Screen & System Audio Recording, then quit that app and open it again: macOS applies the grant when the app next starts, so one that is still running stays refused. An agent running inside that app ends with it; run this again in the new session.'
 
 function windowLine(w: DriverWindow): string {
   const size = `${Math.round(w.frame.w)}×${Math.round(w.frame.h)}`

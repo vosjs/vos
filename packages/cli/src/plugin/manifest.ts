@@ -68,6 +68,11 @@ export const manifest: PluginManifest = {
       summary:
         'see a recording before cutting it: moments (clicks, typing, scrolls, idle, scenes) + footage frames + crops, in doc units',
     },
+    {
+      name: 'zoom',
+      summary:
+        'aim a zoom at a recorded element or a rect: fits the level, writes cx/cy and says where the target lands in the frame',
+    },
     { name: 'open', summary: 'serve the take into the vos.so studio' },
     {
       name: 'validate',
@@ -127,6 +132,11 @@ export const manifest: PluginManifest = {
     {
       name: 'fetch',
       summary: 'download a hosted program: config.json + vos.json tracking',
+    },
+    {
+      name: 'list',
+      summary:
+        'the videos on your vos.so account: id, title, who sees it, its project, last edit (--folder, --q, --visibility, --all)',
     },
     {
       name: 'push',

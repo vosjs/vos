@@ -4640,7 +4640,9 @@ function pinsDataOf(
     const placed = p ? pins.get(o.id) : undefined
     if (!p || !placed || o.start === undefined) continue
     const mark = p.mark ?? 'none'
-    if (mark === 'none' && !p.leader) continue
+    // A layer over its referent has nothing between the two to draw.
+    const leader = !!p.leader && placed.side !== 'over'
+    if (mark === 'none' && !leader) continue
     const ref = pinReferent(doc, p)
     if (!ref) continue
     out.push({
@@ -4653,7 +4655,7 @@ function pinsDataOf(
       h: round4(ref.rect.h),
       side: placed.side,
       mark,
-      leader: !!p.leader,
+      leader,
       ...(p.color ? { color: p.color } : {}),
       // A carried referent (a drag): ON_FRAME moves the mark and the
       // leader's end with the pointer through [t0, t1], source seconds.

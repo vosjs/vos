@@ -2537,7 +2537,7 @@ function clicksWithRects(source: Json): DownEvent[] {
  * clicked. Both need a cursor track with rects; a browser-recorder take
  * has none and warns nothing.
  */
-const PIN_SIDES = ['auto', 'right', 'left', 'below', 'above']
+const PIN_SIDES = ['auto', 'right', 'left', 'below', 'above', 'over']
 const PIN_MARKS = ['none', 'ring', 'underline']
 
 /**
@@ -2604,6 +2604,18 @@ function checkPin(
   if (p.color !== undefined && typeof p.color !== 'string')
     problems.push(`${name}.pin.color must be a CSS colour string`)
   if (problems.some((m) => m.startsWith(`${name}.pin`))) return
+  // Over its referent a layer has no near edge and no gap: say what is
+  // not read, so a leader that never draws is not a mystery.
+  if (p.side === 'over') {
+    const unread = [
+      p.leader === true ? 'leader' : '',
+      p.gap !== undefined ? 'gap' : '',
+    ].filter(Boolean)
+    if (unread.length)
+      warnings.push(
+        `${name}.pin.side is "over", so its ${unread.join(' and ')} ${unread.length > 1 ? 'are' : 'is'} not read: the layer sits ON its referent, centre on centre, with nothing between them to draw`,
+      )
+  }
   if (!recording) {
     problems.push(
       `${name}.pin names something on a recording's page; a program has no referents — place the layer with transform`,

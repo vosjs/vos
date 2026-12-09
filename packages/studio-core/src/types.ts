@@ -1576,8 +1576,11 @@ export interface OverlayTransform {
   rotation: number
 }
 
-/** Which side of its referent a pinned layer sits on. */
-export type PinSide = 'auto' | 'right' | 'left' | 'below' | 'above'
+/**
+ * Which side of its referent a pinned layer sits on, or `over`: ON the
+ * referent, centre on centre, scaled with the camera (see `OverlayPin.side`).
+ */
+export type PinSide = 'auto' | 'right' | 'left' | 'below' | 'above' | 'over'
 
 /** The standing mark a pinned layer leaves on its referent. */
 export type PinMark = 'none' | 'ring' | 'underline'
@@ -1603,13 +1606,21 @@ export interface OverlayPin {
    *  cx/cy convention — never pixels). */
   rect?: Rect
   /** Absent = 'auto': the first of right, left, below, above whose box
-   *  fits inside the frame through the layer's life, else the roomiest. */
+   *  fits inside the frame through the layer's life, else the roomiest.
+   *  `over` is never chosen for you: the layer's centre sits on the
+   *  referent's and the layer scales with the camera, so it stays over
+   *  that element through a zoom, a pan and a drag. Size it against the
+   *  frame at rest (no zoom). It is drawn at play time: the recording
+   *  still holds what is under it, so it restates or dresses something
+   *  on the page and never hides it (a mask at record time does). */
   side?: PinSide
-  /** Design px between the referent and the layer's visible box (24). */
+  /** Design px between the referent and the layer's visible box (24).
+   *  Unread when `side` is `over`. */
   gap?: number
   /** A standing mark on the referent for the layer's life (absent = none). */
   mark?: PinMark
-  /** A hairline from the layer's near edge to the referent. */
+  /** A hairline from the layer's near edge to the referent. Never drawn
+   *  when `side` is `over`: there is nothing between the two. */
   leader?: boolean
   /** The mark's and the leader's ink (CSS colour; absent = white over a
    *  dark rim, legible on any ground). */
