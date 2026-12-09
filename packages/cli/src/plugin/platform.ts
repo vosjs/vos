@@ -472,18 +472,20 @@ const NO_HANDLER = new Set([502, 503, 504])
  */
 export async function fetchRead(
   url: string,
-  init: RequestInit = {},
+  init?: RequestInit,
   waitMs = READ_RETRY_MS,
 ): Promise<Response> {
-  const method = (init.method ?? 'GET').toUpperCase()
-  if (method !== 'GET' && method !== 'HEAD') return fetch(url, init)
+  // A bare read stays a bare request: nothing is added to what was asked.
+  const ask = (): Promise<Response> => (init ? fetch(url, init) : fetch(url))
+  const method = (init?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') return ask()
   const again = async (): Promise<Response> => {
     await new Promise((done) => setTimeout(done, waitMs))
-    return fetch(url, init)
+    return ask()
   }
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await ask()
   } catch {
     return again()
   }
@@ -504,7 +506,7 @@ export async function readPlatform(
   const base = origin.replace(/\/+$/, '')
   let res: Response
   try {
-    res = await fetchRead(`${base}${path}`, {}, waitMs)
+    res = await fetchRead(`${base}${path}`, undefined, waitMs)
   } catch (e) {
     throw new Error(unreachable(base, e))
   }
