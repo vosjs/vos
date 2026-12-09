@@ -1518,7 +1518,11 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
             lcX.beginPath(); lcX.moveTo(lcGx - 56 * lcS - lcG, lcMid); lcX.lineTo(lcGx - 56 * lcS + lcG, lcMid); lcX.stroke()
           }
         }
-        if (lcBar.showUrl !== false && lcBar.url) {
+        // The layer's clock is its footage's (lcI.t), so its pill follows
+        // the page as the take's own bar does.
+        var lcUrl = lcBar.url
+        if (lcBar.pages) { for (var lcUi = 0; lcUi < lcBar.pages.length && lcBar.pages[lcUi][0] <= lcI.t + 1e-6; lcUi++) lcUrl = lcBar.pages[lcUi][1] }
+        if (lcBar.showUrl !== false && lcUrl) {
           var lcPW = Math.min(lcW * 0.5, Math.max(200 * lcS, lcW * 0.34)), lcPH = lcBarH - 16 * lcS
           var lcPx = lcX0 + (lcW - lcPW) / 2, lcPy = lcY0 + 8 * lcS
           lcX.fillStyle = lcMin ? (lcThm ? lcThm.pill : '#26262b') : lcDark ? '#1d1d20' : '#ffffff'
@@ -1526,7 +1530,7 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
           lcX.fillStyle = lcMin ? (lcThm ? lcThm.text : '#9a9aa1') : lcDark ? '#a1a1a6' : '#5f5f64'
           lcX.font = 13 * lcS + 'px -apple-system, system-ui, sans-serif'
           lcX.textAlign = 'center'; lcX.textBaseline = 'middle'
-          var lcLabel = String(lcBar.url), lcMaxW = lcPW - 28 * lcS
+          var lcLabel = String(lcUrl), lcMaxW = lcPW - 28 * lcS
           if (lcX.measureText(lcLabel).width > lcMaxW) {
             while (lcLabel.length > 1 && lcX.measureText(lcLabel + '\u2026').width > lcMaxW) lcLabel = lcLabel.slice(0, -1)
             lcLabel += '\u2026'

@@ -215,6 +215,16 @@ export interface RecordingMeta {
   pageUrl?: string
   pageTitle?: string
   /**
+   * Every address the recorded page was at, in order: the SOURCE second it
+   * got there and the address as a take keeps one (origin and path, never a
+   * query or a hash). The first is where the take opened. A route change
+   * inside one document counts; a change of query or hash alone does not.
+   * It is what the browser bar's address follows (`pageVisits`). Absent on
+   * a take recorded before the recorder kept it, which is read from its
+   * steps' own `url` instead.
+   */
+  pages?: PageVisit[]
+  /**
    * The application an `'app'` take recorded, where a page take says
    * `pageUrl`: its name as the OS shows it, and its bundle id or executable
    * name. Never a window title, which carries document and account names.
@@ -503,6 +513,14 @@ export interface PeerStepSpan {
    * most 2 KB, else that JSON cut short as a string. Absent otherwise.
    */
   value?: unknown
+}
+
+/** One address the recorded page was at (`RecordingMeta.pages`). */
+export interface PageVisit {
+  /** SOURCE second the page got there. */
+  t: number
+  /** Origin and path only, never a query or a hash. */
+  url: string
 }
 
 /** One executed actions.json step's extent in the recording. */
@@ -1098,8 +1116,21 @@ export interface BrowserBarStyle {
     | 'windows-light'
     | 'windows-dark'
     | 'minimal'
-  /** address-pill text (editable; seeded from the recorded page's URL). */
+  /**
+   * address-pill text (editable; seeded from the recorded page's URL).
+   * While it is still that seed the pill FOLLOWS the page: it names the
+   * address the footage is at, at each moment (`barPages`). Typed as
+   * anything else it is what the pill says, for the whole take.
+   */
   url: string
+  /**
+   * The host the pill names in place of the recorded one, for a take of a
+   * local or staging app shown at the product's own address
+   * (`app.acme.com` for `localhost`). The path still follows the page, and
+   * a page on another site keeps its own name. It says nothing once `url`
+   * is typed over.
+   */
+  host?: string
   showUrl: boolean
   /** traffic lights (mac) / window buttons (windows). */
   showControls: boolean
@@ -2436,18 +2467,114 @@ export function platformBarKind(
 
 /**
  * Address-pill display text for a recorded page URL: hostname (www. stripped)
- * plus a non-root path. Empty for non-http(s) or unparsable URLs.
+ * plus a non-root path. Empty for non-http(s) or unparsable URLs. A `host`
+ * stands in for the recorded hostname (`browserBar.host`), written as a
+ * person types an address: a scheme and a trailing slash are dropped.
  */
-export function pageDisplayUrl(pageUrl: string | undefined): string {
+export function pageDisplayUrl(
+  pageUrl: string | undefined,
+  host?: string,
+): string {
   if (!pageUrl) return ''
   try {
     const u = new URL(pageUrl)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
-    const host = u.hostname.replace(/^www\./, '')
-    return u.pathname && u.pathname !== '/' ? host + u.pathname : host
+    const shown = barHost(host) || u.hostname.replace(/^www\./, '')
+    return u.pathname && u.pathname !== '/' ? shown + u.pathname : shown
   } catch {
     return ''
   }
+}
+
+/** A typed host as the pill writes it: no scheme, no trailing slash. */
+export function barHost(host: string | undefined): string {
+  if (typeof host !== 'string') return ''
+  return host
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/\/+$/, '')
+}
+
+function urlOrigin(url: string | undefined): string {
+  if (!url) return ''
+  try {
+    return new URL(url).origin
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The addresses a recording's page was at, in order, the first at second 0.
+ * Read from `meta.pages` when the recorder kept them; a take from before
+ * that is read from its steps, each of which says where the page stood
+ * when the step ended. Empty when the take names no page.
+ */
+export function pageVisits(
+  meta: Pick<RecordingMeta, 'pageUrl' | 'pages' | 'steps'>,
+): PageVisit[] {
+  const raw: PageVisit[] = []
+  if (Array.isArray(meta.pages) && meta.pages.length) {
+    for (const p of meta.pages)
+      if (p && typeof p.url === 'string' && Number.isFinite(p.t))
+        raw.push({ t: Math.max(0, p.t), url: p.url })
+    raw.sort((a, b) => a.t - b.t)
+  } else {
+    for (const s of meta.steps ?? [])
+      if (s.url && !s.skipped && Number.isFinite(s.tEnd))
+        raw.push({ t: Math.max(0, s.tEnd), url: s.url })
+  }
+  const out: PageVisit[] = []
+  // The take opens on a page whatever the first record says: the address
+  // it was asked for stands until the first one that was seen.
+  if (meta.pageUrl && (!raw.length || raw[0].t > 0))
+    out.push({ t: 0, url: meta.pageUrl })
+  for (const p of raw) {
+    const last = out[out.length - 1]
+    if (last && last.url === p.url) continue
+    // Two addresses at one moment (a redirect): the later one is the page.
+    if (last && last.t === p.t) last.url = p.url
+    else out.push({ t: p.t, url: p.url })
+  }
+  return out
+}
+
+/**
+ * What the browser bar's address says over a recording, as `[source second,
+ * text]` pairs the card painter reads, or null when one string says it all
+ * (`bar.url`). The pill follows the page only while `url` is still the seed
+ * the ingest wrote: an address a person typed is what they want read, for
+ * the whole take. A bar that shows no address has no track either.
+ *
+ * `bar.host` stands in for ONE recorded origin, the app's (`appUrl`: the
+ * recording's own first page unless the host was set for another
+ * recording's app): a page on any other site, a link out to someone's
+ * docs, keeps its own name.
+ */
+export function barPages(
+  bar: Pick<BrowserBarStyle, 'kind' | 'url' | 'showUrl' | 'host'>,
+  meta: Pick<RecordingMeta, 'pageUrl' | 'pages' | 'steps'>,
+  appUrl: string | undefined = meta.pageUrl,
+): [number, string][] | null {
+  if (bar.kind === 'none' || bar.showUrl === false) return null
+  const seed = pageDisplayUrl(meta.pageUrl)
+  if (!seed || bar.url !== seed) return null
+  const app = urlOrigin(appUrl)
+  const out: [number, string][] = []
+  for (const p of pageVisits(meta)) {
+    const text = pageDisplayUrl(
+      p.url,
+      app && urlOrigin(p.url) === app ? bar.host : undefined,
+    )
+    // A page with no address to show (about:blank mid-redirect) keeps
+    // the one before it.
+    if (!text) continue
+    if (out.length && out[out.length - 1][1] === text) continue
+    out.push([Math.round(p.t * 1000) / 1000, text])
+  }
+  if (!out.length) return null
+  out[0][0] = 0
+  return out.length === 1 && out[0][1] === bar.url ? null : out
 }
 
 /** Output aspect-ratio presets (id used as FrameStyle.aspectRatio). Ordered for the picker. */

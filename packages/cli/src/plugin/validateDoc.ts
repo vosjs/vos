@@ -11,6 +11,7 @@
  * notes (footage upscaling, sub-minimum spans) that still render fine.
  */
 import {
+  pageDisplayUrl,
   NORMALIZE_MAX_LUFS,
   NORMALIZE_MIN_LUFS,
   CAM_SIZE_MAX,
@@ -1198,6 +1199,30 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
   if (recording) {
     // --- background media (frame.backgroundMedia) ---
     const frame = isObj(doc.frame) ? doc.frame : undefined
+    // --- the browser bar's address (frame.browserBar.url / host) ---
+    // The pill follows the page only while url is the address the take
+    // opened with, and host renames that page's site: a host beside a
+    // typed url is a field that does nothing, which is said.
+    const bbar = frame && isObj(frame.browserBar) ? frame.browserBar : undefined
+    if (bbar && bbar.host !== undefined) {
+      if (typeof bbar.host !== 'string') {
+        problems.push(
+          `frame.browserBar.host must be a string, the host the address pill names (got ${JSON.stringify(bbar.host)})`,
+        )
+      } else if (bbar.host.trim()) {
+        const seed = pageDisplayUrl(
+          typeof meta.pageUrl === 'string' ? meta.pageUrl : undefined,
+        )
+        if (!seed)
+          warnings.push(
+            'frame.browserBar.host does nothing: the recording names no page (source.meta.pageUrl), so there is no address to follow. Type the address as frame.browserBar.url',
+          )
+        else if (typeof bbar.url === 'string' && bbar.url !== seed)
+          warnings.push(
+            `frame.browserBar.host does nothing while frame.browserBar.url is typed over ("${bbar.url}"): the pill says that for the whole take. Set url back to "${seed}" and the pill follows the page under the host`,
+          )
+      }
+    }
     const bgm =
       frame && isObj(frame.backgroundMedia) ? frame.backgroundMedia : undefined
     if (bgm) {
