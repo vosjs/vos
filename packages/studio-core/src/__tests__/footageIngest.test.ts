@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { withBackdrop } from '../backdrop'
 import { projectFromArtifact } from '../ingest'
-import { BASE_FRAME_STYLE, FOOTAGE_FRAME_STYLE } from '../types'
+import {
+  BASE_FRAME_STYLE,
+  FOOTAGE_FRAME_STYLE,
+  NEW_TAKE_MOTION_BLUR,
+} from '../types'
 import type { RecordingArtifact } from '../types'
 
 // Finished footage (a render from another tool, a film) is already the
@@ -59,5 +63,15 @@ describe('ingesting finished footage', () => {
     expect(doc.frame.padding).toBe(BASE_FRAME_STYLE.padding)
     expect(doc.cursor.visible).toBe(true)
     expect(doc.export?.fps).toBe(60)
+  })
+
+  it('stores no shutter: it has no card for a blur to smear', () => {
+    const film = projectFromArtifact(artifact(30), 'reel.mp4', {
+      footage: true,
+    })
+    expect('motionBlur' in film.doc).toBe(false)
+    // A screen recording opens with the blur on.
+    const take = projectFromArtifact(artifact(30), 'take.webm')
+    expect(take.doc.motionBlur).toBe(NEW_TAKE_MOTION_BLUR)
   })
 })

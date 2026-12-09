@@ -9,6 +9,7 @@ import {
   DEFAULT_FRAME_STYLE,
   FOOTAGE_FRAME_STYLE,
   NEW_TAKE_CURSOR_SIZE,
+  NEW_TAKE_MOTION_BLUR,
   pageDisplayUrl,
   platformBarKind,
 } from './types'
@@ -113,6 +114,9 @@ export function projectFromArtifact(
     },
     segments: [{ in: 0, out: artifact.meta.durationMs / 1000 }], // canonical full-source span
     zoom: [], // planner runs once the doc is loaded (editor) or planned (CLI)
+    // A new take's camera moves are smeared across the shutter; a frame
+    // where nothing moves is the picture it always was.
+    motionBlur: NEW_TAKE_MOTION_BLUR,
     audio: [],
     // A new take wears the OS pointer, at the size a new take opens at;
     // DEFAULT_CURSOR_STYLE keeps the dot and its size so a document that
@@ -144,6 +148,9 @@ export function projectFromArtifact(
   }
   if (opts.footage) {
     doc.frame = { ...FOOTAGE_FRAME_STYLE }
+    // A finished film has no card, and the blur is the card's: it stores
+    // no shutter.
+    delete doc.motionBlur
     doc.cursor = { ...doc.cursor, visible: false }
     doc.cam = { ...doc.cam, visible: false }
     // The footage's own rate: a 30 fps film exported at 60 is every frame

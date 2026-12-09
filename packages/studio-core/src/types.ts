@@ -2181,8 +2181,9 @@ export interface ProjectDoc {
    * ramp, a pan, a follow) the card is smeared along its path across that
    * long, and so is the cursor while it travels; a frame where neither moves
    * is the picture it always was. Absent or 0 = none. A host offers it as a
-   * switch that writes MOTION_BLUR_SHUTTER (1/60 s); the frame program caps
-   * it at MOTION_BLUR_MAX_SHUTTER. Tilt, the card's pose and layers on the
+   * switch that writes MOTION_BLUR_SHUTTER (1/60 s), and a new take opens
+   * with it on (NEW_TAKE_MOTION_BLUR); the frame program caps it at
+   * MOTION_BLUR_MAX_SHUTTER. Tilt, the card's pose and layers on the
    * overlay plane are not smeared.
    */
   motionBlur?: number
@@ -2297,6 +2298,15 @@ export const DEFAULT_CLICK_FX: ClickFxStyle = {
  * number and keeps it) it is 2.3%.
  */
 export const NEW_TAKE_CURSOR_SIZE = 42
+
+/**
+ * The shutter a NEW take opens with, in seconds: motion blur on, at the
+ * shutter a host's switch writes (MOTION_BLUR_SHUTTER; a test holds the two
+ * to one number). A take that stores no shutter keeps none: absent is still
+ * no blur, so every earlier take renders as it was cut, and switching it
+ * off removes the field.
+ */
+export const NEW_TAKE_MOTION_BLUR = 1 / 60
 
 export const DEFAULT_CURSOR_STYLE: CursorStyle = {
   visible: true,
