@@ -2148,6 +2148,16 @@ export interface ProjectDoc {
    */
   zoomParams?: Partial<ZoomStyleParams>
   /**
+   * Motion blur: the shutter, in seconds. While the camera moves (a zoom's
+   * ramp, a pan, a follow) the card is smeared along its path across that
+   * long, and so is the cursor while it travels; a frame where neither moves
+   * is the picture it always was. Absent or 0 = none. A host offers it as a
+   * switch that writes MOTION_BLUR_SHUTTER (1/60 s); the frame program caps
+   * it at MOTION_BLUR_MAX_SHUTTER. Tilt, the card's pose and layers on the
+   * overlay plane are not smeared.
+   */
+  motionBlur?: number
+  /**
    * Per-doc overrides for the auto-speed planner: idle/typing/scroll
    * thresholds and rates. Absent = DEFAULT_SPEED_PARAMS.
    */

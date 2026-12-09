@@ -37,6 +37,8 @@ import {
   TEXT_ENTER_KINDS,
   TEXT_EXIT_KINDS,
   TILT_DEG_MAX,
+  MOTION_BLUR_MAX_SHUTTER,
+  MOTION_BLUR_SHUTTER,
   RETIRED_ZOOM_STYLES,
   TILT_SPAN_MIN,
   ZOOM_LEVEL_MAX,
@@ -1075,6 +1077,19 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
       problems.push(
         `tiltStyle must be "off" | "subtle" | "medium" | "strong" (got ${String(doc.tiltStyle)})`,
       )
+    }
+
+    if (doc.motionBlur !== undefined) {
+      const mb = doc.motionBlur
+      if (typeof mb !== 'number' || !Number.isFinite(mb) || mb < 0) {
+        problems.push(
+          `motionBlur must be a shutter in seconds, 0 or more (got ${String(mb)}); write ${MOTION_BLUR_SHUTTER.toFixed(6)} to switch it on`,
+        )
+      } else if (mb > MOTION_BLUR_MAX_SHUTTER + 1e-9) {
+        warnings.push(
+          `motionBlur ${mb} is past the longest shutter painted (${MOTION_BLUR_MAX_SHUTTER.toFixed(4)} s) and is drawn at that; ${MOTION_BLUR_SHUTTER.toFixed(6)} is the product's`,
+        )
+      }
     }
 
     // --- rejected proposals ("not this one": a deleted auto span, kept) ---

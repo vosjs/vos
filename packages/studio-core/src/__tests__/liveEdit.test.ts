@@ -20,7 +20,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { compileVosConfig } from '@vosjs/core'
-import { lowerToComposition } from '../lower/lowerToComposition'
+import {
+  MOTION_BLUR_SHUTTER,
+  lowerToComposition,
+} from '../lower/lowerToComposition'
 import { planAutoZoom } from '../planner/autoZoom'
 import {
   DEFAULT_BROWSER_BAR,
@@ -170,6 +173,8 @@ const EDITS: [string, ProjectDoc][] = [
     { ...base, tilt: [{ id: 't1', in: 0.5, out: 2, rx: 4, ry: -6 }] },
   ],
   ['dynamic tilt style', { ...base, tiltStyle: 'medium' }],
+  ['motion blur on', { ...base, motionBlur: MOTION_BLUR_SHUTTER }],
+  ['motion blur, a longer shutter', { ...base, motionBlur: 1 / 30 }],
 
   // --- Cursor --------------------------------------------------------------
   ['cursor hidden', { ...base, cursor: { ...base.cursor, visible: false } }],

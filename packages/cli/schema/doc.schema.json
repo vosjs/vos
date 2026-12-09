@@ -180,6 +180,12 @@
           "description": "Per-doc overrides layered on the named style (the Custom seam). Any named-style pick clears them.",
           "additionalProperties": true
         },
+        "motionBlur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.0417,
+          "description": "Motion blur: the shutter, in seconds. While the camera moves (a zoom's ramp, a pan, a follow) the card is smeared along its path across that long, and so is the cursor while it travels; a frame where neither moves is unchanged. Absent or 0 = none. Write 0.016667 (1/60 s, what the studio's switch writes): a full frame at 60 fps, half a frame at 30. Capped at 1/24 s. Tilt and overlay layers are not smeared."
+        },
         "speedParams": {
           "type": "object",
           "description": "Auto-speed planner overrides: idleMin/idleRate/typingMin/typingRate/scrollMin/scrollRate. Absent = defaults (idle \u22655s\u21924\u00d7, typing \u22653s\u21923\u00d7, scroll \u22652.5s\u21922\u00d7).",

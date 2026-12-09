@@ -1,6 +1,7 @@
 /**
  * Style as DATA: the fields of a signed-off take's doc that ARE its
- * style — camera, speed, tilt personality, frame, cursor, cam bubble, export.
+ * style — camera, motion blur, speed, tilt personality, frame, cursor, cam
+ * bubble, export.
  * `copyStyle` carries them onto another take deterministically, so a series
  * shares them by construction and the recipe (CUT.md) only has to say what a
  * number cannot. Never the spans, overlays or audio: those are the cut.
@@ -29,6 +30,7 @@ import type {
 export const STYLE_FIELDS = [
   'zoomStyle',
   'zoomParams',
+  'motionBlur',
   'speedParams',
   'tiltStyle',
   'frame',
