@@ -7,6 +7,7 @@ import {
   totalDuration,
 } from '@vosjs/timeline'
 import {
+  ZOOM_RAMP_OUT,
   lowerToComposition,
   ratedSegments,
   zoomTrackFromDoc,
@@ -253,7 +254,7 @@ describe('the camera rests through a window', () => {
     // its zoom-out lands inside the window, zoomed again once B's rested
     // span has ramped in.
     expect(at(3)).toBeCloseTo(2, 1)
-    expect(at(4.5)).toBe(1)
+    expect(at(4 + ZOOM_RAMP_OUT)).toBe(1)
     expect(at(5.5)).toBeCloseTo(2, 1)
   })
 
@@ -271,7 +272,7 @@ describe('the camera rests through a window', () => {
     const rested = zoomTrackFromDoc(two, full, undefined, {
       rests: [{ t: 4, d: 0.6 }],
     })
-    expect(at(rested, 4.5)).toBe(1)
+    expect(at(rested, 4 + ZOOM_RAMP_OUT)).toBe(1)
     expect(at(rested, 5.5)).toBeCloseTo(2, 1)
   })
 

@@ -222,12 +222,35 @@ export function pumpFreeChainGap(
 }
 
 // Cursorful strategy — one steady zoom per activity session, travel by pans.
-// The camera's timing was measured against a Cursorful take of the same
-// steps: a zoom-in of ~0.55 s on a heavy ease-out (most of the move in
-// the first quarter second, a long settle), a zoom-out of ~0.45 s, and
-// holds of four to five seconds per beat. The old 1.1 s ramp started
-// 0.75 s BEFORE the click and landed 0.35 s after it, so the frame was
-// moving more of the time than it was resting.
+// The holds were measured against a Cursorful take of the same steps: four
+// to five seconds per beat. The old 1.1 s ramp started 0.75 s BEFORE the
+// click and landed 0.35 s after it, so the frame was moving more of the
+// time than it was resting. A move now takes under half a second, and one
+// curve carries all of them: the zoom in, the zoom out, the pan and the
+// recentre run on one clock.
+//
+// The curve is traced at 60 fps off Screen Studio's current clips, where
+// one response carries the zoom in, the zoom out and the pans. From a tenth
+// of the move on it keeps the clock of a critically damped spring (a
+// natural frequency of 13.4 to 14.3 a second): a tenth to half in 0.09 s,
+// a tenth to nine tenths in 0.25 s, then a long settle. It sets off softer
+// than that spring would from rest: its fastest frame is its seventh to
+// ninth and carries 8.4 to 8.9 % of the move.
+// (0.25, 0, 0.14, 1) over 0.53 s is the cubic that sits on those frames.
+// Rendered and read back the way the clips were read, it stays within
+// 1.8 % of the move of their median, takes 0.083 s from a tenth to half
+// and 0.256 s from a tenth to nine tenths, and its fastest frame is its
+// sixth and carries 8.9 %. Its last hundredth lands a tenth of a second
+// sooner than theirs:
+// a cubic from rest cannot hold a spring's tail. A cubic and not the
+// timeline's own `spring()`, which sets off harder than the frames do,
+// stops half a percent short and steps onto its target on its last frame.
+// The curve this replaced, (0.36, 0, 0.4, 1) over 0.6 s, took twice as
+// many frames to gather speed and reached half only at a quarter of a
+// second.
+const GLIDE_EASE = 'css-bezier(0.25, 0, 0.14, 1)'
+/** Seconds one of glide's moves takes: every move, on the one curve. */
+const GLIDE_MOVE = 0.53
 const glide: ZoomStyleParams = {
   autoZoom: true,
   clusterGap: 3.0,
@@ -243,32 +266,24 @@ const glide: ZoomStyleParams = {
   typingGap: 2.5,
   typingHold: 1.1,
   typingMinLevel: 1.4,
-  rampIn: 0.6,
+  rampIn: GLIDE_MOVE,
   rampInOverlap: 0.2,
-  rampOut: 0.5,
+  rampOut: GLIDE_MOVE,
   chainGap: 3.0,
-  pan: 0.55,
+  pan: GLIDE_MOVE,
   panWait: 0.1,
   panSqueeze: 0.5,
-  // The reference's corner trace at 60 fps: a quarter of the move by a
-  // fifth of the time, two thirds by half, nine tenths by three
-  // quarters, over ~0.6 s. Fitted against those three points,
-  // (0.36, 0, 0.4, 1) is the closest cubic (15 / 64 / 93 %; half the
-  // move at ~245 ms and 90 % at ~425 ms at 0.6 s): a gentle start and a
-  // long settle. CSS ease (0.25, 0.1, 0.25, 1) reached the midpoint
-  // 70 ms earlier and read a touch fast; (0.16, 1, 0.3, 1) put half the
-  // move in the first sixty milliseconds and read as a twitch.
-  ease: 'css-bezier(0.36, 0, 0.4, 1)',
-  panEase: 'css-bezier(0.36, 0, 0.4, 1)',
+  ease: GLIDE_EASE,
+  panEase: GLIDE_EASE,
   followSafeRatio: 0.45,
-  followRecenter: 0.55,
+  followRecenter: GLIDE_MOVE,
   followLookahead: 0.4,
   tilt: {
     intensity: 'off',
-    rampIn: 0.6,
-    rampOut: 0.5,
+    rampIn: GLIDE_MOVE,
+    rampOut: GLIDE_MOVE,
     chainGap: 3.0,
-    pan: 0.55,
+    pan: GLIDE_MOVE,
   },
 }
 

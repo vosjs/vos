@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { lerpArray, sample } from '@vosjs/timeline'
+import { lerpArray, resolveEase, sample } from '@vosjs/timeline'
 import {
   DOC_SCHEMA_VERSION,
   migrateHostedDoc,
   migrateZoomStyle,
 } from '../docVersion'
 import {
+  CAM_EASE,
+  CAM_PAN_EASE,
   RAMP_FLOOR,
+  SWING_EASE,
+  TILT_EASE,
+  TILT_PAN_EASE,
   tiltTrackFromDoc,
   zoomTrackFromDoc,
 } from '../lower/lowerToComposition'
@@ -97,6 +102,86 @@ describe('the style table', () => {
     const { autoZoom: _b, ...glideCamera } = ZOOM_STYLES.glide
     expect(noneCamera).toEqual(glideCamera)
     expect(ZOOM_STYLES.none.autoZoom).toBe(false)
+  })
+})
+
+describe("glide's curve", () => {
+  const g = ZOOM_STYLES.glide
+  const ease = resolveEase(g.ease)
+  const frame = 1 / 60
+  /** Share of a move done `t` seconds after it starts. */
+  const at = (t: number) => (t >= g.rampIn ? 1 : ease(t / g.rampIn))
+  /** Seconds to a share of the move, to the millisecond. */
+  const when = (share: number) => {
+    for (let ms = 0; ms <= 1000; ms++)
+      if (at(ms / 1000) >= share) return ms / 1000
+    return NaN
+  }
+  /** What each 60 fps frame of the move carries, as shares of it. */
+  const steps = Array.from(
+    { length: Math.ceil(g.rampIn / frame) },
+    (_, i) => at((i + 1) * frame) - at(i * frame),
+  )
+
+  it('is one curve on one clock: zoom in, zoom out, pan and recentre', () => {
+    expect(g.panEase).toBe(g.ease)
+    expect(g.rampOut).toBe(g.rampIn)
+    expect(g.pan).toBe(g.rampIn)
+    expect(g.followRecenter).toBe(g.rampIn)
+  })
+
+  it('keeps the traced clock from a tenth of the move on', () => {
+    // A tenth to half in 0.09 s and a tenth to nine tenths in 0.25 s: the
+    // clock of a critically damped spring near 13.7 a second.
+    const half = when(0.5) - when(0.1)
+    const most = when(0.9) - when(0.1)
+    expect(half).toBeGreaterThanOrEqual(0.078)
+    expect(half).toBeLessThanOrEqual(0.092)
+    expect(most).toBeGreaterThanOrEqual(0.245)
+    expect(most).toBeLessThanOrEqual(0.262)
+    // The settle: the last tenth takes longer than a tenth to half did.
+    expect(g.rampIn - when(0.9)).toBeGreaterThan(half)
+  })
+
+  it('gathers speed over its first frames and never jolts', () => {
+    const fastest = Math.max(...steps)
+    const on = steps.indexOf(fastest) + 1
+    // The traced moves put their fastest frame seventh to ninth, carrying
+    // 8.4 to 8.9 % of the move; this curve's is its sixth.
+    expect(fastest).toBeGreaterThan(0.08)
+    expect(fastest).toBeLessThan(0.092)
+    expect(on).toBeGreaterThanOrEqual(5)
+    expect(on).toBeLessThanOrEqual(8)
+    // No frame gains more than 2.4 % of the move on the frame before it (a
+    // spring from rest gains 3.3 % on its second frame).
+    let jolt = steps[0]
+    for (let i = 1; i < steps.length; i++)
+      jolt = Math.max(jolt, steps[i] - steps[i - 1])
+    expect(jolt).toBeLessThan(0.024)
+  })
+
+  it('starts from rest, never passes its target and lands without a step', () => {
+    expect(at(frame)).toBeLessThan(0.01)
+    let last = 0
+    for (let t = 0; t <= g.rampIn + frame; t += frame / 4) {
+      const v = at(t)
+      expect(v).toBeGreaterThanOrEqual(last - 1e-9)
+      expect(v).toBeLessThanOrEqual(1 + 1e-9)
+      last = v
+    }
+    // The frame that lands carries less than the frame before it did.
+    const n = Math.floor(g.rampIn / frame)
+    expect(1 - at(n * frame)).toBeLessThan(at(n * frame) - at((n - 1) * frame))
+    expect(1 - at(n * frame)).toBeLessThan(0.002)
+  })
+
+  it('is not the ease of a lean or of the camera bubble, which keep their own', () => {
+    for (const e of [TILT_EASE, TILT_PAN_EASE, CAM_EASE, CAM_PAN_EASE])
+      expect(e).toBe(SWING_EASE)
+    expect(SWING_EASE).not.toBe(g.ease)
+    // A fifth of the way through its time the camera has done more than
+    // twice what a swing has.
+    expect(ease(0.2)).toBeGreaterThan(2 * resolveEase(SWING_EASE)(0.2))
   })
 })
 
