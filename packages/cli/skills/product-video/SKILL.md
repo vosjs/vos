@@ -433,9 +433,9 @@ when the ask is a release, not one video.
 - `vos plan take` regenerates only `source:"auto"` spans; manual spans survive.
 - Take dirs: `recording.webm` is the re-render source — keep it; `frames/`
   (~1GB at 2K) is deletable once it exists, and without it `vos encode take`.
-- A take of a local app prints `localhost/…` in the browser bar. Set
-  `frame.browserBar.url` to the real address, or `frame.browserBar.showUrl`
-  to `false`, in `doc.json`; it is data, so no re-record.
+- The bar's address follows the page (0.110+). A local app reads
+  `localhost/…`: set `frame.browserBar.host` to the real host in `doc.json`
+  (the path still follows; a typed `url` stays fixed; `showUrl: false` hides).
 - Started the app yourself to record it? Stop THAT process, by the PID you
   saved or by its port (`lsof -ti :3000 -sTCP:LISTEN | xargs kill`). Never
   `pkill -f "node server.js"` or any kill by pattern: it takes down every
