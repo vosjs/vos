@@ -90,6 +90,7 @@ import {
   clampTiltDeg,
   clampZoomLevel,
   clipLength,
+  barPages,
   pageDisplayUrl,
   transitionMult,
   TILT_SPAN_MIN,
@@ -3204,7 +3205,11 @@ const ON_FRAME = `(ctx, content, dt) => {
         c.stroke()
       }
     }
-    if (bar.showUrl !== false && bar.url) {
+    // The address is the page's at the footage's own second (buP: SOURCE
+    // seconds, in order), or the bar's one string when it has no track.
+    var buL = bar.url, buP = (actM ? actM.barPages : d.barPages) || null
+    if (buP) { for (var buI = 0; buI < buP.length && buP[buI][0] <= srcT + 1e-6; buI++) buL = buP[buI][1] }
+    if (bar.showUrl !== false && buL) {
       var pillW = Math.min(cardW * 0.5, Math.max(200 * s2, cardW * 0.34))
       var pillH = barH - 16 * s2
       var px0 = cardX + (cardW - pillW) / 2, py0 = cardY + 8 * s2
@@ -3213,7 +3218,7 @@ const ON_FRAME = `(ctx, content, dt) => {
       c.fillStyle = minimal ? (thm ? thm.text : '#9a9aa1') : dark ? '#a1a1a6' : '#5f5f64'
       c.font = 13 * s2 + 'px -apple-system, system-ui, sans-serif'
       c.textAlign = 'center'; c.textBaseline = 'middle'
-      var label = String(bar.url)
+      var label = String(buL)
       var maxTextW = pillW - 28 * s2
       if (c.measureText(label).width > maxTextW) {
         while (label.length > 1 && c.measureText(label + '\\u2026').width > maxTextW) label = label.slice(0, -1)
@@ -3957,6 +3962,27 @@ export function studioLayerData(
                       url:
                         o.frame.browserBar?.url ??
                         (lm ? pageDisplayUrl(lm.meta.pageUrl) : ''),
+                      // The layer's clock is its footage's: the pill
+                      // follows the page as the take's own bar does.
+                      ...(lm
+                        ? barPagesData(
+                            {
+                              kind: o.frame.browserBar?.kind ?? 'none',
+                              url:
+                                o.frame.browserBar?.url ??
+                                pageDisplayUrl(lm.meta.pageUrl),
+                              showUrl: o.frame.browserBar?.showUrl ?? true,
+                              host:
+                                o.frame.browserBar?.host ??
+                                rec?.frame?.browserBar?.host,
+                            },
+                            lm.meta,
+                            o.frame.browserBar?.host !== undefined
+                              ? lm.meta.pageUrl
+                              : rec?.source.meta.pageUrl,
+                            'pages',
+                          )
+                        : {}),
                       showUrl: o.frame.browserBar?.showUrl ?? true,
                       showControls: o.frame.browserBar?.showControls ?? true,
                       height: o.frame.browserBar?.height ?? 44,
@@ -4221,6 +4247,10 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
     cursorSpace: { w: doc.source.meta.width, h: doc.source.meta.height },
     ...footageRadiusData(doc.source.meta, doc.source.crop),
     ...matteData(doc.source.meta, doc.source.crop),
+    // The browser bar's address over the recording, SOURCE-anchored: the
+    // pill names the page the footage is at. Absent when one string says
+    // it all (a take of one page, an address a person typed): byte parity.
+    ...barPagesData(doc.frame.browserBar, doc.source.meta),
     // The other media (concat): each with its element's source, its crop
     // and its own cursor in its own capture space; absent = one media.
     ...(doc.media && doc.media.length
@@ -4256,6 +4286,15 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
               // shadow, border, fit and focus over the take's), resolved
               // here so ON_FRAME swaps one object and reads no document.
               frame: cardFields(mediaFrame(doc, m.id)),
+              // A host the take names is its app's: it reaches this
+              // media's pages only where they are that app's too.
+              ...barPagesData(
+                mediaFrame(doc, m.id).browserBar,
+                m.meta,
+                m.frame?.browserBar?.host !== undefined
+                  ? m.meta.pageUrl
+                  : doc.source.meta.pageUrl,
+              ),
               ...(fade.length ? { cursorFade: fade } : {}),
             }
           }),
@@ -4687,6 +4726,20 @@ function round4(v: number): number {
  * a crop has taken its corners away. The key is absent then, so a document
  * without it lowers to the data it always did.
  */
+/**
+ * A bar's address track as data (`barPages`), under the key its painter
+ * reads: nothing when one string says it all.
+ */
+function barPagesData(
+  bar: Parameters<typeof barPages>[0],
+  meta: Parameters<typeof barPages>[1],
+  appUrl: string | undefined = meta.pageUrl,
+  key: 'barPages' | 'pages' = 'barPages',
+): { barPages?: [number, string][]; pages?: [number, string][] } {
+  const pages = barPages(bar, meta, appUrl)
+  return pages ? { [key]: pages } : {}
+}
+
 function footageRadiusData(
   meta: RecordingMeta,
   crop: Rect | null | undefined,

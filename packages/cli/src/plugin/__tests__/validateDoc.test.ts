@@ -1912,3 +1912,54 @@ describe('a zoom placed on screen (zoom[].screen)', () => {
     ).toContain('stage camera only')
   })
 })
+
+describe("the browser bar's host", () => {
+  const withBar = (browserBar: Record<string, unknown>, pageUrl?: string) => {
+    const base = makeDoc()
+    return lintDoc({
+      ...base,
+      source: {
+        ...base.source,
+        meta: { ...base.source.meta, ...(pageUrl ? { pageUrl } : {}) },
+      },
+      frame: { ...base.frame, browserBar },
+    } as unknown as ProjectDoc)
+  }
+  const said = (r: { warnings: string[] }) =>
+    r.warnings.filter((w) => w.startsWith('frame.browserBar.host'))
+
+  it('says nothing while the address is the one the take opened with', () => {
+    const r = withBar(
+      { kind: 'mac-light', url: 'localhost/home', host: 'app.acme.com' },
+      'http://localhost:3000/home',
+    )
+    expect(said(r)).toEqual([])
+    expect(r.problems.filter((p) => p.includes('browserBar'))).toEqual([])
+  })
+
+  it('says a host beside a typed address does nothing, and how to follow again', () => {
+    const r = withBar(
+      { kind: 'mac-light', url: 'acme.com', host: 'app.acme.com' },
+      'http://localhost:3000/home',
+    )
+    expect(said(r)).toEqual([
+      'frame.browserBar.host does nothing while frame.browserBar.url is typed over ("acme.com"): the pill says that for the whole take. Set url back to "localhost/home" and the pill follows the page under the host',
+    ])
+  })
+
+  it('says a host on a recording that names no page does nothing', () => {
+    const r = withBar({ kind: 'mac-light', url: '', host: 'app.acme.com' })
+    expect(said(r)).toHaveLength(1)
+    expect(said(r)[0]).toContain('the recording names no page')
+  })
+
+  it('refuses a host that is not a string', () => {
+    const r = withBar(
+      { kind: 'mac-light', url: 'localhost/home', host: 3000 },
+      'http://localhost:3000/home',
+    )
+    expect(r.problems).toContain(
+      'frame.browserBar.host must be a string, the host the address pill names (got 3000)',
+    )
+  })
+})

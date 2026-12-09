@@ -76,6 +76,13 @@ export interface RecorderConsoleMessage {
   text(): string
 }
 
+/** A frame of the page, as a navigation reports it. */
+export interface RecorderFrame {
+  url(): string
+  /** Null for the page's own frame; an iframe names its parent. */
+  parentFrame(): unknown
+}
+
 export interface RecorderPage {
   goto(
     url: string,
@@ -101,6 +108,8 @@ export interface RecorderPage {
   // recorder hands it strings (the probes) and small functions.
   evaluate<T>(pageFunction: string | (() => T)): Promise<T>
   on(event: 'console', cb: (m: RecorderConsoleMessage) => void): unknown
+  /** A frame reached a new address, a route change inside one document included. */
+  on(event: 'framenavigated', cb: (f: RecorderFrame) => void): unknown
   locator(selector: string): RecorderLocatorRoot
   mouse: {
     move(x: number, y: number): Promise<void>

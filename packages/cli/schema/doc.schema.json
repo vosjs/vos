@@ -599,6 +599,18 @@
                 "kind": {
                   "type": "string",
                   "description": "'mac' | 'windows' | 'minimal' | 'none' | 'original' (window takes with a chrome crop)"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "the address pill's text, seeded from the page the take opened on. While it is still that seed the pill FOLLOWS the page: it names the address the footage is at, at each moment (the take's meta.pages, source-anchored, so a cut moves it with the picture). Typed as anything else it is what the pill says for the whole take; empty draws no pill"
+                },
+                "host": {
+                  "type": "string",
+                  "description": "the host the pill names in place of the recorded one, for a take of a local or staging app shown at the product's address ('app.acme.com' for localhost). The path still follows the page, and a page on another site keeps its own name. It says nothing once url is typed over"
+                },
+                "showUrl": {
+                  "type": "boolean",
+                  "description": "false draws the bar with no address pill"
                 }
               }
             },

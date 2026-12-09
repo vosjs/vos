@@ -200,6 +200,7 @@ export function publicUrl(u: string): string {
   }
 }
 import type { Arrival, WallVerdict } from './wall'
+import { PageTrail } from './pageTrail'
 
 export interface FrameRec {
   file: string
@@ -862,6 +863,21 @@ async function recordTakeSteps(
   const events: CursorEvent[] = []
   const cur = { x: 48, y: 48 }
   const now = () => takeClock.footageMs(Date.now())
+
+  // Where the page is, over the take (`meta.pages`): it opens where the
+  // first load left it, and every address its own frame reaches after
+  // that is noted with the footage second it got there.
+  const pageTrail = new PageTrail(publicUrl)
+  pageTrail.at(0, page.url())
+  try {
+    page.on('framenavigated', (f) => {
+      if (tearingDown || f.parentFrame()) return
+      pageTrail.at(now() / 1000, f.url())
+    })
+  } catch {
+    // A driver that reports no navigations: each step's end still says
+    // where the page stands.
+  }
 
   /**
    * Run `fn` OFF CAMERA: the screencast stops, nothing is emitted, and on
@@ -1984,6 +2000,8 @@ async function recordTakeSteps(
     // that element's words once the step has settled, so a layer quotes
     // the take instead of a replay of it.
     const urlAfter = publicUrl(page.url())
+    // A navigation the browser did not report is still seen here.
+    pageTrail.at(now() / 1000, page.url())
     const text = stepInfo.read ? await readText(page, stepInfo.read) : null
     if (stepInfo.read && text === null)
       log(`   (read ${stepInfo.read}: nothing there after the step)`)
@@ -2111,6 +2129,7 @@ async function recordTakeSteps(
     // a token or a magic link would ride.
     pageUrl: publicUrl(url) || url,
     pageTitle,
+    ...(pageTrail.list().length ? { pages: pageTrail.list() } : {}),
     platform: opts.platform ?? 'linux',
     producer: 'cli',
     steps: stepSpans,
