@@ -380,6 +380,41 @@ describe('a carried referent (a drag)', () => {
       y0: +(400 / VH).toFixed(5),
     })
   })
+
+  it('a layer OVER a dragged referent rides the pointer with it', () => {
+    const doc = dragDoc({
+      overlays: [
+        note(
+          { step: 'thumb', side: 'over' },
+          { start: 4.5, duration: 4, box: { width: 24, height: 24 } },
+        ),
+      ],
+    })
+    const layout = docCardLayout(doc)
+    const p = resolvePins(doc, layout, 'stage', docZoomTrack(doc)).get('n1')!
+    expect(p.side).toBe('over')
+    const centre = (local: number) => sample(p.track, local, lerpArray)
+    // before the press it sits on the thumb where it was measured
+    expect(centre(0.2)[0] * layout.W).toBeCloseTo(
+      layout.dx + (200 / VW) * layout.dw,
+      0,
+    )
+    expect(centre(0.2)[1] * layout.H).toBeCloseTo(
+      layout.dy + (400 / VH) * layout.dh,
+      0,
+    )
+    // mid-drag (5.5 s) the pointer is at x 350; at the release, x 500
+    expect(centre(1.0)[0] * layout.W).toBeCloseTo(
+      layout.dx + (350 / VW) * layout.dw,
+      0,
+    )
+    expect(centre(3.5)[0] * layout.W).toBeCloseTo(
+      layout.dx + (500 / VW) * layout.dw,
+      0,
+    )
+    // no camera: the layer keeps its own scale
+    expect(centre(1.0)[2]).toBe(1)
+  })
 })
 
 describe('simplify', () => {
@@ -609,5 +644,258 @@ describe('ON_FRAME', () => {
       1,
     )
     expect((dots[0].args as number[])[0]).toBeCloseTo(lx, 3)
+  })
+})
+
+describe("side: 'over' — a layer ON its referent", () => {
+  const doc = makeDoc()
+  const layout = docCardLayout(doc)
+  const referent = pinReferent(doc, { step: 'copy' })!.rect
+  const base = [0.5, 0.82, 1, 0, 1]
+  /** A patch the size of the Copy button at rest. */
+  const patch = (over: Partial<HtmlOverlayClip> = {}) =>
+    note(
+      { step: 'copy', side: 'over' },
+      {
+        box: {
+          width: Math.round(referent.w * layout.dw),
+          height: Math.round(referent.h * layout.dh),
+        },
+        ...over,
+      },
+    )
+  /** The referent on screen through the camera at an output second. */
+  const onScreen = (track: KeyframeTrack<number[]>, t: number) => {
+    const z = sample(track, t, lerpArray)
+    const v = zoomView(z[0], z[1], z[2], layout, 'stage', z[3])
+    const map = (nx: number, ny: number) => ({
+      x: v.ox + (layout.dx + nx * layout.dw - v.wcx) * v.level,
+      y: v.oy + (layout.dy + ny * layout.dh - v.wcy) * v.level,
+    })
+    const a = map(referent.x, referent.y)
+    const b = map(referent.x + referent.w, referent.y + referent.h)
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, level: v.level }
+  }
+
+  it('with no camera the centre is the referent’s, at the layer’s own scale', () => {
+    const p = pinPlacement({
+      clip: patch(),
+      referent,
+      layout,
+      camera: 'stage',
+      zoomTrack: null,
+      base,
+    })
+    expect(p.side).toBe('over')
+    const v = sample(p.track, 1, lerpArray)
+    expect(v[0] * layout.W).toBeCloseTo(
+      layout.dx + (referent.x + referent.w / 2) * layout.dw,
+      1,
+    )
+    expect(v[1] * layout.H).toBeCloseTo(
+      layout.dy + (referent.y + referent.h / 2) * layout.dh,
+      1,
+    )
+    expect(v.slice(2)).toEqual([1, 0, 1])
+    expect(p.track.keyframes.length).toBe(2)
+    expect(p.clamped).toBe(0)
+    // nothing to lead to: the tip is the centre
+    const tip = sample(p.tip, 1, lerpArray)
+    expect(tip[0]).toBeCloseTo(v[0], 4)
+    expect(tip[1]).toBeCloseTo(v[1], 4)
+  })
+
+  it('auto never picks it', () => {
+    for (const box of [
+      { width: 420, height: 120 },
+      { width: 1800, height: 1000 },
+    ]) {
+      const p = pinPlacement({
+        clip: note({ step: 'copy' }, { box }),
+        referent,
+        layout,
+        camera: 'stage',
+        zoomTrack: null,
+        base,
+      })
+      expect(p.side).not.toBe('over')
+    }
+  })
+
+  it('through a zoom it stays on the referent and grows with the camera', () => {
+    const zoomed = makeDoc({
+      zoom: [
+        {
+          id: 'z1',
+          in: 2.5,
+          out: 4.5,
+          level: 2.2,
+          cx: 0.6,
+          cy: 0.3,
+          source: 'manual',
+        },
+      ],
+    })
+    const track = docZoomTrack(zoomed)!
+    const clip = patch({ start: 2, duration: 3 })
+    const p = pinPlacement({
+      clip,
+      referent,
+      layout,
+      camera: 'stage',
+      zoomTrack: track,
+      base,
+    })
+    // At 291 moments through its life that fall on no sample, ramps included: the
+    // layer's box is the referent's box on screen, to under a pixel.
+    let worst = 0
+    let peak = 0
+    for (let i = 0; i <= 291; i++) {
+      const local = (i * 3) / 291
+      const want = onScreen(track, 2 + local)
+      const got = sample(p.track, local, lerpArray)
+      const w = p.box.w * got[2]
+      const h = p.box.h * got[2]
+      const box = {
+        x: got[0] * layout.W - w / 2,
+        y: got[1] * layout.H - h / 2,
+        w,
+        h,
+      }
+      worst = Math.max(
+        worst,
+        Math.abs(box.x - want.x),
+        Math.abs(box.y - want.y),
+        Math.abs(box.x + box.w - (want.x + want.w)),
+        Math.abs(box.y + box.h - (want.y + want.h)),
+      )
+      peak = Math.max(peak, got[2])
+      expect(got[2]).toBeCloseTo(want.level, 1)
+    }
+    // the box was rounded to whole design px, which is the whole error
+    expect(worst).toBeLessThan(1.5)
+    expect(peak).toBeGreaterThan(2)
+    // rotation and opacity are still the layer's own
+    expect(sample(p.track, 1.5, lerpArray).slice(3)).toEqual([0, 1])
+  })
+
+  it('is not held inside the frame: it leaves with its referent', () => {
+    // Zoomed on the far corner, the Copy button is off the top-right.
+    const away = makeDoc({
+      zoom: [
+        {
+          id: 'z1',
+          in: 2.2,
+          out: 4.8,
+          level: 3,
+          cx: 0.1,
+          cy: 0.9,
+          source: 'manual',
+        },
+      ],
+    })
+    const track = docZoomTrack(away)!
+    const args = {
+      referent,
+      layout,
+      camera: 'stage' as const,
+      zoomTrack: track,
+      base,
+    }
+    const over = pinPlacement({
+      clip: patch({ start: 2, duration: 3 }),
+      ...args,
+    })
+    const want = onScreen(track, 3.5)
+    const got = sample(over.track, 1.5, lerpArray)
+    expect(want.x).toBeGreaterThan(layout.W) // off the frame's right edge
+    expect(got[0] * layout.W).toBeCloseTo(want.x + want.w / 2, 0)
+    expect(over.clamped).toBe(0)
+    // the same layer BESIDE its referent is held inside the margin
+    const beside = pinPlacement({
+      clip: note({ step: 'copy', side: 'left' }, { start: 2, duration: 3 }),
+      ...args,
+    })
+    expect(
+      sample(beside.track, 1.5, lerpArray)[0] * layout.W + beside.box.w / 2,
+    ).toBeLessThanOrEqual(layout.W - PIN_MARGIN + 0.05)
+    expect(beside.clamped).toBeGreaterThan(0)
+  })
+
+  it('multiplies the layer’s own scale', () => {
+    const zoomed = makeDoc({
+      zoom: [
+        {
+          id: 'z1',
+          in: 2.5,
+          out: 4.5,
+          level: 2,
+          cx: 0.86,
+          cy: 0.11,
+          source: 'manual',
+        },
+      ],
+    })
+    const track = docZoomTrack(zoomed)!
+    const p = pinPlacement({
+      clip: patch({
+        start: 2,
+        duration: 3,
+        transform: { x: 0.5, y: 0.5, scale: 0.5, rotation: 0 },
+      }),
+      referent,
+      layout,
+      camera: 'stage',
+      zoomTrack: track,
+      base: [0.5, 0.5, 0.5, 0, 1],
+    })
+    const level = onScreen(track, 3.5).level
+    expect(sample(p.track, 1.5, lerpArray)[2]).toBeCloseTo(0.5 * level, 2)
+    expect(sample(p.track, 0, lerpArray)[2]).toBeCloseTo(0.5, 3)
+  })
+
+  it('never draws a leader, and still hands a mark to the frame', () => {
+    const lowered = (pin: OverlayPin) =>
+      lowerToComposition(makeDoc({ overlays: [note(pin)] })).data.pins as
+        | Record<string, unknown>[]
+        | undefined
+    expect(
+      lowered({ step: 'copy', side: 'over', leader: true }),
+    ).toBeUndefined()
+    const marked = lowered({
+      step: 'copy',
+      side: 'over',
+      leader: true,
+      mark: 'ring',
+    })
+    expect(marked).toHaveLength(1)
+    expect(marked?.[0]).toMatchObject({
+      side: 'over',
+      mark: 'ring',
+      leader: false,
+    })
+  })
+
+  it('the lowering bakes it and the host mirror reads the same pose', () => {
+    const d = makeDoc({
+      zoom: [
+        {
+          id: 'z1',
+          in: 2.5,
+          out: 4.5,
+          level: 1.8,
+          cx: 0.86,
+          cy: 0.11,
+          source: 'manual',
+        },
+      ],
+      overlays: [patch({ start: 2, duration: 3 })],
+    })
+    const { stack } = lowerToComposition(d)
+    const ov = (stack[STUDIO_ENTRY_ID].overlays as Record<string, unknown>[])[0]
+    const baked = ov.track as KeyframeTrack<number[]>
+    const pose = overlayPinPoseAt(d, d.overlays![0], 1.5)!
+    expect(pose).toEqual([...sample(baked, 1.5, lerpArray)])
+    expect(pose[2]).toBeGreaterThan(1.5)
   })
 })

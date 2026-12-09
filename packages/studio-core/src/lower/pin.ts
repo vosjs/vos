@@ -15,10 +15,19 @@
  * The referent lives in the recording's cursor space (normalised video
  * fractions); the camera is the one function `layout.ts` pins to ON_FRAME
  * (`zoomView`), sampled from the OUTPUT-time zoom track at PIN_SAMPLE_HZ
+ * (PIN_OVER_SAMPLE_HZ for a layer over its referent)
  * through the layer's life and simplified to the samples a linear
  * interpolation cannot predict. The layer's SIZE stays screen-space: a
  * callout is the video's, not the app's, so it never shrinks with the app;
  * only its place follows.
+ *
+ * `side: 'over'` is the other binding: the layer sits ON its referent, its
+ * centre on the referent's, and is the app's for as long as it plays, so it
+ * grows and shrinks with the camera (its scale is multiplied by the level)
+ * and is never held inside the frame's margin: a patch drawn over a control
+ * stays over that control through a zoom, a pan and a drag. It is drawn at
+ * play time over the footage, so the recording still holds what is under
+ * it: a way to restate or dress something on the page, never to hide it.
  */
 import { lerpArray, mapTime, sample } from '@vosjs/timeline'
 import { htmlLayerPictureBox, htmlLayerWidth } from '../htmlLayer'
@@ -44,6 +53,15 @@ export const PIN_GAP = 24
 export const PIN_MARGIN = 24
 /** Placement samples per output second through the layer's life. */
 export const PIN_SAMPLE_HZ = 30
+/**
+ * The same for a layer OVER its referent. Beside it, a few px of lag on a
+ * fast camera move reads as nothing; over it, the same lag shows a sliver
+ * of what the layer stands on. A straight line between two samples leaves
+ * the camera's curved path by its acceleration times the gap squared over
+ * eight: about 4 design px at 30 Hz on the fastest ramp a style makes,
+ * a quarter of one at 120. A hold still collapses to two keyframes.
+ */
+export const PIN_OVER_SAMPLE_HZ = 120
 /** Design px a sample may deviate from its neighbours' line and be dropped. */
 export const PIN_SIMPLIFY_PX = 0.5
 /** The layer's own entrance/exit length (mirrors the entry's olTD). */
@@ -54,6 +72,7 @@ const PIN_PRESS_WINDOW_S = 0.5
 const PIN_TEXT_ADVANCE = 0.55
 
 export type PinSideResolved = Exclude<PinSide, 'auto'>
+/** The sides `auto` chooses among: beside the referent, never over it. */
 const SIDE_ORDER: PinSideResolved[] = ['right', 'left', 'below', 'above']
 
 /**
@@ -392,7 +411,9 @@ export interface PinPlacement {
  * Place a pinned layer through its life. The referent is mapped through the
  * camera at each sample; the layer's centre sits a gap off the chosen side;
  * the centre is clamped inside the frame's margin; the samples are
- * simplified. `side: 'auto'` is decided ONCE (never per frame, so the layer
+ * simplified. `side: 'over'` puts the centre on the referent's instead,
+ * scales the layer by how much the camera magnifies the referent, and
+ * clamps nothing: the layer leaves the frame when its referent does. `side: 'auto'` is decided ONCE (never per frame, so the layer
  * cannot flip sides mid-life): the first side in order whose box fits at
  * the layer's start, middle and end, else the side with the most room.
  */
@@ -424,6 +445,8 @@ export function pinPlacement(input: PinPlacementInput): PinPlacement {
         return { x: r.x + r.w / 2, y: r.y + r.h + gap + box.h / 2 }
       case 'above':
         return { x: r.x + r.w / 2, y: r.y - gap - box.h / 2 }
+      case 'over':
+        return { x: r.x + r.w / 2, y: r.y + r.h / 2 }
     }
   }
   const fits = (c: { x: number; y: number }) =>
@@ -483,24 +506,40 @@ export function pinPlacement(input: PinPlacementInput): PinPlacement {
         return { x: c.x, y: c.y - box.h / 2 }
       case 'above':
         return { x: c.x, y: c.y + box.h / 2 }
+      case 'over':
+        return c
     }
   }
+  // How much the camera magnifies the referent at a sample: its width on
+  // screen over its width on the card at rest. The map is one uniform
+  // scale, so width alone says it.
+  const over = side === 'over'
+  const restW = referent.w * layout.dw
+  const grown = (r: Rect) => (restW > 0 ? r.w / restW : 1)
 
-  const n = Math.max(1, Math.ceil(dur * PIN_SAMPLE_HZ))
+  const hz = over ? PIN_OVER_SAMPLE_HZ : PIN_SAMPLE_HZ
+  const n = Math.max(1, Math.ceil(dur * hz))
   const poses: Keyframe<number[]>[] = []
   const tips: Keyframe<number[]>[] = []
   let clamped = 0
   for (let i = 0; i <= n; i++) {
-    const local = i === n ? dur : i / PIN_SAMPLE_HZ
-    const want = centreFor(refAt(local), side)
-    const c = clampC(want)
+    const local = i === n ? dur : i / hz
+    const ref = refAt(local)
+    const want = centreFor(ref, side)
+    const c = over ? want : clampC(want)
     clamped = Math.max(clamped, Math.hypot(c.x - want.x, c.y - want.y))
     const pose = motion?.keyframes.length
       ? sample(motion, local, lerpArray)
       : base
     poses.push({
       t: local,
-      value: [c.x / W, c.y / H, pose[2], pose[3], pose[4]],
+      value: [
+        c.x / W,
+        c.y / H,
+        over ? pose[2] * grown(ref) : pose[2],
+        pose[3],
+        pose[4],
+      ],
       ease: 'linear',
     })
     const tp = tipFor(c)
@@ -508,7 +547,18 @@ export function pinPlacement(input: PinPlacementInput): PinPlacement {
   }
   return {
     side,
-    track: { keyframes: simplify(poses, [W, H, 1, 1, 1]) },
+    // Over its referent the layer's SCALE is place too: an error of e in
+    // it moves each edge by e times half the box, so it is held to the
+    // same half pixel as the centre.
+    track: {
+      keyframes: simplify(poses, [
+        W,
+        H,
+        over ? Math.max(box.w, box.h) / 2 / (base[2] || 1) : 1,
+        1,
+        1,
+      ]),
+    },
     tip: { keyframes: simplify(tips, [W, H]) },
     clamped: round(clamped),
     box,

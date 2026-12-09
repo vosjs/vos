@@ -926,13 +926,13 @@
                 "description": "the referent itself, in FRACTIONS of the video frame [0..1] (the zoom cx/cy convention; NOT pixels)"
               },
               "side": {
-                "enum": ["auto", "right", "left", "below", "above"],
-                "description": "which side of the referent the layer sits on; auto (the default) takes the first of right, left, below, above whose box fits inside the frame through the layer's life, else the roomiest"
+                "enum": ["auto", "right", "left", "below", "above", "over"],
+                "description": "which side of the referent the layer sits on; auto (the default) takes the first of right, left, below, above whose box fits inside the frame through the layer's life, else the roomiest. `over` is never chosen for you: the layer sits ON the referent, centre on centre, and scales with the camera, so it stays over that element through a zoom, a pan and a drag, and leaves the frame when the element does. Size it against the frame at rest (no zoom). It is drawn at play time over the footage: the recording still holds what is under it, so it restates or dresses something on the page and NEVER hides it (to hide, record with a `mask`)"
               },
               "gap": {
                 "type": "number",
                 "minimum": 0,
-                "description": "design px between the referent and the layer's visible box (default 24)"
+                "description": "design px between the referent and the layer's visible box (default 24); not read when side is over"
               },
               "mark": {
                 "enum": ["none", "ring", "underline"],
@@ -940,7 +940,7 @@
               },
               "leader": {
                 "type": "boolean",
-                "description": "a hairline from the layer's near edge to the referent, with a dot at the referent"
+                "description": "a hairline from the layer's near edge to the referent, with a dot at the referent; never drawn when side is over"
               },
               "color": {
                 "type": "string",

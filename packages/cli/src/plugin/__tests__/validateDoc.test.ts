@@ -1488,6 +1488,36 @@ describe('pinned layers', () => {
     expect(r.warnings.filter((w) => w.includes('overlays[0]'))).toEqual([])
   })
 
+  it('a layer over its referent lints clean, and says what it does not read', () => {
+    const clean = lintDoc(
+      withSteps({
+        overlays: [card({ step: 'copy', side: 'over', mark: 'ring' })],
+      }),
+    )
+    expect(clean.problems).toEqual([])
+    expect(clean.warnings.filter((w) => w.includes('overlays[0]'))).toEqual([])
+    const unread = lintDoc(
+      withSteps({
+        overlays: [card({ step: 'copy', side: 'over', leader: true, gap: 8 })],
+      }),
+    )
+    expect(unread.problems).toEqual([])
+    const said = unread.warnings.find((w) => w.includes('pin.side is "over"'))
+    expect(said).toContain('leader and gap are not read')
+    // It is the pinned kind of over: never the caption sitting on a click.
+    expect(
+      unread.warnings.some((w) =>
+        w.includes('sits over the thing being clicked'),
+      ),
+    ).toBe(false)
+    const one = lintDoc(
+      withSteps({ overlays: [card({ step: 'copy', side: 'over', gap: 8 })] }),
+    )
+    expect(
+      one.warnings.find((w) => w.includes('pin.side is "over"')),
+    ).toContain('gap is not read')
+  })
+
   it('a pin must name exactly one referent, in the right shapes', () => {
     const none = lintDoc(withSteps({ overlays: [card({ side: 'left' })] }))
     expect(none.problems.some((m) => m.includes('exactly one of step'))).toBe(
