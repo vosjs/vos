@@ -79,6 +79,7 @@ import { scriptDrift, scriptDriftLine } from './scriptStep'
 import { oneZoomPerBeat, perBeatLine, zoomModeOf } from './beats'
 import {
   JOIN_RECORD_NAME,
+  editsOf,
   joinRecordOf,
   partFootage,
   readJoinRecord,
@@ -710,6 +711,32 @@ async function readPart(arg: string): Promise<JoinPart> {
 }
 
 /**
+ * A take's doc.json as it is WRITTEN, fingerprinted for the join record,
+ * with when it was written. The file, never the document the join read:
+ * that one is brought up to this CLI's shape on the way in, and a take with
+ * no doc.json is given the planner's, so either would read as an edit the
+ * day the CLI is upgraded. Nothing for a take with no doc.json (there is
+ * nothing a person edited) or one that does not parse.
+ */
+async function writtenEdits(
+  dir: string,
+): Promise<{ edits?: Record<string, string>; editedAtMs?: number }> {
+  const file = join(dir, 'doc.json')
+  if (!existsSync(file)) return {}
+  try {
+    const written = JSON.parse(await readFile(file, 'utf8')) as unknown
+    if (!written || typeof written !== 'object' || Array.isArray(written))
+      return {}
+    return {
+      edits: editsOf(written as Record<string, unknown>),
+      editedAtMs: statSync(file).mtimeMs,
+    }
+  } catch {
+    return {}
+  }
+}
+
+/**
  * The link a take directory holds to its hosted vos (`vos.json`, or the
  * `push.json` before it), as it is carried across a `--force` replace.
  *
@@ -819,6 +846,8 @@ export async function cmdJoin(argv: string[]): Promise<number> {
       part,
       path: relative(out, inputs[i]) || '.',
       footage: await partFootage(part),
+      // A take's own document as it stands, for the next join to compare.
+      ...(part.kind === 'take' ? await writtenEdits(part.dir) : {}),
     })
   }
   if (keepEdits && !rejoin)
@@ -833,6 +862,11 @@ export async function cmdJoin(argv: string[]): Promise<number> {
       await readFile(join(out, 'doc.json'), 'utf8'),
     ) as ProjectDoc
     let record = await readJoinRecord(out)
+    const recordFile = join(out, JOIN_RECORD_NAME)
+    const joinedAtMs =
+      record && existsSync(recordFile)
+        ? statSync(recordFile).mtimeMs
+        : undefined
     if (!record) {
       record = await recordFromFootage(out, prev)
       r.log(
@@ -843,6 +877,7 @@ export async function cmdJoin(argv: string[]): Promise<number> {
     // from where the command runs.
     rejoined = rejoinDocs(migrateMotion(prev), record, read, {
       where: (p) => relative(process.cwd(), resolve(out, p)) || '.',
+      joinedAtMs,
     })
     plan = rejoined.plan
   } else plan = joinDocs(parts)

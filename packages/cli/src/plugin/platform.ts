@@ -456,6 +456,64 @@ export function unreachable(origin: string, e: unknown): string {
   return `could not reach ${origin}${why ? ` (${why})` : ''}; is it the origin you meant? (--origin, or VOS_ORIGIN)`
 }
 
+/** How long a read waits before it is asked the one more time. */
+export const READ_RETRY_MS = 400
+/** Answers that mean no handler was reached: a gateway's, not the platform's. */
+const NO_HANDLER = new Set([502, 503, 504])
+
+/**
+ * A READ that got no answer is asked once more. A dropped connection is the
+ * commonest thing a command meets on the network (a deploy rolling out, a
+ * connection the far side closed), a GET is safe to repeat, and without
+ * this one drop failed the whole command. Never a write: its first try may
+ * have landed. The second failure is thrown as it came, for the caller to
+ * put in words (`unreachable`); a gateway's answer is handed back the
+ * second time, for the caller to report its status.
+ */
+export async function fetchRead(
+  url: string,
+  init?: RequestInit,
+  waitMs = READ_RETRY_MS,
+): Promise<Response> {
+  // A bare read stays a bare request: nothing is added to what was asked.
+  const ask = (): Promise<Response> => (init ? fetch(url, init) : fetch(url))
+  const method = (init?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') return ask()
+  const again = async (): Promise<Response> => {
+    await new Promise((done) => setTimeout(done, waitMs))
+    return ask()
+  }
+  let res: Response
+  try {
+    res = await ask()
+  } catch {
+    return again()
+  }
+  return NO_HANDLER.has(res.status) ? again() : res
+}
+
+/**
+ * A public read of the platform (`GET <origin><path>`, no credential), as
+ * every such read fails: an origin that never answered is named with the
+ * reason the network gave, and an answer that is not a success with its
+ * status. A bare `fetch` here said only "fetch failed".
+ */
+export async function readPlatform(
+  origin: string,
+  path: string,
+  waitMs = READ_RETRY_MS,
+): Promise<Response> {
+  const base = origin.replace(/\/+$/, '')
+  let res: Response
+  try {
+    res = await fetchRead(`${base}${path}`, undefined, waitMs)
+  } catch (e) {
+    throw new Error(unreachable(base, e))
+  }
+  if (!res.ok) throw new Error(`GET ${base}${path} answered ${res.status}`)
+  return res
+}
+
 export interface ApiResult {
   status: number
   body: Record<string, unknown>
@@ -491,7 +549,8 @@ export async function apiJson(
         : JSON.stringify(init.body)
   let res: Response
   try {
-    res = await fetch(`${origin}${path}`, {
+    // A read is asked once more when it got no answer; a write never is.
+    res = await fetchRead(`${origin}${path}`, {
       method: init.method ?? 'GET',
       headers,
       body: reqBody,

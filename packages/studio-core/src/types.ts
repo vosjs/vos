@@ -369,7 +369,7 @@ export interface RecordingMeta {
    */
   masks?: {
     selector: string
-    as: 'blur' | 'text'
+    as: 'blur' | 'text' | 'fill'
     hits: number
     optional?: true
   }[]

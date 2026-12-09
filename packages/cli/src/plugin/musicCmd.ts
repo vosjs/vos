@@ -23,7 +23,12 @@ import { filmSummaryOf, musicSlugsOfDoc } from '@vosjs/studio-core'
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
-import { parseVosId, platformOrigin, readSyncState } from './platform'
+import {
+  fetchRead,
+  parseVosId,
+  platformOrigin,
+  readSyncState,
+} from './platform'
 import { resolveAt } from './score'
 import { loadTake } from './take'
 import type { BedTrack, FilmSummary, RankedBed } from '@vosjs/shared/music'
@@ -172,12 +177,14 @@ async function likedSlugs(
       continue
     }
     try {
-      const vos = (await (await fetch(`${origin}/api/vos/${id}`)).json()) as {
+      const vos = (await (
+        await fetchRead(`${origin}/api/vos/${id}`)
+      ).json()) as {
         currentVersionId?: string
       }
       if (!vos.currentVersionId) throw new Error('no version')
       const doc = (await (
-        await fetch(
+        await fetchRead(
           `${origin}/api/vos/${id}/versions/${vos.currentVersionId}/doc`,
         )
       ).json()) as StudioDoc

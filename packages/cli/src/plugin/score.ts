@@ -47,7 +47,12 @@ import { launchBrowser } from '../browser'
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
-import { platformOrigin, readSyncState } from './platform'
+import {
+  fetchRead,
+  platformOrigin,
+  readSyncState,
+  unreachable,
+} from './platform'
 import {
   SUB_BLOCK_SECONDS,
   createLoudnessMeter,
@@ -739,7 +744,12 @@ async function resolveTrack(
         .map((t) => t.slug)
         .join(', ')}; the list is GET ${origin}/api/music)`,
     )
-  const res = await fetch(track.url)
+  let res: Response
+  try {
+    res = await fetchRead(track.url)
+  } catch (e) {
+    throw new Error(unreachable(new URL(track.url).origin, e))
+  }
   if (!res.ok) throw new Error(`GET ${track.url} answered ${res.status}`)
   const tmp = await mkdtemp(join(tmpdir(), 'vos-score-'))
   const path = join(tmp, basename(new URL(track.url).pathname) || 'track')

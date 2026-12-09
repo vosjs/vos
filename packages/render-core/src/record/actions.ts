@@ -1,3 +1,4 @@
+import { isFillColor } from './exposure'
 import type { MaskRule } from './exposure'
 import type { SetupStep } from './setup'
 import { urlSchemeProblem, validateSetup } from './setup'
@@ -478,7 +479,7 @@ export function validateActions(
   if (obj.mask !== undefined) {
     if (!Array.isArray(obj.mask)) {
       errors.push(
-        'mask must be an array of { selector, as?, text?, optional? }',
+        'mask must be an array of { selector, as?, text?, color?, optional? }',
       )
     } else {
       obj.mask.forEach((raw, i) => {
@@ -486,8 +487,19 @@ export function validateActions(
         const m = (raw ?? {}) as Record<string, unknown>
         if (typeof m.selector !== 'string' || !m.selector.trim())
           errors.push(`${at}: needs a selector`)
-        if (m.as !== undefined && m.as !== 'blur' && m.as !== 'text')
-          errors.push(`${at}: as must be "blur" or "text"`)
+        if (
+          m.as !== undefined &&
+          m.as !== 'blur' &&
+          m.as !== 'text' &&
+          m.as !== 'fill'
+        )
+          errors.push(`${at}: as must be "blur", "fill" or "text"`)
+        if (m.color !== undefined && m.as !== 'fill')
+          errors.push(`${at}: color is only read with as "fill"`)
+        else if (m.color !== undefined && !isFillColor(m.color))
+          errors.push(
+            `${at}: color must be a hex colour, "#rgb" or "#rrggbb" (leave it out and the cover takes the colour behind what it covers)`,
+          )
         if (m.as === 'text' && (typeof m.text !== 'string' || !m.text))
           errors.push(`${at}: as "text" needs the text to show instead`)
         if (m.as !== 'text' && m.text !== undefined)

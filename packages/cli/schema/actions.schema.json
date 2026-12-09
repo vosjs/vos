@@ -83,9 +83,14 @@
           },
           "as": {
             "type": "string",
-            "enum": ["blur", "text"],
+            "enum": ["blur", "fill", "text"],
             "default": "blur",
-            "description": "blur the element, or swap its words for `text`. A form control is always blurred: writing into an input would change what the app submits. `text` is for IDENTIFIERS (an email, a name, an account id), never for product copy or numbers."
+            "description": "blur the element, cover it with one flat colour (`fill`), or swap its words for `text`. A blur still shows shapes: the length of a number, the outline of a face, the layout of a list; `fill` leaves none, over anything the element paints (words, a picture, a canvas, a frame, a field's value). A form control asked for `text` is blurred instead: writing into an input would change what the app submits. `text` is for IDENTIFIERS (an email, a name, an account id), never for product copy or numbers. A desktop take's mask is always a flat cover."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "with as: \"fill\", the cover's colour as `#rgb` or `#rrggbb`. Left out, the cover takes the colour behind what it covers (the element's own background, else the nearest ancestor's)."
           },
           "text": {
             "type": "string",

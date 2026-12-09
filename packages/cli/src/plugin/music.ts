@@ -4,12 +4,11 @@
  * host) and the built-in sound effects. Read once per run when a
  * destination plays sound; a failed read is said and the cut stays silent.
  */
+import { readPlatform } from './platform'
 import type { MusicCatalog } from './motionPlan'
 
 export async function fetchMusicCatalog(origin: string): Promise<MusicCatalog> {
-  const base = origin.replace(/\/+$/, '')
-  const res = await fetch(`${base}/api/music`)
-  if (!res.ok) throw new Error(`GET ${base}/api/music answered ${res.status}`)
+  const res = await readPlatform(origin, '/api/music')
   const body = (await res.json()) as Partial<MusicCatalog>
   return {
     tracks: Array.isArray(body.tracks) ? body.tracks : [],

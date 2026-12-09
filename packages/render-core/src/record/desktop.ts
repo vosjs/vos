@@ -210,6 +210,12 @@ export function desktopProblems(
       out.push(
         `mask[${i}]: as "text" rewrites a page’s words; a desktop take covers what a mask names and puts nothing in its place`,
       )
+    // A desktop cover is always one flat colour, and the colour is read
+    // from the frame: a script cannot name one, and is told so.
+    if (m.color !== undefined)
+      out.push(
+        `mask[${i}]: color is a page take’s; a desktop take’s cover takes its colour from the edge of what it covers`,
+      )
     named(`mask[${i}]`, m.selector)
     // An element is some app's: on a stage of several, a mask says whose.
     if (m.app !== undefined && !(actions.apps ?? []).includes(m.app))
