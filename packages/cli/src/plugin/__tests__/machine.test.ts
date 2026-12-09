@@ -232,6 +232,9 @@ describe('the doctor says whether a desktop app can be recorded', () => {
     expect(l).toContain('Screen Recording not granted ✗')
     expect(l).toContain('the app this runs from')
     expect(l).toContain('Privacy & Security')
+    // A grant switched on under a running app does nothing until it restarts.
+    expect(l).toContain('quit that app and open it again')
+    expect(l).toContain('applies when the app next starts')
   })
   it("not a Mac: why, in the driver's words", () => {
     expect(

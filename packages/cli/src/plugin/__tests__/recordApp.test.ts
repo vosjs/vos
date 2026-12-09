@@ -11,7 +11,12 @@ import {
   it,
   vi,
 } from 'vitest'
-import { cmdRecordApp, isDesktopRecord, scriptNamesApp } from '../recordApp'
+import {
+  SCREEN_RECORDING,
+  cmdRecordApp,
+  isDesktopRecord,
+  scriptNamesApp,
+} from '../recordApp'
 import { BUTTON, TRACK, fakeDriver } from './fakeDesktopDriver'
 import type { FakeOptions } from './fakeDesktopDriver'
 
@@ -201,6 +206,11 @@ describe('vos record --app refuses, in words', () => {
       /Screen Recording is not granted to the app this was run from/,
     )
     expect(existsSync(join(dir, 'no-sr'))).toBe(false)
+    // Switching it on is not enough while the app is running.
+    expect(SCREEN_RECORDING).toContain('quit that app and open it again')
+    expect(SCREEN_RECORDING).toContain(
+      'macOS applies the grant when the app next starts',
+    )
   })
 
   it('a window that is not on screen: how to see what is', async () => {

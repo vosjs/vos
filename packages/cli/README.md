@@ -194,7 +194,7 @@ vos record --app com.apple.TextEdit --seconds 20 --out take   # by bundle id, fo
 vos record --window 4127 --out take                           # one window, by its id from --windows
 ```
 
-It needs macOS 14 or later, and Screen Recording granted to the app the CLI runs from (the terminal, the editor, the agent's host): macOS records the grant against that app. With Accessibility granted as well, a press carries the bounds of what was pressed, so its zoom fits the control; without it a performed take still has its pointer, presses and typing. A scripted take needs Accessibility. `vos doctor` says which are granted. The footage is `recording.mp4`, and the take is cut, opened and pushed like any other.
+It needs macOS 14 or later, and Screen Recording granted to the app the CLI runs from (the terminal, the editor, the agent's host): macOS records the grant against that app, and applies it when that app next starts. Switched on while the app is running, it does nothing until the app is quit and opened again, and `vos doctor` goes on reading it as not granted until then; an agent running inside that app ends with it, so grant it before the session that records, or run the take again in the next one. With Accessibility granted as well, a press carries the bounds of what was pressed, so its zoom fits the control; without it a performed take still has its pointer, presses and typing. A scripted take needs Accessibility. `vos doctor` says which are granted. The footage is `recording.mp4`, and the take is cut, opened and pushed like any other.
 
 **Several apps in one take: a stage.** Name more than one app and the take is a stage: one display with only those apps' windows in its pixels, each where it is and in its real order.
 

@@ -419,7 +419,7 @@ function major(version: string): number {
 export function desktopLine(d: NonNullable<DoctorFacts['desktop']>): string {
   if (!d.available) return `not available (${d.reason})`
   if (!d.screenRecording)
-    return `vos-driver ${d.version}; Screen Recording not granted ✗  switch it on for the app this runs from: System Settings, Privacy & Security, Screen & System Audio Recording`
+    return `vos-driver ${d.version}; Screen Recording not granted ✗  switch it on for the app this runs from (System Settings, Privacy & Security, Screen & System Audio Recording), then quit that app and open it again: the grant applies when the app next starts, and this line reads ✗ until then`
   return `vos-driver ${d.version}; Screen Recording ✓; Accessibility ${
     d.accessibility
       ? '✓'
