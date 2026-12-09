@@ -8,6 +8,7 @@
  * constant in this package: the studio names its own, the CLI reads it.
  */
 import { UsageError } from './args'
+import { readPlatform } from './platform'
 import type { Backdrop } from '@vosjs/studio-core'
 
 export interface BackdropRow {
@@ -29,10 +30,7 @@ export interface NamedBackdrop extends Backdrop {
 
 /** Reads the set. Throws when the origin cannot be reached or answers badly. */
 export async function fetchBackdropSet(origin: string): Promise<BackdropRow[]> {
-  const base = origin.replace(/\/+$/, '')
-  const res = await fetch(`${base}/api/backdrops`)
-  if (!res.ok)
-    throw new Error(`GET ${base}/api/backdrops answered ${res.status}`)
+  const res = await readPlatform(origin, '/api/backdrops')
   const body = (await res.json()) as { backdrops?: unknown }
   return Array.isArray(body.backdrops) ? (body.backdrops as BackdropRow[]) : []
 }
