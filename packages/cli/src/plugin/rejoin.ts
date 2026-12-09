@@ -127,6 +127,13 @@ export interface JoinedInput {
   media: string
   /** Its own media's ids in the joined take, by their id in its document. */
   sub?: Record<string, string>
+  /**
+   * A take's doc.json as it was written when the join read it, a
+   * fingerprint a field (`editsOf`): what a later join compares, to say
+   * which fields of the input changed since. Absent on a file, on a take
+   * with no doc.json, and on a record written before this was kept.
+   */
+  edits?: Record<string, string>
 }
 
 export interface JoinRecord {
@@ -139,6 +146,10 @@ export interface RejoinInput {
   part: JoinPart
   path: string
   footage: string
+  /** A take's doc.json as it is written now, a fingerprint a field (`editsOf`). */
+  edits?: Record<string, string>
+  /** When the take's doc.json was last written, ms; absent when it has none. */
+  editedAtMs?: number
 }
 
 export interface RejoinReport {
@@ -171,6 +182,13 @@ export interface RejoinReport {
     /** What needs a look, in words: what was dropped, trimmed or interpolated, and why. */
     flagged: string[]
   }[]
+  /**
+   * Kept inputs whose OWN document changed since the last join. A kept
+   * input's cut is the film's (that is what `--keep-edits` keeps), so what
+   * changed in the input is not in the film; each is named with the fields
+   * that changed, or `null` when the record is too old to say which.
+   */
+  notTaken: { label: string; id: string; fields: string[] | null }[]
   /** The kept inputs changed order, so the segments play in argument order again. */
   regrouped: boolean
   /** Layers, props, sound clips and the still that moved with their footage. */
@@ -201,6 +219,38 @@ export async function partFootage(part: JoinPart): Promise<string> {
   return existsSync(file)
     ? fileHash(file)
     : `key:${createHash('sha256').update(key).digest('hex')}`
+}
+
+/**
+ * A take's document, a fingerprint a field: every top-level field of
+ * doc.json but `source` (the footage, which the record holds by its own
+ * hash). A field, because the question a re-join asks is WHICH part of an
+ * input changed, in the names the person edits it by.
+ */
+export function editsOf(
+  doc: ProjectDoc | Record<string, unknown>,
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const key of Object.keys(doc).sort()) {
+    if (key === 'source') continue
+    const value = (doc as Record<string, unknown>)[key]
+    if (value === undefined) continue
+    out[key] = createHash('sha256')
+      .update(JSON.stringify(value))
+      .digest('hex')
+      .slice(0, 16)
+  }
+  return out
+}
+
+/** The fields whose fingerprint differs between two readings, in order. */
+export function editedFields(
+  was: Record<string, string>,
+  now: Record<string, string>,
+): string[] {
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+    .filter((key) => was[key] !== now[key])
+    .sort()
 }
 
 /** The take's `join.json`, or null when it has none (or one this CLI cannot read). */
@@ -250,7 +300,12 @@ export async function recordFromFootage(
 
 /** The record a join writes beside its document. */
 export function joinRecordOf(
-  inputs: readonly { path: string; footage: string; part: JoinPart }[],
+  inputs: readonly {
+    path: string
+    footage: string
+    part: JoinPart
+    edits?: Record<string, string>
+  }[],
   ids: JoinPlan['ids'],
 ): JoinRecord {
   return {
@@ -263,6 +318,7 @@ export function joinRecordOf(
         footage: x.footage,
         media: ids[i]?.id ?? '',
         ...(Object.keys(sub).length ? { sub } : {}),
+        ...(x.edits ? { edits: x.edits } : {}),
       }
     }),
   }
@@ -435,7 +491,11 @@ export function rejoinDocs(
   prev: ProjectDoc,
   record: JoinRecord,
   inputs: readonly RejoinInput[],
-  opts: { where?: (recordPath: string) => string } = {},
+  opts: {
+    where?: (recordPath: string) => string
+    /** When the record was written, ms: read only for a record with no fingerprints. */
+    joinedAtMs?: number
+  } = {},
 ): {
   plan: JoinPlan
   report: RejoinReport
@@ -504,6 +564,7 @@ export function rejoinDocs(
     added: [],
     dropped: [],
     rerecorded: [],
+    notTaken: [],
     regrouped: false,
     shifted: [],
     notes: [],
@@ -521,6 +582,19 @@ export function rejoinDocs(
       id: was.media,
       ...(was.path && was.path !== x.path ? { moved: where(was.path) } : {}),
     })
+    // The input's own document since the last join. Its cut in the film is
+    // the film's, so a change there was not taken: said, never silent.
+    if (x.part.kind !== 'take') return
+    const fields =
+      was.edits && x.edits
+        ? editedFields(was.edits, x.edits)
+        : opts.joinedAtMs !== undefined &&
+            x.editedAtMs !== undefined &&
+            x.editedAtMs > opts.joinedAtMs
+          ? null
+          : []
+    if (fields === null || fields.length)
+      report.notTaken.push({ label: x.part.label, id: was.media, fields })
   })
 
   const doc = structuredClone(prev)
@@ -1168,6 +1242,14 @@ export function rejoinLines(r: RejoinReport): string[] {
       `dropped ${d.input} (${d.id || 'primary'}): ${d.why === 'changed' ? 'its footage changed since the join' : 'no longer an input'}; ${what} went with it`,
     )
   }
+  for (const x of r.notTaken)
+    lines.push(
+      `NOT TAKEN: ${x.label} (${x.id || 'primary'}) ${
+        x.fields
+          ? `changed since the last join (its ${x.fields.join(', ')})`
+          : 'has a doc.json written since the last join'
+      }. --keep-edits keeps the film's own cut of an input, so what changed there is not in the film: make the edit in the film's doc.json, or join with --force to take every input as it stands (the film's own edits go)`,
+    )
   if (r.regrouped)
     lines.push(
       'the inputs changed order, so the segments play in argument order again (each input’s own segments in their edited order)',

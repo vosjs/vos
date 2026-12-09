@@ -1,5 +1,12 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -11,6 +18,8 @@ import {
 import { cmdJoin } from '../join'
 import {
   JOIN_RECORD_NAME,
+  editedFields,
+  editsOf,
   matchInputs,
   rejoinLines,
   rerecordedInputs,
@@ -777,5 +786,161 @@ describe('matchInputs', () => {
     expect(r.match).toEqual([0, 1, 2, null])
     expect(r.changed).toEqual([3])
     expect(r.removed).toEqual([])
+  })
+})
+
+/**
+ * `--keep-edits` keeps the FILM's cut of an input. An edit made in the
+ * input take after the join is therefore not in the film, and a join that
+ * said nothing left a person believing it was: the done line names each
+ * such input and the fields of its doc.json that changed.
+ */
+describe('vos join --keep-edits and an input edited since the join', () => {
+  const zoomOf = (id: string, level: number) => ({
+    id,
+    in: 1,
+    out: 3,
+    level,
+    cx: 0.5,
+    cy: 0.5,
+    source: 'manual' as const,
+  })
+  const takes = async (tag: string) => ({
+    p: await writeTake(`${tag}-p`, 9000, [step(0, 'open', 2)], {
+      zoom: [zoomOf('z1', 1.5)],
+    }),
+    q: await writeTake(`${tag}-q`, 7000, [step(0, 'share', 3)], {
+      zoom: [zoomOf('z1', 1.6)],
+    }),
+  })
+
+  it('records each take input’s document in join.json, a fingerprint a field', async () => {
+    const { p, q } = await takes('rec')
+    const out = join(root, 'film-rec')
+    expect(await cmdJoin([p, q, '--out', out])).toBe(0)
+    const record = JSON.parse(
+      await readFile(join(out, JOIN_RECORD_NAME), 'utf8'),
+    ) as JoinRecord
+    for (const input of record.inputs) {
+      expect(Object.keys(input.edits ?? {})).toEqual(
+        expect.arrayContaining(['segments', 'zoom', 'frame']),
+      )
+      expect(input.edits).not.toHaveProperty('source')
+    }
+    expect(record.inputs[0].edits).toEqual(editsOf(await readDoc(p)))
+  })
+
+  it('says nothing when no input changed', async () => {
+    const { p, q } = await takes('quiet')
+    const out = join(root, 'film-quiet')
+    expect(await cmdJoin([p, q, '--out', out])).toBe(0)
+    await writeDoc(out, { ...(await readDoc(out)), still: 2 })
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    expect(done().keptEdits!.notTaken).toEqual([])
+  })
+
+  it('names the input and the fields that changed, and keeps the film’s cut', async () => {
+    const { p, q } = await takes('edit')
+    const out = join(root, 'film-edit')
+    expect(await cmdJoin([p, q, '--out', out])).toBe(0)
+    const film = await readDoc(out)
+    // The primary's zoom re-aimed and a trim made, in the INPUT take.
+    const pDoc = await readDoc(p)
+    await writeDoc(p, {
+      ...pDoc,
+      zoom: [zoomOf('z1', 2.4)],
+      segments: [{ in: 1, out: 8 }],
+    })
+    // And the second input's frame.
+    const qDoc = await readDoc(q)
+    await writeDoc(q, { ...qDoc, frame: { ...qDoc.frame, radius: 30 } })
+
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    const report = done().keptEdits!
+    expect(report.notTaken).toEqual([
+      { label: p, id: '', fields: ['segments', 'zoom'] },
+      { label: q, id: 'm1', fields: ['frame'] },
+    ])
+    // The film still holds its own cut: that is what the flag keeps.
+    const after = await readDoc(out)
+    expect(after.zoom).toEqual(film.zoom)
+    expect(after.segments).toEqual(film.segments)
+    expect(rejoinLines(report).join('\n')).toContain(
+      `NOT TAKEN: ${p} (primary) changed since the last join (its segments, zoom). --keep-edits keeps the film's own cut of an input, so what changed there is not in the film: make the edit in the film's doc.json, or join with --force`,
+    )
+
+    // Said at the join that met the change, and not again for the same one.
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    expect(done().keptEdits!.notTaken).toEqual([])
+  })
+
+  it('reads a record with no fingerprints by when the input was written', async () => {
+    const { p, q } = await takes('old')
+    const out = join(root, 'film-oldrec')
+    expect(await cmdJoin([p, q, '--out', out])).toBe(0)
+    // A join.json as an earlier vos wrote it, an hour ago.
+    const file = join(out, JOIN_RECORD_NAME)
+    const record = JSON.parse(await readFile(file, 'utf8')) as JoinRecord
+    for (const input of record.inputs) delete input.edits
+    await writeFile(file, JSON.stringify(record))
+    const anHourAgo = new Date(Date.now() - 3600_000)
+    await utimes(file, anHourAgo, anHourAgo)
+    const twoHoursAgo = new Date(Date.now() - 7200_000)
+    await utimes(join(q, 'doc.json'), twoHoursAgo, twoHoursAgo)
+    // p's doc.json is newer than the record; q's is older.
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    const report = done().keptEdits!
+    expect(report.notTaken).toEqual([{ label: p, id: '', fields: null }])
+    expect(rejoinLines(report).join('\n')).toContain(
+      `NOT TAKEN: ${p} (primary) has a doc.json written since the last join.`,
+    )
+    // The record now holds fingerprints, so the next join compares fields.
+    const next = JSON.parse(await readFile(file, 'utf8')) as JoinRecord
+    expect(next.inputs.every((x) => x.edits)).toBe(true)
+  })
+
+  it('reads the doc.json as written: a take with none is no edit, until it is given one', async () => {
+    const { p, q } = await takes('bare')
+    // q was never planned: the join gives it the planner's document, which
+    // is this CLI's and not something a person edited.
+    await rm(join(q, 'doc.json'))
+    const out = join(root, 'film-bare')
+    expect(await cmdJoin([p, q, '--out', out])).toBe(0)
+    const file = join(out, JOIN_RECORD_NAME)
+    const record = JSON.parse(await readFile(file, 'utf8')) as JoinRecord
+    expect(record.inputs[0].edits).toBeDefined()
+    expect(record.inputs[1].edits).toBeUndefined()
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    expect(done().keptEdits!.notTaken).toEqual([])
+
+    // Planned or edited since: there is a doc.json now, newer than the join.
+    const anHourAgo = new Date(Date.now() - 3600_000)
+    await utimes(file, anHourAgo, anHourAgo)
+    await writeDoc(q, { ...(await readDoc(p)), still: 1 })
+    expect(await cmdJoin([p, q, '--out', out, '--keep-edits', '--json'])).toBe(
+      0,
+    )
+    expect(done().keptEdits!.notTaken).toEqual([
+      { label: q, id: 'm1', fields: null },
+    ])
+  })
+
+  it('tells the fields that changed apart', () => {
+    const was = { zoom: 'a', segments: 'b', frame: 'c' }
+    expect(editedFields(was, was)).toEqual([])
+    expect(editedFields(was, { ...was, zoom: 'x' })).toEqual(['zoom'])
+    expect(
+      editedFields(was, { segments: 'b', frame: 'c', speed: 'n' }),
+    ).toEqual(['speed', 'zoom'])
   })
 })
