@@ -237,7 +237,8 @@ show, before anything is pushed further or handed over.
   ```json
   "mask": [
     { "selector": "nav > span", "as": "text", "text": "jane@acme.test" },
-    { "selector": ".card-number" }
+    { "selector": ".card-number" },
+    { "selector": ".avatar, .qr", "as": "fill" }
   ]
   ```
   `as: "text"` swaps the words, which reads as a product where a blur reads
@@ -248,6 +249,19 @@ show, before anything is pushed further or handed over.
   video stays true to the product, and that judgment is yours, no check
   makes it for you. Rehearse again: the list should be empty, and a mask
   that reached nothing fails the rehearsal by name.
+- **A blur still shows shapes; `as: "fill"` shows none** (`@vosjs/cli`
+  0.107 and later). How long a number is, the outline of a face, a QR
+  code, the rows of a list all read through a blur. A fill covers the
+  element with one flat colour, over anything it paints: words, a picture,
+  a canvas, a frame, a field's value. It is applied in the page like the
+  blur, so nothing under it is in the recording, the layout does not move
+  and a field keeps its value. The colour is the one behind the thing, so
+  the cover sits flush with the product and follows a theme switch;
+  `"color": "#1b1b1f"` (a hex colour, nothing else) names one when the
+  cover should read as a redaction. Reach for it when the SHAPE is the
+  secret; keep `text` for an identifier a viewer should read as a product.
+  Look at a frame afterwards: a cover the size of a card in the middle of
+  the shot is a hole in the video, and a demo account is the better fix.
 - A recording a HUMAN made (the last rung) has no mask: the scan needs the
   page. Look at the frames yourself and say what they show.
 - The list is a floor, not a verdict. It reads text: a face, a logo, a

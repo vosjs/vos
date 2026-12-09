@@ -431,8 +431,8 @@ when the ask is a release, not one video.
   spec). Coordinate steps (`x`/`y`/`drag`) are VIEWPORT pixels: a viewport
   change means scaling every coordinate; selectors survive.
 - `vos plan take` regenerates only `source:"auto"` spans; manual spans survive.
-- Take dirs: `frames/` is a deletable encode intermediate (~1GB at 2K);
-  `recording.webm` is the re-render source — keep it.
+- Take dirs: `recording.webm` is the re-render source — keep it; `frames/`
+  (~1GB at 2K) is deletable once it exists, and without it `vos encode take`.
 - A take of a local app prints `localhost/…` in the browser bar. Set
   `frame.browserBar.url` to the real address, or `frame.browserBar.showUrl`
   to `false`, in `doc.json`; it is data, so no re-record.
@@ -468,7 +468,7 @@ when the ask is a release, not one video.
   (`references/sessions.md`).
 - A real customer's account on screen: addresses, names and keys ship in
   the video. Record from a demo or seeded account, read the rehearsal's
-  `EXPOSED` list, and `mask` what is left.
+  `EXPOSED` list, and `mask` what is left (`as: "fill"` where a blur's shape tells).
 - A `mask` with `as: "text"` over product copy or a number: that is no
   longer a recording of the product.
 - Picking zooms by hand from a long proposal list (a canvas take proposes

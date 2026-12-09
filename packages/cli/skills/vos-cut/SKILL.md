@@ -188,6 +188,14 @@ Per beat, against `plan` and the recipe:
   Several takes are one `vos join`; to add, swap or reorder an input
   later, run the same join with `--keep-edits`, which keeps every trim,
   span, caption and still made since. Never rebuild the joined take.
+  `--keep-edits` keeps the FILM's cut of each input, so once takes are
+  joined the film's `doc.json` is the one to edit: a zoom or a trim
+  changed in an input take afterwards is NOT in the film. The join says
+  so (`NOT TAKEN: <input> changed since the last join (its zoom, …)`,
+  `keptEdits.notTaken` with `--json`; `@vosjs/cli` 0.107 and later; before
+  that it said nothing). Read that line: make the same edit in the film,
+  or join with `--force` to take every input as it stands, which lets the
+  film's own edits go.
 - **Text.** A caption per beat that has something to say, at a cadence (one
   every 5-10s, 2.5-4s each, never two at once), in the product's words and
   the video's intention; lower-third `y ≈ 0.82`; OUTPUT seconds; never over

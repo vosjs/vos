@@ -342,11 +342,14 @@ for the whole wait and must stay awake (above), so say how long.
 picture changed while nothing was pressed and an even pace through the
 rest, each with a frame on the sheet. Choose the windows from those.
 Before 0.95 the digest has one `idle` moment for the whole wait, and you
-make your own eyes, a contact sheet with a frame every 40 seconds:
+make your own eyes, a sheet of frames evenly across the take:
 
 ```bash
-ffmpeg -i take/recording.mp4 -vf "fps=1/40,scale=480:-1,tile=6x5" -frames:v 1 contact.png
+vos frames take --sheet=30     # 0.104 and later: stills/sheet.png, each frame's time written under it
 ```
+
+(`--sheet` alone is twelve frames. With a CLI before 0.104:
+`ffmpeg -i take/recording.mp4 -vf "fps=1/40,scale=480:-1,tile=6x5" -frames:v 1 contact.png`.)
 
 Then keep four or five windows of about 40 seconds as `segments` (the
 checklist appearing, the first files, the first picture, the last
