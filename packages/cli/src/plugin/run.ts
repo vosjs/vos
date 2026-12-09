@@ -129,7 +129,13 @@ import {
   formatDurationCap,
   hostedRecordingCap,
 } from './recordingCap'
-import { encodeRecording } from './encode'
+import {
+  encodeFailedLine,
+  encodeRecording,
+  encodeRefusal,
+  encodeState,
+  noRecordingLine,
+} from './encode'
 import { planTake } from './plan'
 import type { PlanSummary } from './plan'
 import { openingBackdrop } from './backdrops'
@@ -280,6 +286,8 @@ Take pipeline
             the same, SCRIPTED: actions.json drives the app through accessibility (a script that names "app" needs no --app). Selectors are a role and a name or identifier, button[name='Save'], textfield[id='title'], as vos look --app lists them; steps are wait, hover, click, type, press, scroll, move, drag and expect, and a page's fields and steps are refused in words. The app comes forward and the real pointer and keyboard are used: leave the machine alone until it ends. No --dry-run. Needs Accessibility too. It STOPS at the first step that misses (exit 1), so no later key lands where the script did not mean ("onSkip": "continue" goes on); a type refuses to type onto a row or a button, and may leave selector out with focus: false to type where the keyboard is. --pid <n> names one process's window (vos record --windows lists them): film a throwaway instance, never an app someone has open with real work
   vos record --app <name|bundle id> --play play.mjs [--out take] [--max-duration <s>] [--background <slug|url|none>] [--json]
             the same, PLAYED BY A PROGRAM: for what answers back (a game, a chart that moves), which a list of steps cannot play. play.mjs exports default async (play, { window }) => …, and optionally take = { app, viewport, mask, setup, teardown }. play has click, type, press, move, find, gone, sleep, now and send; click and type keep a script's rules (waited for, never onto a disabled control, never typed where keys are commands), and what the program throws ends the take (exit 1). play.step(id, fn, { zoom: false, payoff: true, caption }) names a stretch as a step of the take: zoom: false is play, watched whole, and the planner proposes nothing over it. The module is your own code and runs as you. No --dry-run, no --seconds
+  vos encode <take> [--force] [--keep-frames] [--json]
+            finishes a take whose recording was never written (an encode that failed or was stopped): the frames the take still holds become recording.webm, and nothing is recorded again. --force encodes over a recording the take already has
   vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <slug|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
   vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <url|slug>] [--set <path=value>]... [--json]
@@ -1198,6 +1206,68 @@ export async function takeBackdrop(
   return backdrop
 }
 
+/**
+ * The encode step of a recording. A failure is said with what it did NOT
+ * cost: everything recorded is on disk before the encode begins, and
+ * `vos encode` finishes it.
+ */
+async function encodeStep(
+  browser: Awaited<ReturnType<typeof launchBrowser>>,
+  outDir: string,
+  r: Pick<Reporter, 'event' | 'log'>,
+): Promise<{ bytes: number }> {
+  r.event({ event: 'phase', phase: 'encode' })
+  r.log('encoding…')
+  try {
+    return await encodeRecording(browser, outDir, (p) =>
+      r.event({ event: 'progress', phase: 'encode', fraction: p }),
+    )
+  } catch (e) {
+    throw new Error(
+      encodeFailedLine(outDir, e instanceof Error ? e.message : String(e)),
+    )
+  }
+}
+
+/**
+ * `vos encode <take>`: the recording, from the frames a take still holds.
+ * A take whose encode failed (or was interrupted) has everything but its
+ * `recording.webm`; this is that one step again, and nothing else: no page
+ * is opened, nothing is recorded, the cursor track and the script are left
+ * as they are.
+ */
+async function cmdEncode(argv: string[]): Promise<number> {
+  const { positionals, flags } = parseArgs(
+    argv,
+    new Set([...BOOLEAN_FLAGS, 'force']),
+  )
+  const dir = positionals[0]
+  if (!dir)
+    throw new UsageError('vos encode <take> [--force] [--keep-frames] [--json]')
+  const r = createReporter(flags.json === true)
+  const state = encodeState(dir)
+  const refusal = encodeRefusal(dir, state, flags.force === true)
+  if (refusal) throw new UsageError(refusal)
+  const browser = await launchBrowser()
+  try {
+    const enc = await encodeStep(browser, dir, r)
+    await releaseFrames(takePaths(dir), flags, r.log)
+    const hasDoc = existsSync(takePaths(dir).doc)
+    r.done(
+      {
+        take: dir,
+        frames: state.frames,
+        durationMs: state.durationMs,
+        recordingBytes: enc.bytes,
+      },
+      `Encoded ${dir}: ${state.frames} frames → ${(enc.bytes / 1e6).toFixed(1)} MB (${((state.durationMs ?? 0) / 1000).toFixed(1)}s)\n  Next: ${hasDoc ? `vos validate ${dir}` : `vos plan ${dir}`}`,
+    )
+    return EXIT_OK
+  } finally {
+    await browser.close()
+  }
+}
+
 /** After a verified encode: the screencast JPEGs go, unless `--keep-frames`. */
 async function releaseFrames(
   paths: TakePaths,
@@ -1592,11 +1662,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
         }),
       }),
     )
-    r.event({ event: 'phase', phase: 'encode' })
-    r.log('encoding…')
-    const enc = await encodeRecording(browser, outDir, (p) =>
-      r.event({ event: 'progress', phase: 'encode', fraction: p }),
-    )
+    const enc = await encodeStep(browser, outDir, r)
     await releaseFrames(paths, flags, r.log)
     r.event({ event: 'phase', phase: 'plan' })
     const plan = await cut.plan(backdrop)
@@ -1741,11 +1807,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
         }),
       }),
     )
-    r.event({ event: 'phase', phase: 'encode' })
-    r.log('encoding…')
-    await encodeRecording(browser, outDir, (p) =>
-      r.event({ event: 'progress', phase: 'encode', fraction: p }),
-    )
+    await encodeStep(browser, outDir, r)
     await releaseFrames(paths, flags, r.log)
     r.event({ event: 'phase', phase: 'plan' })
     const plan = await cut.plan(backdrop)
@@ -2637,7 +2699,9 @@ async function cmdOpen(argv: string[]): Promise<number> {
   const r = createReporter(flags.json === true)
   const take = await loadTake(dir) // validates it IS a take (meta.json)
   if (!existsSync(take.paths.recording)) {
-    throw new UsageError(`${dir} has no recording — re-run record`)
+    throw new UsageError(
+      noRecordingLine(dir, `${dir} has no recording — re-run record`),
+    )
   }
 
   // The studio at vos.so by default (AN1): the one line an agent is handed
@@ -3215,6 +3279,8 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdRecord(rest)
       case 'plan':
         return await cmdPlan(rest)
+      case 'encode':
+        return await cmdEncode(rest)
       case 'render':
         return await cmdRender(rest)
       case 'frames':

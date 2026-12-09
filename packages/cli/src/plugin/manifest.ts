@@ -35,6 +35,11 @@ export const manifest: PluginManifest = {
         "see a page before scripting it (signed in, like record): a screenshot + every control in view with one proposed stable selector; --app <name> does the same for a desktop app's window (macOS)",
     },
     {
+      name: 'encode',
+      summary:
+        'finish a take whose recording was never written: encode the frames it still holds into recording.webm (nothing is recorded again)',
+    },
+    {
       name: 'plan',
       summary:
         'plan zoom/cursor effects into doc.json (wand contract); --reuse re-times a previous cut onto a re-recording',

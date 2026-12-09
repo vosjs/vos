@@ -24,6 +24,7 @@ import { createInterface } from 'node:readline/promises'
 import { basename, join } from 'node:path'
 import { lowerToComposition, migrateHostedDoc } from '@vosjs/studio-core'
 import { RECORDING_NAME, loadTake, takeMediaFile, writeJson } from './take'
+import { noRecordingLine } from './encode'
 import { lintDoc } from './validateDoc'
 import { embedScript, readScript, writeScriptBeside } from './takeScript'
 import {
@@ -297,7 +298,10 @@ export async function pushTake(
   }
   if (!existsSync(take.paths.recording)) {
     throw new Error(
-      'no recording in this take — record it, or `vos pull --media` to bring it home',
+      noRecordingLine(
+        dir,
+        'no recording in this take — record it, or `vos pull --media` to bring it home',
+      ),
     )
   }
   // The files its script pastes travel with the take: read (and a file
