@@ -80,6 +80,19 @@ or `VOS_ORIGIN`.
 failed, a click landed on a disabled control, an `await` timed out or the
 take hit its cap, with `skipped[]` in the `--json` done event.
 
+- **The take stops at the first skipped step** (`@vosjs/cli` 0.109 and
+  later): a selector that never appeared, an `expect` that never held, a
+  download that never came. The last line says which and what it cost,
+  `STRICT: #5 save click: '#save' never appeared, so the take stopped
+  there and the 20 steps after it did not run`; `--json` carries
+  `stopped: { step, id, reason, cause: "skip", notRun }`; the footage up
+  to that step is in the take, which is worth a frame to see what the
+  page showed instead. It names ONE miss, because the steps after it were
+  never tried: fix that step, then run the script with `--dry-run`, which
+  always runs every step and lists every miss, and record only a script
+  that rehearses clean. Never drop `--strict` to get a take past a miss.
+  On an older CLI the take ran every remaining step, each waiting 8 s on
+  its own miss, and failed at the end.
 - A skipped selector means the flow is broken: the element wasn't there, the
   selector is unstable (nth-child chains), or the page needed more settle
   time. Fix the actions.json — never ship a take that silently skipped steps.
