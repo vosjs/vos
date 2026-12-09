@@ -65,11 +65,14 @@ describe('card-chrome scale cf (computeCardLayout mirror)', () => {
     const l = computeCardLayout(frame, video, 608, 1080)
     const cf = 608 / 1080 / (1600 / 900)
     expect(l.dy - l.cardY).toBeCloseTo(44 * cf, 6)
-    // Chrome proportion vs the card stays ≈ native: bar/videoHeight within 10%.
+    // Chrome proportion vs the card stays ≈ native. cf reads the frame's
+    // shape and not its padding, which takes more of a narrow frame's
+    // width: bar/videoHeight is within 15% at a new take's padding (13%
+    // at 90, 3% at 48).
     const native = computeCardLayout(frame, video, 1920, 1080)
     const ratioNative = (native.dy - native.cardY) / native.dh
     const ratioTall = (l.dy - l.cardY) / l.dh
-    expect(Math.abs(ratioTall - ratioNative) / ratioNative).toBeLessThan(0.1)
+    expect(Math.abs(ratioTall - ratioNative) / ratioNative).toBeLessThan(0.15)
   })
 
   it('frame WIDER than footage: cf stays 1 (card is height-limited, bar right already)', () => {

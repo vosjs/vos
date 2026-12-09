@@ -501,9 +501,9 @@ describe('the room a new take opens with', () => {
   it('is NEW_TAKE_PADDING on the base frame, and none on finished footage', () => {
     expect(BASE_FRAME_STYLE.padding).toBe(NEW_TAKE_PADDING)
     expect(DEFAULT_FRAME_STYLE.padding).toBe(NEW_TAKE_PADDING)
-    expect(NEW_TAKE_PADDING).toBe(72)
+    expect(NEW_TAKE_PADDING).toBe(90)
     expect(FOOTAGE_FRAME_STYLE.padding).toBe(0)
-    // The card at about the share of the frame the house looks give theirs.
+    // The card at five sixths of the frame, each way.
     const l = computeCardLayout(
       BASE_FRAME_STYLE,
       { width: 1920, height: 1080 },
@@ -511,7 +511,7 @@ describe('the room a new take opens with', () => {
       1080,
     )
     expect(l.cardH / 1080).toBeCloseTo(1 - (2 * NEW_TAKE_PADDING) / 1080, 6)
-    expect(l.cardW / 1920).toBeGreaterThan(0.84)
-    expect(l.cardW / 1920).toBeLessThan(0.88)
+    expect(l.cardW / 1920).toBeCloseTo(5 / 6, 6)
+    expect(l.cardH / 1080).toBeCloseTo(5 / 6, 6)
   })
 })

@@ -2316,7 +2316,7 @@ export const DEFAULT_BROWSER_BAR: BrowserBarStyle = {
 }
 
 /** The padding a new take opens with (`BASE_FRAME_STYLE`), design px. */
-export const NEW_TAKE_PADDING = 72
+export const NEW_TAKE_PADDING = 90
 
 /**
  * The frame with no backdrop: the card, its chrome and a flat ground. A
@@ -2328,8 +2328,9 @@ export const BASE_FRAME_STYLE: FrameStyle = {
   // Brand default: signal red → amber (sunset warmth; deliberately not AI-purple).
   background: 'linear-gradient(135deg, #ff5148, #ffb03a)',
   // The room a new take opens with, design px at 1080 high: the card at
-  // 87% of the frame's height, where the house looks set theirs (84 to 86%
-  // of its width). A document stores its own number.
+  // 83% of the frame's height, a little more room than the house looks
+  // give theirs (84 to 86% of the frame's width). A document stores its
+  // own number.
   padding: NEW_TAKE_PADDING,
   radius: 12,
   shadow: 0.4,

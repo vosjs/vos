@@ -802,7 +802,7 @@ describe('byte parity for a forward cut', () => {
     // 48 and `zoomTrack` left out hashed the same before and after; under
     // the magnifier at 48 the whole of it did).
     expect(hash.digest('hex')).toBe(
-      'ecbd63939d6baa204084aa4b1138ed2afd33160078e1d64ec275eb697b8c2512',
+      'ca02bf432280a7e683f4149e3d1949c564e40518235b97e94e498b48b9d31f07',
     )
   })
 })

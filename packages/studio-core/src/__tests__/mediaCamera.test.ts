@@ -339,7 +339,10 @@ describe('the camera on every media is the take’s', () => {
           }
           // The visible window the framing lint tests a click against: the
           // frame's corners mapped back into footage fractions. Read at the
-          // track's focus: the track stores it to the thousandth.
+          // track's focus: the track stores it to the thousandth, so where
+          // the focus is held at the padding line it can stand half a
+          // thousandth past the bound the window is clamped to.
+          const near = 0.0005 + 1e-9
           const win = zoomWindow(
             { ...span, cx: z[1], cy: z[2] },
             docCardLayout(doc, media),
@@ -351,10 +354,10 @@ describe('the camera on every media is the take’s', () => {
           })
           const tl = inv(0, 0)
           const br = inv(W, H)
-          expect(tl.nx).toBeCloseTo(win.x0, 3)
-          expect(tl.ny).toBeCloseTo(win.y0, 3)
-          expect(br.nx).toBeCloseTo(win.x1, 3)
-          expect(br.ny).toBeCloseTo(win.y1, 3)
+          expect(Math.abs(tl.nx - win.x0)).toBeLessThanOrEqual(near)
+          expect(Math.abs(tl.ny - win.y0)).toBeLessThanOrEqual(near)
+          expect(Math.abs(br.nx - win.x1)).toBeLessThanOrEqual(near)
+          expect(Math.abs(br.ny - win.y1)).toBeLessThanOrEqual(near)
         }
       })
     })
