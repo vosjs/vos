@@ -24,3 +24,22 @@ describe('buildEncodePage', () => {
     expect(html).not.toContain('esm.sh')
   })
 })
+
+/**
+ * A browser driven over the debugging protocol reports a request body made
+ * of bytes to its driver whole, in one message, and a driver cannot hold
+ * one past about 95 MiB: the recording of a long take killed the process
+ * that was waiting for it. A Blob body is not reported.
+ */
+describe('the encode page hands its recording over as a Blob', () => {
+  it('never puts the encoded bytes themselves in the request', () => {
+    const html = buildEncodePage(opts)
+    expect(html).toContain("body: new Blob([buf], { type: 'video/webm' })")
+    expect(html).not.toMatch(/body:\s*buf\b/)
+    expect(html).not.toMatch(/body:\s*output\.target\.buffer/)
+  })
+
+  it('still fails in words when the save is refused', () => {
+    expect(buildEncodePage(opts)).toContain("'save failed: '")
+  })
+})

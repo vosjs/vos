@@ -45,6 +45,7 @@ import {
   sceneChanges,
 } from '@vosjs/studio-core'
 import { loadTake, readJson } from './take'
+import { noRecordingLine } from './encode'
 import { startTakeServer, waitForPageDone } from './server'
 import type {
   Digest,
@@ -601,7 +602,10 @@ export async function digestTake(
   if (wantFrames) {
     if (source.kind === 'video' && !existsSync(take.paths.recording))
       throw new Error(
-        `${dir} has no recording — pull it with \`vos pull --media\` first`,
+        noRecordingLine(
+          dir,
+          `${dir} has no recording — pull it with \`vos pull --media\` first`,
+        ),
       )
     const server = await startTakeServer(dir, {
       '/digest.html': digestPageHtml(),

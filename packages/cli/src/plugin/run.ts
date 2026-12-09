@@ -129,7 +129,13 @@ import {
   formatDurationCap,
   hostedRecordingCap,
 } from './recordingCap'
-import { encodeRecording } from './encode'
+import {
+  encodeFailedLine,
+  encodeRecording,
+  encodeRefusal,
+  encodeState,
+  noRecordingLine,
+} from './encode'
 import { planTake } from './plan'
 import type { PlanSummary } from './plan'
 import { openingBackdrop } from './backdrops'
@@ -280,6 +286,8 @@ Take pipeline
             the same, SCRIPTED: actions.json drives the app through accessibility (a script that names "app" needs no --app). Selectors are a role and a name or identifier, button[name='Save'], textfield[id='title'], as vos look --app lists them; steps are wait, hover, click, type, press, scroll, move, drag and expect, and a page's fields and steps are refused in words. The app comes forward and the real pointer and keyboard are used: leave the machine alone until it ends. No --dry-run. Needs Accessibility too. It STOPS at the first step that misses (exit 1), so no later key lands where the script did not mean ("onSkip": "continue" goes on); a type refuses to type onto a row or a button, and may leave selector out with focus: false to type where the keyboard is. --pid <n> names one process's window (vos record --windows lists them): film a throwaway instance, never an app someone has open with real work
   vos record --app <name|bundle id> --play play.mjs [--out take] [--max-duration <s>] [--background <slug|url|none>] [--json]
             the same, PLAYED BY A PROGRAM: for what answers back (a game, a chart that moves), which a list of steps cannot play. play.mjs exports default async (play, { window }) => …, and optionally take = { app, viewport, mask, setup, teardown }. play has click, type, press, move, find, gone, sleep, now and send; click and type keep a script's rules (waited for, never onto a disabled control, never typed where keys are commands), and what the program throws ends the take (exit 1). play.step(id, fn, { zoom: false, payoff: true, caption }) names a stretch as a step of the take: zoom: false is play, watched whole, and the planner proposes nothing over it. The module is your own code and runs as you. No --dry-run, no --seconds
+  vos encode <take> [--force] [--keep-frames] [--json]
+            finishes a take whose recording was never written (an encode that failed or was stopped): the frames the take still holds become recording.webm, and nothing is recorded again. --force encodes over a recording the take already has
   vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <slug|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
   vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <url|slug>] [--set <path=value>]... [--json]
@@ -300,7 +308,7 @@ Take pipeline
             a take from a recording someone else made (a cloud agent's PR video, a Playwright run's video, a Loom export): the file becomes recording.<container>, meta.json from its own dimensions and duration, and a trace beside it becomes cursor.json so the planner has clicks to zoom on; without one, nothing is planned and the done event says so. Without a trace the file opens as FINISHED footage (a render from HyperFrames or Remotion, a film): no card, no browser bar, no drawn cursor, its own frame rate; --as take gives a screen demo the card
   vos join <take> <take|file.mp4>... --out <dir> [--keep-edits|--force] [--captions] [--zooms per-beat] [--mute <file>]... [--json]
             several takes (and plain video files) as ONE take, cut in argument order: the first is the primary (its frame, cursor, export and sound), each next one a media m1, m2, … with its footage copied, its spans tagged and renamed, its layers moved to where it now starts, and the sound its page played placed over its footage (m1-page-…; it stops where its footage gives way to the next input; --mute <take> leaves it out; the sound ADDED to a later input stays behind); a file opens full-bleed and its own sound plays as an audio clip (--mute <file> leaves it out). --captions lands every step's caption anchored to its step, starting as the step begins (anchor.at "start"), each ending with its clip. --zooms per-beat keeps a beat's zoom on its steps marked "zoom": true (as vos plan --zooms per-beat). The result must pass vos validate before anything is written
-            --keep-edits joins again over an edited joined take and keeps its edits: inputs are matched to their media by source file (join.json records each input's path and footage hash), a kept input keeps its id and everything on it (segments in their edited order, spans, rejections, anchored layers, its sound), the frame, export, styles and still stay, a new input is joined fresh under a new id (and only it is captioned or re-planned), a re-recorded input (changed footage at its path, or the same script at a new one) keeps its edits re-timed by its steps as vos plan --reuse does, and an input that is gone takes its edits with it, each named. A new input's segments go before the next kept input's; reordering the kept inputs regroups the segments in argument order. The first input must stay the primary. --force replaces the take instead
+            --keep-edits joins again over an edited joined take and keeps its edits: inputs are matched to their media by source file (join.json records each input's path and footage hash), a kept input keeps its id and everything on it (segments in their edited order, spans, rejections, anchored layers, its sound), the frame, export, styles and still stay, a new input is joined fresh under a new id (and only it is captioned or re-planned), a re-recorded input (changed footage at its path, or the same script at a new one) keeps its edits re-timed by its steps as vos plan --reuse does, and an input that is gone takes its edits with it, each named. A new input's segments go before the next kept input's; reordering the kept inputs regroups the segments in argument order. The first input must stay the primary. --force replaces the take instead: every file but its link (vos.json), so the next vos push adds a version to the vos it tracks, never a second vos
   vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]
             the library as an agent reads it, one line per track: slug, genre, length, tempo (a ? on an uncertain beat), vocals, loops, the sentence a person wrote. The facts are GET /api/music's
   vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top 3] [--json]
@@ -1198,6 +1206,68 @@ export async function takeBackdrop(
   return backdrop
 }
 
+/**
+ * The encode step of a recording. A failure is said with what it did NOT
+ * cost: everything recorded is on disk before the encode begins, and
+ * `vos encode` finishes it.
+ */
+async function encodeStep(
+  browser: Awaited<ReturnType<typeof launchBrowser>>,
+  outDir: string,
+  r: Pick<Reporter, 'event' | 'log'>,
+): Promise<{ bytes: number }> {
+  r.event({ event: 'phase', phase: 'encode' })
+  r.log('encoding…')
+  try {
+    return await encodeRecording(browser, outDir, (p) =>
+      r.event({ event: 'progress', phase: 'encode', fraction: p }),
+    )
+  } catch (e) {
+    throw new Error(
+      encodeFailedLine(outDir, e instanceof Error ? e.message : String(e)),
+    )
+  }
+}
+
+/**
+ * `vos encode <take>`: the recording, from the frames a take still holds.
+ * A take whose encode failed (or was interrupted) has everything but its
+ * `recording.webm`; this is that one step again, and nothing else: no page
+ * is opened, nothing is recorded, the cursor track and the script are left
+ * as they are.
+ */
+async function cmdEncode(argv: string[]): Promise<number> {
+  const { positionals, flags } = parseArgs(
+    argv,
+    new Set([...BOOLEAN_FLAGS, 'force']),
+  )
+  const dir = positionals[0]
+  if (!dir)
+    throw new UsageError('vos encode <take> [--force] [--keep-frames] [--json]')
+  const r = createReporter(flags.json === true)
+  const state = encodeState(dir)
+  const refusal = encodeRefusal(dir, state, flags.force === true)
+  if (refusal) throw new UsageError(refusal)
+  const browser = await launchBrowser()
+  try {
+    const enc = await encodeStep(browser, dir, r)
+    await releaseFrames(takePaths(dir), flags, r.log)
+    const hasDoc = existsSync(takePaths(dir).doc)
+    r.done(
+      {
+        take: dir,
+        frames: state.frames,
+        durationMs: state.durationMs,
+        recordingBytes: enc.bytes,
+      },
+      `Encoded ${dir}: ${state.frames} frames → ${(enc.bytes / 1e6).toFixed(1)} MB (${((state.durationMs ?? 0) / 1000).toFixed(1)}s)\n  Next: ${hasDoc ? `vos validate ${dir}` : `vos plan ${dir}`}`,
+    )
+    return EXIT_OK
+  } finally {
+    await browser.close()
+  }
+}
+
 /** After a verified encode: the screencast JPEGs go, unless `--keep-frames`. */
 async function releaseFrames(
   paths: TakePaths,
@@ -1592,11 +1662,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
         }),
       }),
     )
-    r.event({ event: 'phase', phase: 'encode' })
-    r.log('encoding…')
-    const enc = await encodeRecording(browser, outDir, (p) =>
-      r.event({ event: 'progress', phase: 'encode', fraction: p }),
-    )
+    const enc = await encodeStep(browser, outDir, r)
     await releaseFrames(paths, flags, r.log)
     r.event({ event: 'phase', phase: 'plan' })
     const plan = await cut.plan(backdrop)
@@ -1741,11 +1807,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
         }),
       }),
     )
-    r.event({ event: 'phase', phase: 'encode' })
-    r.log('encoding…')
-    await encodeRecording(browser, outDir, (p) =>
-      r.event({ event: 'progress', phase: 'encode', fraction: p }),
-    )
+    await encodeStep(browser, outDir, r)
     await releaseFrames(paths, flags, r.log)
     r.event({ event: 'phase', phase: 'plan' })
     const plan = await cut.plan(backdrop)
@@ -2637,7 +2699,9 @@ async function cmdOpen(argv: string[]): Promise<number> {
   const r = createReporter(flags.json === true)
   const take = await loadTake(dir) // validates it IS a take (meta.json)
   if (!existsSync(take.paths.recording)) {
-    throw new UsageError(`${dir} has no recording — re-run record`)
+    throw new UsageError(
+      noRecordingLine(dir, `${dir} has no recording — re-run record`),
+    )
   }
 
   // The studio at vos.so by default (AN1): the one line an agent is handed
@@ -3215,6 +3279,8 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdRecord(rest)
       case 'plan':
         return await cmdPlan(rest)
+      case 'encode':
+        return await cmdEncode(rest)
       case 'render':
         return await cmdRender(rest)
       case 'frames':

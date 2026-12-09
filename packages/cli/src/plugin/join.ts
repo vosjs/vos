@@ -27,7 +27,9 @@
  * `vos validate` before anything is written; `--out` is refused when it
  * exists, unless `--force` names a take directory to replace or
  * `--keep-edits` joins again over it and keeps the edits made since
- * (rejoin.ts). Every join writes `join.json`, the record a re-join matches
+ * (rejoin.ts). Either way the take's link to its hosted vos (`vos.json`)
+ * stays (`linkKeptAcrossReplace`): a join replaces a take, never the vos
+ * it is a version of. Every join writes `join.json`, the record a re-join matches
  * its inputs against.
  */
 import { existsSync, readdirSync, statSync } from 'node:fs'
@@ -86,6 +88,8 @@ import {
 } from './rejoin'
 import type { PerBeatReport } from './beats'
 import type { RejoinInput } from './rejoin'
+import { SYNC_STATE_NAME, readSyncState, writeSyncState } from './platform'
+import type { SyncState } from './platform'
 import { loadTake, writeJson } from './take'
 import { lintDoc } from './validateDoc'
 import type {
@@ -705,6 +709,38 @@ async function readPart(arg: string): Promise<JoinPart> {
   }
 }
 
+/**
+ * The link a take directory holds to its hosted vos (`vos.json`, or the
+ * `push.json` before it), as it is carried across a `--force` replace.
+ *
+ * `--force` replaces the take, not the vos it is a version of: a joined film
+ * that was pushed and is joined again is the SAME film, and a push that found
+ * no link made a second vos on the shelf with nothing to say it had. So the
+ * vos, the base version, the account and the origin stay, the way a
+ * re-record keeps them. What does not stay is the record of files brought
+ * home (`hostedMedia`): every file in the directory is written anew, and that
+ * record vouches for bytes by their path.
+ *
+ * Null for a directory that tracks nothing, or that is linked only through
+ * a fetched program's `meta.json`, which is not a take's link.
+ */
+export function linkKeptAcrossReplace(dir: string): SyncState | null {
+  if (
+    !existsSync(join(dir, SYNC_STATE_NAME)) &&
+    !existsSync(join(dir, 'push.json'))
+  )
+    return null
+  const state = readSyncState(dir)
+  if (!state) return null
+  const { hostedMedia: _files, ...kept } = state
+  return kept
+}
+
+/** What the done line says of a link kept: where a push goes, and the way out. */
+export function keptLinkLine(kept: SyncState, outArg: string): string {
+  return `${outArg} still tracks vos ${kept.vosId}: vos push ${outArg} adds a version to it (delete ${outArg}/${SYNC_STATE_NAME} to push a new vos instead)`
+}
+
 export async function cmdJoin(argv: string[]): Promise<number> {
   const { positionals, flags, multi } = parseArgs(argv, BOOLEAN_FLAGS, MULTI)
   const r = createReporter(flags.json === true)
@@ -850,6 +886,7 @@ export async function cmdJoin(argv: string[]): Promise<number> {
     c.from = found.file
   }
 
+  let kept: SyncState | null = null
   if (rejoined) {
     // In place: everything else in the take (its vos.json, a score's
     // track, renders) stays; a media that went takes its directory.
@@ -860,8 +897,13 @@ export async function cmdJoin(argv: string[]): Promise<number> {
         await rm(dir, { recursive: true, force: true })
     }
   } else {
+    // Replaced whole, except its link to the vos it is a version of: read
+    // before the directory goes and written back first, ahead of every
+    // copy, so a join that fails part-way still leaves the take linked.
+    kept = existsSync(out) ? linkKeptAcrossReplace(out) : null
     if (existsSync(out)) await rm(out, { recursive: true, force: true })
     await mkdir(out, { recursive: true })
+    if (kept) writeSyncState(out, kept)
   }
   for (const c of plan.copies) {
     const to = join(out, c.to)
@@ -964,8 +1006,9 @@ export async function cmdJoin(argv: string[]): Promise<number> {
       ...(captions ? { captions } : {}),
       ...(perBeat ? { perBeat } : {}),
       ...(rejoined ? { keptEdits: rejoined.report } : {}),
+      ...(kept ? { tracks: kept.vosId } : {}),
     },
-    `${rejoined ? 'Joined again, keeping the edits:' : 'Joined'} ${parts.length} inputs → ${out} (${length.toFixed(1)}s, ${doc.segments.length} segments)\n  ${positionals[0]} is the primary; ${plan.media.map((m) => `${m.label} → ${m.id}`).join(', ')}${rejoinText}${captionLine}${beatLine}\n  Next: vos info ${outArg}; vos frames ${outArg} --times 0,25%,50%,75%,100%; vos render ${outArg}`,
+    `${rejoined ? 'Joined again, keeping the edits:' : 'Joined'} ${parts.length} inputs → ${out} (${length.toFixed(1)}s, ${doc.segments.length} segments)\n  ${positionals[0]} is the primary; ${plan.media.map((m) => `${m.label} → ${m.id}`).join(', ')}${rejoinText}${captionLine}${beatLine}${kept ? `\n  ${keptLinkLine(kept, outArg)}` : ''}\n  Next: vos info ${outArg}; vos frames ${outArg} --times 0,25%,50%,75%,100%; vos render ${outArg}`,
   )
   return EXIT_OK
 }

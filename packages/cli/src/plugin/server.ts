@@ -1,7 +1,13 @@
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import {
+  createWriteStream,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs'
+import { rename, rm } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { MEDIA_HEAD_BYTES, sniffMediaType } from './container'
 import type { Page } from 'playwright'
@@ -174,14 +180,36 @@ export function startTakeServer(
         res.writeHead(404).end()
         return
       }
-      const chunks: Buffer[] = []
-      req.on('data', (c: Buffer) => chunks.push(c))
-      req.on('end', () => {
-        void writeFile(join(rootDir, name), Buffer.concat(chunks)).then(
+      // Streamed to a file beside its place and renamed once whole: a long
+      // take's recording is hundreds of MB and never sits in this process,
+      // and a body cut short leaves nothing under the real name (the
+      // recording a take already holds is never replaced by half of one).
+      const part = join(
+        rootDir,
+        `.${name}.${randomBytes(6).toString('hex')}.part`,
+      )
+      const file = createWriteStream(part)
+      let failed = false
+      const fail = (e: unknown) => {
+        if (failed) return
+        failed = true
+        file.destroy()
+        void rm(part, { force: true })
+        if (!res.headersSent) res.writeHead(500).end(String(e))
+      }
+      req.on('error', fail)
+      req.on('close', () => {
+        if (!req.complete) fail(new Error('the upload was cut short'))
+      })
+      file.on('error', fail)
+      file.on('finish', () => {
+        if (failed) return
+        void rename(part, join(rootDir, name)).then(
           () => res.writeHead(200).end('ok'),
-          (e) => res.writeHead(500).end(String(e)),
+          fail,
         )
       })
+      req.pipe(file)
       return
     }
     if (pages[url.pathname]) {
