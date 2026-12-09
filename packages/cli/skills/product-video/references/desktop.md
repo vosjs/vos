@@ -11,6 +11,14 @@ agent host): Screen Recording, and Accessibility for a scripted take.
 `vos doctor` has a `desktop` line with both. You do not approve a system
 prompt; you ask.
 
+**A grant applies when that app next starts.** Switched on while the app
+is running, Screen Recording does nothing until the app is quit and opened
+again, and `vos doctor` goes on reading it as not granted. If you run
+inside that app, the restart ends your session: ask for the grant and the
+restart together, say that the take is run again in the next session, and
+do not retry `vos record --app` in a loop against a grant that cannot have
+landed yet.
+
 ## What is different
 
 1. **The script presses the real app.** There is no browser to throw away
