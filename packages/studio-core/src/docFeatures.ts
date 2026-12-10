@@ -188,6 +188,24 @@ export const DOC_FEATURES: readonly DocFeature[] = [
     },
   },
   {
+    id: 'duck-under-kept-speech',
+    since: '0.62.0',
+    name: "music ducked under the take's own voice",
+    before:
+      "would play that music at its full level under the take's voice, outside a host that decodes it",
+    // Only where it is heard: a clip that ducks, on a take that keeps where
+    // its voice speaks and has not turned that voice off. No bake: the
+    // curve is the lowering's to write.
+    uses: (doc) => {
+      const rec = doc as {
+        source?: { meta?: { speech?: unknown[] } }
+        micGain?: number
+      }
+      if (!rec.source?.meta?.speech?.length || (rec.micGain ?? 1) <= 0) return 0
+      return audioOf(doc).filter((a) => a && a.duck && !isVoiceSound(a)).length
+    },
+  },
+  {
     id: 'segment-replay',
     since: '0.45.0',
     name: 'replayed footage',

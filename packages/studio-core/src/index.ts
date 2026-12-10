@@ -270,6 +270,7 @@ export {
   resolvePins,
   isLoweredRecording,
   lowerToComposition,
+  micDuckCurve,
   ratedSegments,
   spanOutputExtent,
   tiltTrackFromDoc,
@@ -637,8 +638,15 @@ export {
   zoomLane,
 } from './timeline/lanes'
 export { computePeaks } from './waveform'
-export { DEFAULT_DUCK, computeMicRms, duckCurve } from './lower/duckCurve'
-export type { DuckOptions, MicRms } from './lower/duckCurve'
+export {
+  DEFAULT_DUCK,
+  SPEECH_RATE,
+  computeMicRms,
+  duckCurve,
+  speechDuckCurve,
+  speechSpans,
+} from './lower/duckCurve'
+export type { DuckOptions, MicRms, SpeechSpan } from './lower/duckCurve'
 export {
   isVoiceSound,
   mergeDuckCurves,
