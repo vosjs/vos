@@ -318,6 +318,19 @@ export type ActionStep = (
    */
   read?: string
   /**
+   * A selector for what the camera should FRAME while this step plays,
+   * when that is not the control the step presses: the video a Play
+   * button starts, the chart a filter redraws, the preview a field fills
+   * in. The recorder measures it once the step has settled
+   * (`meta.steps[].frame`) and the planner aims the zoom it proposes over
+   * the step at it, holding the whole of it and not following the
+   * cursor. It aims a zoom and never invents one, and a subject that
+   * already fills the frame gets none. On a gesture only
+   * (ZOOM_MARK_VERBS); nothing matching after the step is said, and the
+   * zoom then keeps to what was pressed.
+   */
+  frame?: string
+  /**
    * After the gesture, wait until the page has made no DOM change and
    * painted no new frame for a beat (at most a few seconds): an app that
    * falls behind catches up before the next step. The script's top-level
@@ -713,6 +726,20 @@ export function validateActions(
     }
     if (s.payoff !== undefined && typeof s.payoff !== 'boolean')
       errors.push(`${at}: payoff must be true or false`)
+    if (s.frame !== undefined) {
+      if (typeof s.frame !== 'string' || !s.frame.trim())
+        errors.push(
+          `${at}: frame must be a selector (what the camera frames on this step)`,
+        )
+      else if (!ZOOM_MARK_VERBS.includes(s.do))
+        errors.push(
+          `${at}: frame aims the zoom on a gesture (${ZOOM_MARK_VERBS.join(', ')}); a ${s.do} has none to aim. Put it on the step that makes the moment (the click that starts it), or a hover`,
+        )
+      else if (s.zoom === false)
+        errors.push(
+          `${at}: frame aims this step's zoom and "zoom": false says it has none; keep one of them`,
+        )
+    }
     if (s.guard !== undefined) {
       if (!(STEP_GUARDS as readonly unknown[]).includes(s.guard))
         errors.push(

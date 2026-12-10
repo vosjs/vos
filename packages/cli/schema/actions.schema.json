@@ -208,6 +208,11 @@
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
               },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
+              },
               "read": {
                 "type": "string",
                 "minLength": 1,
@@ -307,6 +312,11 @@
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
               },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
+              },
               "read": {
                 "type": "string",
                 "minLength": 1,
@@ -392,6 +402,11 @@
               "zoom": {
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
+              },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
               },
               "read": {
                 "type": "string",
@@ -492,6 +507,11 @@
               "zoom": {
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
+              },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
               },
               "read": {
                 "type": "string",
@@ -680,6 +700,11 @@
               "zoom": {
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
+              },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
               },
               "read": {
                 "type": "string",
@@ -1090,6 +1115,11 @@
               "zoom": {
                 "type": "boolean",
                 "description": "the cut's camera on this step: true marks it as its beat's payoff (vos plan --zooms per-beat keeps the zoom on it and only it), false means never zoom here (the planner's proposal on it is rejected); the planner still decides level and focus"
+              },
+              "frame": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a selector for what the camera frames while this step plays, when that is not the control it presses (the video a Play button starts, the chart a filter redraws): measured once the step has settled (meta.steps[].frame), and the zoom the planner proposes over the step holds the whole of it instead of following the cursor. It aims a zoom and never invents one; a subject that already fills the frame gets none; not with \"zoom\": false"
               },
               "read": {
                 "type": "string",

@@ -147,6 +147,8 @@ export const MIN_SKIP_MS = 250
 
 /** How long a `read` waits for its element after the step settled. */
 const READ_WAIT_MS = 1500
+/** The least of a framed subject that must be on screen, CSS px a side. */
+const FRAME_MIN_PX = 8
 /** The most a step's `read` keeps: a payload, never a page. */
 const READ_MAX_CHARS = 2048
 
@@ -263,6 +265,14 @@ export interface FreezeSpan {
   ms: number
 }
 
+/** A step whose `frame` matched nothing on screen after it. */
+export interface UnframedStep {
+  step: number
+  id?: string
+  /** The selector the step named. */
+  frame: string
+}
+
 export interface RecordResult {
   events: CursorEvent[]
   frames: FrameRec[]
@@ -304,6 +314,12 @@ export interface RecordResult {
   capped: boolean
   /** Clicks pressed on a disabled target (reported; `--strict` fails on them). */
   disabled: DisabledClick[]
+  /**
+   * Steps that named a subject to frame (`frame`) where nothing was on
+   * screen under that selector once the step had settled: their zoom keeps
+   * to what was pressed.
+   */
+  unframed?: UnframedStep[]
   /** The ids of the guarded steps this take pressed, because the command named them. */
   confirmed: string[]
   /** The cuts `await` steps made (also `meta.skips`). */
@@ -955,6 +971,31 @@ async function recordTakeSteps(
       return null
     }
   }
+  /**
+   * What a step asked the camera to frame, measured where it stands once
+   * the step has settled: never scrolled into view (that would move the
+   * footage), and held to the viewport, since only what is on screen can
+   * be framed. Null when nothing is on screen there in time.
+   */
+  const frameBox = async (
+    pg: typeof page,
+    selector: string,
+  ): Promise<Rect | null> => {
+    try {
+      const loc = pg.locator(selector).first()
+      await loc.waitFor({ state: 'visible', timeout: READ_WAIT_MS })
+      const bb = await loc.boundingBox()
+      if (!bb) return null
+      const x0 = Math.max(0, bb.x)
+      const y0 = Math.max(0, bb.y)
+      const x1 = Math.min(vw, bb.x + bb.width)
+      const y1 = Math.min(vh, bb.y + bb.height)
+      if (x1 - x0 < FRAME_MIN_PX || y1 - y0 < FRAME_MIN_PX) return null
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    } catch {
+      return null
+    }
+  }
   const boxOf = async (selector: string): Promise<Rect | null> => {
     const loc = page.locator(selector).first()
     try {
@@ -1155,6 +1196,7 @@ async function recordTakeSteps(
   const stepSpans: StepSpan[] = []
   const paces: StepPace[] = []
   const disabled: DisabledClick[] = []
+  const unframed: UnframedStep[] = []
   const confirmed: string[] = []
   const skips: RecordingSkip[] = []
   const outputs: RecordingOutput[] = []
@@ -1983,6 +2025,7 @@ async function recordTakeSteps(
       id?: string
       selector?: string
       read?: string
+      frame?: string
       src?: string
       gone?: string
       until?: { selector?: string; gone?: string }
@@ -2005,6 +2048,20 @@ async function recordTakeSteps(
     const text = stepInfo.read ? await readText(page, stepInfo.read) : null
     if (stepInfo.read && text === null)
       log(`   (read ${stepInfo.read}: nothing there after the step)`)
+    // What the step asked the camera to frame, as the step left it.
+    const ranStep = skipped.length === skippedBefore
+    const subject =
+      stepInfo.frame && ranStep ? await frameBox(page, stepInfo.frame) : null
+    if (stepInfo.frame && ranStep && subject === null) {
+      unframed.push({
+        step: stepIdx,
+        ...(stepInfo.id ? { id: stepInfo.id } : {}),
+        frame: stepInfo.frame,
+      })
+      log(
+        `   (frame ${stepInfo.frame}: nothing on screen there after the step; its zoom keeps to what was pressed)`,
+      )
+    }
     stepSpans.push({
       step: stepIdx,
       ...(stepInfo.id ? { id: stepInfo.id } : {}),
@@ -2023,6 +2080,16 @@ async function recordTakeSteps(
               y: +stepRect.y.toFixed(1),
               w: +stepRect.w.toFixed(1),
               h: +stepRect.h.toFixed(1),
+            },
+          }
+        : {}),
+      ...(subject
+        ? {
+            frame: {
+              x: +subject.x.toFixed(1),
+              y: +subject.y.toFixed(1),
+              w: +subject.w.toFixed(1),
+              h: +subject.h.toFixed(1),
             },
           }
         : {}),
@@ -2198,6 +2265,7 @@ async function recordTakeSteps(
     dead,
     capped,
     disabled,
+    unframed,
     confirmed,
     skips,
     outputs,

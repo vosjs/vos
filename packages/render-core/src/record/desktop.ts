@@ -241,9 +241,14 @@ export function desktopProblems(
   actions.steps.forEach((step, i) => {
     const at = `steps[${i}]`
     const no = (what: string) => out.push(`${at}: ${what}`)
-    const fields = step as { selector?: unknown; gone?: unknown }
+    const fields = step as {
+      selector?: unknown
+      gone?: unknown
+      frame?: unknown
+    }
     named(at, fields.selector)
     named(`${at} gone`, fields.gone)
+    named(`${at} frame`, fields.frame)
     if (step.settle === true)
       no('settle reads a page’s DOM; give the step its ms')
     switch (step.do) {
@@ -1071,6 +1076,18 @@ export async function runDesktopSteps(
       if (read.ok && read.name) text = read.name
     }
     const didSkip = skipped.length > skippedBefore
+    // What the step asked the camera to frame, where it stands once the
+    // step is done, in the take's points like the step's own element.
+    let subject: Rect | undefined
+    if (step.frame !== undefined && !stopped && !didSkip) {
+      const found = await send({ do: 'locate', selector: step.frame })
+      if (found.ok && found.rect && found.rect.w > 0 && found.rect.h > 0)
+        subject = found.rect
+      else
+        log(
+          `   (frame ${step.frame}: nothing on screen there after the step; its zoom keeps to what was pressed)`,
+        )
+    }
     if (step.guard && !didSkip && !stopped && confirm.has(id ?? String(i))) {
       confirmed.push(id ?? String(i))
       extra.confirmed = true
@@ -1098,6 +1115,16 @@ export async function runDesktopSteps(
               y: +r.y.toFixed(1),
               w: +r.w.toFixed(1),
               h: +r.h.toFixed(1),
+            },
+          }
+        : {}),
+      ...(subject
+        ? {
+            frame: {
+              x: +subject.x.toFixed(1),
+              y: +subject.y.toFixed(1),
+              w: +subject.w.toFixed(1),
+              h: +subject.h.toFixed(1),
             },
           }
         : {}),

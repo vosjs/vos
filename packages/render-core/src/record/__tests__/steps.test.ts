@@ -26,6 +26,40 @@ import { splitSegmentsAtSkips } from '../plan'
 const one = (step: Record<string, unknown>) =>
   validateActions({ steps: [step] })
 
+describe('frame (what the camera frames on a step)', () => {
+  it('takes a selector on a gesture', () => {
+    expect(
+      validateActions({
+        steps: [
+          { do: 'click', selector: '#play', frame: '#video' },
+          { do: 'hover', selector: '#row', frame: '.card' },
+          { do: 'type', selector: '#name', text: 'x', frame: '#preview' },
+          { do: 'press', key: 'Enter', frame: '#result', zoom: true },
+          { do: 'drag', x: 1, y: 1, tx: 9, ty: 9, frame: '#board' },
+          { do: 'paste', text: 'hi', frame: '#editor' },
+        ],
+      }),
+    ).toEqual([])
+  })
+
+  it('refuses what is no selector, a step with no zoom to aim, and a step that says it has none', () => {
+    expect(one({ do: 'click', selector: '#a', frame: '' })).toEqual([
+      'steps[0]: frame must be a selector (what the camera frames on this step)',
+    ])
+    expect(one({ do: 'click', selector: '#a', frame: true })).toEqual([
+      'steps[0]: frame must be a selector (what the camera frames on this step)',
+    ])
+    expect(one({ do: 'wait', ms: 500, frame: '#video' })).toEqual([
+      'steps[0]: frame aims the zoom on a gesture (click, drag, type, paste, press, hover); a wait has none to aim. Put it on the step that makes the moment (the click that starts it), or a hover',
+    ])
+    expect(
+      one({ do: 'click', selector: '#a', frame: '#video', zoom: false }),
+    ).toEqual([
+      'steps[0]: frame aims this step\'s zoom and "zoom": false says it has none; keep one of them',
+    ])
+  })
+})
+
 describe('zoom', () => {
   it('takes a true or false mark on a gesture', () => {
     expect(

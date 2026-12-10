@@ -29,6 +29,7 @@ import {
   layoutOf,
   planAutoSpeed,
   planAutoZoom,
+  planView,
   projectFromArtifact,
   withBackdrop,
   migrateMotion,
@@ -208,6 +209,7 @@ function planOtherMedia(
         params: doc.zoomParams,
         steps: m.meta.steps,
         windows: m.meta.windows,
+        view: planView(doc, m.id),
       })
         .filter((z) => !manualZoom.some((x) => overlaps(z, x)))
         .filter((z) => !isRejected('zoom', z, rejected))
@@ -283,6 +285,7 @@ export async function planTake(
       params: doc.zoomParams,
       steps: doc.source.meta.steps,
       windows: doc.source.meta.windows,
+      view: planView(doc),
     })
       .filter((z) => !manualZoom.some((m) => overlaps(z, m)))
       .filter((z) => !isRejected('zoom', z, doc.rejected))
@@ -387,6 +390,7 @@ export async function planTake(
       params: doc.zoomParams,
       steps: doc.source.meta.steps,
       windows: doc.source.meta.windows,
+      view: planView(doc),
     })
       .filter((z) => !manual.some((m) => overlaps(z, m)))
       .filter((z) => !isRejected('zoom', z, doc.rejected))
@@ -434,6 +438,7 @@ export async function planTake(
       params: doc.zoomParams,
       steps: doc.source.meta.steps,
       windows: doc.source.meta.windows,
+      view: planView(doc),
     })
     doc.speed = planAutoSpeed(doc.source.cursor, {
       durationMs: doc.source.meta.durationMs,

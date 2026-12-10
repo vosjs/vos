@@ -260,6 +260,26 @@ describe('vos zoom: what', () => {
     expect(c.span.cy).toBeCloseTo(285 / 720, 4)
   })
 
+  it('frames the subject a step named, in place of the control it pressed', () => {
+    // `press` clicked the button and its script said `frame: "#video"`.
+    const doc = take()
+    doc.source.meta.steps![3] = { ...doc.source.meta.steps![3], frame: VIDEO }
+    const c = composeZoom(doc, { step: 'press' })
+    expect(c.span.id).toBe('z0')
+    expect(c.target).toBe('what step press frames')
+    expect(c.span.cx).toBeCloseTo(440 / 1280, 4)
+    expect(c.span.cy).toBeCloseTo(285 / 720, 4)
+    expect(c.span.focusMode).toBeUndefined()
+    // Named from another step too.
+    expect(composeZoom(doc, { in: 6, out: 8, on: 'press' }).target).toBe(
+      'what step press frames',
+    )
+    // Without one, the step is still its element.
+    expect(composeZoom(take(), { step: 'press' }).target).toBe(
+      'step press’s element (#btn)',
+    )
+  })
+
   it('reads a rect as fractions of the video, or as the recording’s px on --px', () => {
     const frac = composeZoom(take(), {
       in: 6,

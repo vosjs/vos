@@ -570,6 +570,15 @@ export interface StepSpan {
    * (a pin then reads the presses inside the step's window).
    */
   rect?: Rect
+  /**
+   * What the step asked the camera to FRAME (the script's `frame`
+   * selector), measured once the step had settled, in the cursor track's
+   * space and held to the recorded viewport. The planner aims the zoom it
+   * proposes over the step at this box in place of the pressed element's
+   * (a Play button's press frames the video it starts). Absent when the
+   * step named none, or when nothing matched after the step.
+   */
+  frame?: Rect
   /** The page the step left, origin and path only (never a query or a hash). */
   url?: string
   /**
