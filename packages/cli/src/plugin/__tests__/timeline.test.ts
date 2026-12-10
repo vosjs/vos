@@ -196,6 +196,42 @@ describe('vos info <take>', () => {
     expect(text).toMatch(/score +music +0\.00–15\.00 .* Theme/)
   })
 
+  it('names what stands behind the card, with nothing read from the network', () => {
+    const doc = cut()
+    const on = (frame: Record<string, unknown>) =>
+      takeTimeline(
+        { ...doc, frame: { ...doc.frame, ...frame } } as never,
+        new Map(),
+      )
+    const none = on({ background: '#101014', backgroundMedia: null })
+    expect(none.backdrop).toEqual({ kind: 'none', ground: '#101014' })
+    expect(formatTimeline(none, 'take')).toMatch(
+      /\nbackdrop: none \(the frame is on #101014\)\n/,
+    )
+    const library = on({
+      background: '#cfdcea',
+      backgroundMedia: {
+        kind: 'video',
+        key: 'https://assets.vos.so/backdrops/linen-sky/1080p.webm',
+        duration: 12,
+        dim: 0,
+      },
+    })
+    expect(library.backdrop).toMatchObject({
+      kind: 'library',
+      slug: 'linen-sky',
+    })
+    expect(formatTimeline(library, 'take')).toMatch(
+      /\nbackdrop: linen-sky \(a loop from the library; vos backdrops linen-sky says more\)\n/,
+    )
+    const own = on({
+      backgroundMedia: { kind: 'image', key: '/art/ground.png', dim: 0 },
+    })
+    expect(formatTimeline(own, 'take')).toMatch(
+      /\nbackdrop: a custom image \(art\/ground\.png\)\n/,
+    )
+  })
+
   it('says what a ducking clip goes under', () => {
     const doc = cut()
     doc.audio[0].duck = true

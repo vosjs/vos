@@ -110,6 +110,168 @@ describe('planTake', () => {
     expect(s.backdrop).toBe('none')
   })
 
+  it('--background on a take that has a doc.json is written into its frame and discards nothing', async () => {
+    const dir = await makeTake()
+    await planTake(dir, {
+      backdrop: {
+        key: 'https://example.test/backdrops/first/1080p.webm',
+        duration: 8,
+        ground: '#0f0f12',
+      },
+    })
+    const doc = await readJson<ProjectDoc>(join(dir, 'doc.json'))
+    // The maker's work: a hand-placed zoom, a layer, a scrim on the loop.
+    const manual = { ...doc.zoom[0], source: 'manual' as const, level: 3 }
+    doc.zoom = [manual]
+    doc.overlays = [
+      {
+        id: 'title',
+        kind: 'text',
+        text: 'Hello',
+        start: 1,
+        end: 3,
+        transform: { x: 0.5, y: 0.2 },
+      },
+    ] as never
+    doc.frame.backgroundMedia!.dim = 0.3
+    doc.frame.padding = 120
+    await writeJson(join(dir, 'doc.json'), doc, true)
+
+    const s = await planTake(dir, {
+      background: {
+        kind: 'library',
+        backdrop: {
+          slug: 'linen-sky',
+          title: 'Linen Sky',
+          tone: 'light',
+          key: 'https://example.test/backdrops/linen-sky/1080p.webm',
+          kind: 'video',
+          duration: 12,
+          poster: 'https://example.test/backdrops/linen-sky/poster.webp',
+          ground: '#cfdcea',
+        },
+      },
+    })
+    expect(s.fresh).toBe(false)
+    expect(s.backdrop).toBe(
+      'https://example.test/backdrops/linen-sky/1080p.webm',
+    )
+    expect(s.backdropSaid).toBe('backdrop: Linen Sky (linen-sky, light)')
+    const after = await readJson<ProjectDoc>(join(dir, 'doc.json'))
+    expect(after.frame.background).toBe('#cfdcea')
+    expect(after.frame.backgroundMedia).toEqual({
+      kind: 'video',
+      key: 'https://example.test/backdrops/linen-sky/1080p.webm',
+      duration: 12,
+      poster: 'https://example.test/backdrops/linen-sky/poster.webp',
+      dim: 0.3,
+    })
+    // The rest of the frame, the hand-placed zoom and the layer are as they were.
+    expect(after.frame.padding).toBe(120)
+    expect(after.frame.browserBar).toEqual(doc.frame.browserBar)
+    expect(after.zoom.find((z) => z.source === 'manual')).toEqual(manual)
+    expect(after.overlays).toEqual(doc.overlays)
+    expect(after.segments).toEqual(doc.segments)
+  })
+
+  it('--background none on a take that has a doc.json removes the loop and keeps the colour; with no --background the frame is left alone', async () => {
+    const dir = await makeTake()
+    await planTake(dir, {
+      backdrop: {
+        key: 'https://example.test/x.webm',
+        duration: 8,
+        ground: '#0f0f12',
+      },
+    })
+    const before = await readJson<ProjectDoc>(join(dir, 'doc.json'))
+    const same = await planTake(dir)
+    expect(same.doc.frame).toEqual(before.frame)
+    expect(same.backdropSaid).toBeUndefined()
+
+    const s = await planTake(dir, { background: { kind: 'none' } })
+    expect(s.backdrop).toBe('none')
+    expect(s.doc.frame.backgroundMedia).toBeNull()
+    expect(s.doc.frame.background).toBe('#0f0f12')
+    expect(s.backdropSaid).toBe(
+      'backdrop: none (the frame is on #0f0f12); frame.background in doc.json changes it',
+    )
+  })
+
+  it('fresh: true plans over the doc.json that is there, and none keeps the colour it had', async () => {
+    const dir = await makeTake()
+    await planTake(dir, {
+      backdrop: {
+        key: 'https://example.test/x.webm',
+        duration: 8,
+        ground: '#0f0f12',
+      },
+    })
+    const edited = await readJson<ProjectDoc>(join(dir, 'doc.json'))
+    edited.zoom = [{ ...edited.zoom[0], source: 'manual' as const, level: 4 }]
+    await writeJson(join(dir, 'doc.json'), edited, true)
+
+    const s = await planTake(dir, {
+      fresh: true,
+      backdrop: null,
+      background: { kind: 'none' },
+    })
+    expect(s.fresh).toBe(true)
+    // From nothing: the hand-placed zoom is gone, as --fresh says.
+    expect(s.zoomManual).toBe(0)
+    expect(s.doc.frame.backgroundMedia).toBeNull()
+    expect(s.doc.frame.background).toBe('#0f0f12')
+    expect(s.backdropSaid).toBe(
+      'backdrop: none (the frame is on #0f0f12), the colour the previous doc.json had; frame.background in doc.json changes it',
+    )
+
+    // With no document before it, none is the bare frame, and the line says
+    // which colour that is.
+    const bare = await planTake(await makeTake(), {
+      backdrop: null,
+      background: { kind: 'none' },
+    })
+    expect(bare.backdropSaid).toBe(
+      "backdrop: none (the frame is on linear-gradient(135deg, #ff5148, #ffb03a)), the bare frame's own colour; frame.background in doc.json changes it",
+    )
+  })
+
+  it('a new take says which backdrop it opened on, and that the library has others', async () => {
+    const house = {
+      slug: 'first-light',
+      title: 'First Light',
+      tone: 'dark' as const,
+      key: 'https://example.test/backdrops/first-light/1080p.webm',
+      duration: 12,
+      ground: '#0f0f12',
+    }
+    const s = await planTake(await makeTake(), { backdrop: house })
+    expect(s.backdropSaid).toBe(
+      'backdrop: First Light (first-light, dark), the one a new take opens on; vos backdrops lists the others',
+    )
+    // An asked one is named and nothing more.
+    const asked = await planTake(await makeTake(), {
+      backdrop: house,
+      background: { kind: 'library', backdrop: house },
+    })
+    expect(asked.backdropSaid).toBe('backdrop: First Light (first-light, dark)')
+  })
+
+  it("--background wins over a --style reference's frame", async () => {
+    const ref = await planTake(await makeTake())
+    ref.doc.frame = { ...ref.doc.frame, background: '#123456', padding: 40 }
+    const backdrop = { key: 'https://example.test/x.webm', duration: 5 }
+    const s = await planTake(await makeTake(), {
+      style: { from: 'ref', doc: ref.doc },
+      backdrop,
+      background: { kind: 'media', backdrop },
+    })
+    // The series' frame, with the backdrop that was asked for on it.
+    expect(s.doc.frame.padding).toBe(40)
+    expect(s.doc.frame.background).toBe('#123456')
+    expect(s.doc.frame.backgroundMedia?.key).toBe(backdrop.key)
+    expect(s.backdrop).toBe(backdrop.key)
+  })
+
   it('re-planning preserves manual spans and drops overlapping auto suggestions', async () => {
     const dir = await makeTake()
     await planTake(dir)

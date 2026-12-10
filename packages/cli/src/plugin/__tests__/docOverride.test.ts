@@ -107,6 +107,44 @@ describe('applyDocOverrides', () => {
     ).toBeUndefined()
   })
 
+  it('--background previews what vos backdrops --apply writes: the ground, the poster, and the dim the frame had', () => {
+    const doc = makeDoc({
+      frame: {
+        ...makeDoc().frame,
+        backgroundMedia: { kind: 'video', key: 'old', duration: 8, dim: 0.3 },
+      } as never,
+    })
+    applyDocOverrides(doc, {
+      background: 'Linen Sky',
+      // What resolveBackgroundOverride sets for a name the library holds.
+      resolved: {
+        kind: 'library',
+        backdrop: {
+          slug: 'linen-sky',
+          key: 'https://x/backdrops/linen-sky/1080p.webm',
+          kind: 'video',
+          duration: 12,
+          poster: 'https://x/backdrops/linen-sky/poster.webp',
+          ground: '#cfdcea',
+        },
+      },
+    })
+    expect(doc.frame.background).toBe('#cfdcea')
+    expect(doc.frame.backgroundMedia).toEqual({
+      kind: 'video',
+      key: 'https://x/backdrops/linen-sky/1080p.webm',
+      duration: 12,
+      poster: 'https://x/backdrops/linen-sky/poster.webp',
+      dim: 0.3,
+    })
+  })
+
+  it('--background with a bare name that was never looked up is refused, not used as an address', () => {
+    expect(() =>
+      applyDocOverrides(makeDoc(), { background: 'linen-sky' }),
+    ).toThrow(UsageError)
+  })
+
   it('--background none clears the media layer', () => {
     const doc = makeDoc({
       frame: {

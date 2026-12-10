@@ -171,6 +171,66 @@ async function drawSheetInPage(job: SheetJob): Promise<string> {
   return canvas.toDataURL('image/png')
 }
 
+/** One picture of a sheet: its bytes, what they are, and the words under it. */
+export interface SheetTile {
+  label: string
+  contentType: string
+  bytes: () => Promise<Uint8Array>
+}
+
+/**
+ * Draws tiles and their labels into one PNG, in a page of the browser the
+ * CLI already drives, and answers its bytes. The page is answered from the
+ * tiles handed in and nothing else, so it reads no network. Both sheets are
+ * drawn here: a run's stills (`writeSheet`) and the backdrop library's
+ * posters (`vos backdrops --sheet`).
+ */
+export async function drawSheet(
+  browser: Browser,
+  layout: SheetLayout,
+  head: string,
+  tiles: readonly SheetTile[],
+): Promise<Uint8Array> {
+  const context = await browser.newContext({
+    viewport: { width: 800, height: 600 },
+  })
+  try {
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      ;(globalThis as unknown as Record<string, unknown>).__name = (
+        f: unknown,
+      ) => f
+    })
+    // The page and its pictures are answered from the tiles; nothing else is.
+    await page.route(`${SHEET_ORIGIN}/**`, async (route) => {
+      const path = new URL(route.request().url()).pathname
+      const m = /^\/f\/(\d+)$/.exec(path)
+      if (path === '/')
+        return route.fulfill({
+          contentType: 'text/html',
+          body: '<!doctype html><meta charset="utf-8"><title>sheet</title>',
+        })
+      const tile = m ? tiles[Number(m[1])] : undefined
+      if (!tile) return route.fulfill({ status: 404, body: '' })
+      return route.fulfill({
+        contentType: tile.contentType,
+        body: Buffer.from(await tile.bytes()),
+      })
+    })
+    await page.goto(`${SHEET_ORIGIN}/`)
+    const dataUrl = await page.evaluate(drawSheetInPage, {
+      layout,
+      head,
+      tiles: tiles.map((t, i) => ({ src: `/f/${i}`, label: t.label })),
+      headH: HEAD,
+      labelH: LABEL,
+    })
+    return Buffer.from(dataUrl.split(',')[1] ?? '', 'base64')
+  } finally {
+    await context.close()
+  }
+}
+
 /**
  * Tiles a run's stills, in time order, into `<outDir>/sheet.png`. A zoom's
  * zoom-off twin is evidence beside its still and is not a tile.
@@ -184,54 +244,24 @@ export async function writeSheet(
   if (!frames.length)
     throw new UsageError('no stills to tile: the run wrote none')
   const layout = sheetLayout(frames.length, result.width, result.height)
-  const context = await browser.newContext({
-    viewport: { width: 800, height: 600 },
-  })
-  try {
-    const page = await context.newPage()
-    await page.addInitScript(() => {
-      ;(globalThis as unknown as Record<string, unknown>).__name = (
-        f: unknown,
-      ) => f
-    })
-    // The page and its pictures are answered from disk; nothing else is.
-    await page.route(`${SHEET_ORIGIN}/**`, async (route) => {
-      const path = new URL(route.request().url()).pathname
-      const m = /^\/f\/(\d+)\.png$/.exec(path)
-      if (path === '/')
-        return route.fulfill({
-          contentType: 'text/html',
-          body: '<!doctype html><meta charset="utf-8"><title>sheet</title>',
-        })
-      const frame = m ? frames[Number(m[1])] : undefined
-      if (!frame) return route.fulfill({ status: 404, body: '' })
-      return route.fulfill({
-        contentType: 'image/png',
-        body: await readFile(frame.file),
-      })
-    })
-    await page.goto(`${SHEET_ORIGIN}/`)
-    const dataUrl = await page.evaluate(drawSheetInPage, {
-      layout,
-      head: sheetHead(basename(take) || take, result.duration, frames.length),
-      tiles: frames.map((f, i) => ({
-        src: `/f/${i}.png`,
-        label: sheetLabel(f),
-      })),
-      headH: HEAD,
-      labelH: LABEL,
-    })
-    const file = join(result.outDir, SHEET_FILE)
-    await writeFile(file, Buffer.from(dataUrl.split(',')[1] ?? '', 'base64'))
-    return {
-      file,
-      tiles: frames.length,
-      cols: layout.cols,
-      rows: layout.rows,
-      width: layout.width,
-      height: layout.height,
-    }
-  } finally {
-    await context.close()
+  const png = await drawSheet(
+    browser,
+    layout,
+    sheetHead(basename(take) || take, result.duration, frames.length),
+    frames.map((f) => ({
+      label: sheetLabel(f),
+      contentType: 'image/png',
+      bytes: () => readFile(f.file),
+    })),
+  )
+  const file = join(result.outDir, SHEET_FILE)
+  await writeFile(file, png)
+  return {
+    file,
+    tiles: frames.length,
+    cols: layout.cols,
+    rows: layout.rows,
+    width: layout.width,
+    height: layout.height,
   }
 }

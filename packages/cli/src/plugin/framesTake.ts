@@ -30,7 +30,7 @@ import {
   applyAndValidate,
   applyDocOverrides,
   hasOverrides,
-  resolveBackdropSlug,
+  resolveBackgroundOverride,
 } from './docOverride'
 import { DIGEST_DIR } from './digestTake'
 import type { DocOverrides } from './docOverride'
@@ -436,7 +436,7 @@ export async function framesTake(
   // Product-surface overrides (--set/--frame/--background): patch + lint the doc
   // in memory (doc.json untouched) so a still can preview any presentation.
   if (opts.overrides && hasOverrides(opts.overrides)) {
-    await resolveBackdropSlug(opts.overrides)
+    await resolveBackgroundOverride(opts.overrides, dir)
     applyAndValidate(doc, opts.overrides)
   }
 

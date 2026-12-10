@@ -68,6 +68,8 @@ import {
   MULTI_FLAGS,
   loadActions,
   maxDuration,
+  backdropNote,
+  planBackdrop,
   takeBackdrop,
   takeConfirm,
 } from './run'
@@ -97,7 +99,7 @@ const BOOLEAN_FLAGS = new Set([
 ])
 
 const USAGE =
-  'vos record --app <name|bundle id> [--out take] [--seconds <n>] [--max-duration <s>] [--background <slug|url|none>] [--json]\n' +
+  'vos record --app <name|bundle id> [--out take] [--seconds <n>] [--max-duration <s>] [--background <name|url|none>] [--json]\n' +
   '       vos record --app <name> --app <name> … [--desk menubar,dock,wallpaper]   a stage: only those apps’ windows, on one display\n' +
   '       vos record --app <name> --stage …   that one app’s every window\n' +
   '       vos record --app <name> --app <name> --float …   a stage with nothing behind its windows: they stand on the backdrop\n' +
@@ -446,7 +448,7 @@ export async function cmdRecordApp(
     throw new UsageError('--seconds expects a length above 0')
 
   const outDir = resolve(strFlag(flags, 'out') ?? 'take')
-  const backdrop = await takeBackdrop(flags, r)
+  const backdrop = await takeBackdrop(flags, r, outDir)
   const cap = await maxDuration(flags, r)
 
   if (existsSync(join(outDir, 'meta.json'))) {
@@ -714,7 +716,7 @@ export async function cmdRecordApp(
     )
   }
 
-  const plan = await planTake(outDir, { backdrop })
+  const plan = await planTake(outDir, planBackdrop(backdrop))
   const said = notes.length
   if (stopped.reason === 'cap' && seconds === undefined)
     notes.push('stopped at --max-duration')
@@ -826,6 +828,7 @@ export async function cmdRecordApp(
       cursor: { events: events.length, clicks, typing },
       zooms: plan.zoomAuto,
       backdrop: plan.backdrop ?? null,
+      ...(plan.backdropSaid ? { backdropSaid: plan.backdropSaid } : {}),
       notes,
       ...(stage
         ? {
@@ -846,7 +849,7 @@ export async function cmdRecordApp(
         ? `FAILED: the take stopped at step #${run.stopped.step}: ${run.stopped.reason}${scriptLines}`
         : strict
           ? `STRICT: take recorded but incomplete: ${strict}; fix the script and record again.${scriptLines}`
-          : `Recorded ${stage ? `a stage of ${listed(stageApps)}` : targetWords(target as Exclude<typeof target, StageTarget>)} → ${outDir}/recording.mp4 (${length}s, ${stopped.frames} frames${run ? `, ${run.steps.length} steps` : played ? `, ${played.steps.length} named step${played.steps.length === 1 ? '' : 's'}` : ''})\n  ${cursorLine}${scriptLines}${playLines}\n  Next: vos digest ${outDir} — look before you cut; edit doc.json; vos open ${outDir} or vos push ${outDir}`,
+          : `Recorded ${stage ? `a stage of ${listed(stageApps)}` : targetWords(target as Exclude<typeof target, StageTarget>)} → ${outDir}/recording.mp4 (${length}s, ${stopped.frames} frames${run ? `, ${run.steps.length} steps` : played ? `, ${played.steps.length} named step${played.steps.length === 1 ? '' : 's'}` : ''})\n  ${cursorLine}${backdropNote(plan)}${scriptLines}${playLines}\n  Next: vos digest ${outDir} — look before you cut; edit doc.json; vos open ${outDir} or vos push ${outDir}`,
   )
   return run?.stopped || played?.failed
     ? EXIT_ERROR
