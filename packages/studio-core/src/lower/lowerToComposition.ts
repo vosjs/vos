@@ -113,7 +113,10 @@ import {
 import { isRecordingDoc, programDuration } from '../doc/studioDoc'
 import { clipEnvelope } from './audioEnvelope'
 import { clipGain } from './loudness'
-import { isVoiceSound, voiceDuckCurve } from './duckUnder'
+import { isVoiceSound, mergeDuckCurves, voiceDuckCurve } from './duckUnder'
+import { speechDuckCurve } from './duckCurve'
+import type { SpeechSpan } from './duckCurve'
+import type { EnvelopePoint } from './audioEnvelope'
 import { followFocusEvents } from './cursorFollow'
 import { pinPlacement, pinReferent } from './pin'
 import { layerStart, placedOverlays, resolveOverlayAnchors } from './anchor'
@@ -300,6 +303,36 @@ export function ratedSegments(doc: StudioDoc): Segment[] {
     ),
   )
   return withFreezes(pieces, freezes)
+}
+
+/** The last curve made for a document's speech: a lowering runs on every
+ * edit, and the walk is the output's length at 20 points a second. */
+const micDuckMemo = new WeakMap<
+  readonly SpeechSpan[],
+  { key: string; curve: EnvelopePoint[] }
+>()
+
+/**
+ * The duck curve under a take's OWN voice, in OUTPUT time: where the voice
+ * speaks (`source.meta.speech`, or `speech` for a host that has just
+ * measured it and holds a document that does not carry it yet), walked
+ * through the cut. A voice turned all the way down lowers nothing, as a
+ * voice clip at gain 0 lowers nothing. Empty when the take has no measured
+ * speech.
+ */
+export function micDuckCurve(
+  doc: ProjectDoc,
+  duration: number,
+  speech: readonly SpeechSpan[] | undefined = doc.source.meta.speech,
+): EnvelopePoint[] {
+  if (!speech?.length || (doc.micGain ?? 1) <= 0) return []
+  const rated = ratedSegments(doc)
+  const key = `${duration}|${JSON.stringify(rated)}`
+  const held = micDuckMemo.get(speech)
+  if (held && held.key === key) return held.curve
+  const curve = speechDuckCurve(speech, rated, duration)
+  micDuckMemo.set(speech, { key, curve })
+  return curve
 }
 
 function durationSec(doc: ProjectDoc, rated: Segment[]): number {
@@ -3822,9 +3855,18 @@ export function studioLayerData(
   // under. The curve its playing asks for is written only when something
   // ducks, so a document without both lowers byte for byte as it did.
   const ducks = (c: AudioClip) => !!c.duck && !isVoiceSound(c)
-  const voiceDuck = (layers.audio ?? []).some(ducks)
-    ? voiceDuckCurve(layers.audio, duration)
-    : []
+  const anyDucks = (layers.audio ?? []).some(ducks)
+  // Two voices can be on a take: the clips that are one, and the take's own
+  // (its mic), known by where it speaks. The music is under whichever is
+  // speaking, once.
+  const clipDuck = anyDucks ? voiceDuckCurve(layers.audio, duration) : []
+  const micDuck = anyDucks && rec ? micDuckCurve(rec, duration) : []
+  const voiceDuck =
+    clipDuck.length && micDuck.length
+      ? mergeDuckCurves(clipDuck, micDuck)
+      : clipDuck.length
+        ? clipDuck
+        : micDuck
   return {
     // Music/SFX clips with their gain envelopes baked (shared truth for the
     // preview scheduler and the export's offline mix).
@@ -3844,10 +3886,12 @@ export function studioLayerData(
         env: clipEnvelope(c).map((p) => ({ t: round(p.t), g: round(p.g) })),
       }
     }),
-    // The duck curve, as far as a document alone can say it: the music is
-    // lowered while a voice CLIP plays (`voiceDuckCurve`). The mic's half
-    // needs the recording decoded, which a sync lowering cannot do: a host
-    // that derives it (`duckCurve`) joins the two with `mergeDuckCurves`.
+    // The duck curve, from the document alone: the music is lowered while
+    // a voice CLIP plays (`voiceDuckCurve`) and while the take's own voice
+    // speaks (`micDuckCurve`, from the speech the document keeps). A take
+    // whose speech nobody has measured has no second half here: a host that
+    // decodes the voice measures it (`speechSpans`), joins its curve with
+    // `mergeDuckCurves` and writes the speech into the document it saves.
     ...(voiceDuck.length ? { duckEnv: voiceDuck } : {}),
     // Object clips: numbers resolved HERE; shapes are the drafted engine spec.
     ...(layers.objects && layers.objects.length

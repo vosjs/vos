@@ -154,11 +154,15 @@ export interface TakeTimeline {
     out: number
     /**
      * Set on a clip that ducks: what it goes under, as the lowering reads
-     * it. `clips` is how many stretches of voice clips lower it in every
-     * player and export; `mic` is the take's own voice, which lowers it
-     * only where a host decodes the recording (the studio).
+     * it. `clips` is how many stretches of voice clips lower it; `mic` is
+     * whether the take has a voice of its own that is not turned all the
+     * way down, and `speech` how many
+     * stretches of it the document keeps (`source.meta.speech`). With
+     * `speech` the take's voice lowers the clip in every player and export;
+     * a `mic` with no `speech` lowers it only where a host decodes the
+     * recording, until the studio saves the take and measures it.
      */
-    ducks?: { clips: number; mic: boolean }
+    ducks?: { clips: number; mic: boolean; speech?: number }
   }[]
   /** The kept footage's output length (speed and freezes applied). */
   footage: number
@@ -339,6 +343,9 @@ export function takeTimeline(
 
   const footage = totalDuration(rated)
   const outputEnd = docOutputDuration(doc)
+  // The take's own voice, where there is one to hear: turned all the way
+  // down it lowers nothing.
+  const heard = !!voiceKey(doc) && (doc.micGain ?? 1) > 0
   return {
     media,
     segments,
@@ -388,7 +395,10 @@ export function takeTimeline(
           ? {
               ducks: {
                 clips: voiceStretches(doc.audio, outputEnd).length,
-                mic: !!voiceKey(doc),
+                mic: heard,
+                ...(heard && doc.source.meta.speech?.length
+                  ? { speech: doc.source.meta.speech.length }
+                  : {}),
               },
             }
           : {}),
@@ -410,12 +420,24 @@ const KIND_WORD: Record<SoundKind, string> = {
 }
 
 /** What a ducking clip goes under, as `vos info` says it. */
-const duckWords = (d: { clips: number; mic: boolean }): string => {
+const duckWords = (d: {
+  clips: number
+  mic: boolean
+  speech?: number
+}): string => {
   const under = [
     ...(d.clips
       ? [`${d.clips} stretch${d.clips === 1 ? '' : 'es'} of voice clips`]
       : []),
-    ...(d.mic ? ['the mic (in the studio)'] : []),
+    ...(d.speech
+      ? [
+          `the take's own voice (${d.speech} stretch${d.speech === 1 ? '' : 'es'} of speech)`,
+        ]
+      : d.mic
+        ? [
+            'the mic in the studio only (its speech is not measured: a save from the studio measures it)',
+          ]
+        : []),
   ]
   return under.length
     ? `ducks under ${under.join(' and ')}`

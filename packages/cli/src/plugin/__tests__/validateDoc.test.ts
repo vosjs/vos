@@ -1992,3 +1992,31 @@ describe("a sound's stated kind (audio[].kind)", () => {
     )
   })
 })
+
+describe("where the take's voice speaks (source.meta.speech)", () => {
+  const SAYS =
+    'source.meta.speech must be a list of [from, to] stretches in SOURCE seconds, each with to after from. It is measured by the studio; delete it to have it measured again'
+  const problemsOf = (speech: unknown) => {
+    const doc = makeDoc()
+    ;(doc.source.meta as { speech?: unknown }).speech = speech
+    return lintDoc(doc).problems
+  }
+
+  it('takes stretches as the studio writes them, and none', () => {
+    expect(
+      problemsOf([
+        [0.5, 2],
+        [3.1, 4.25],
+      ]),
+    ).not.toContain(SAYS)
+    expect(problemsOf([])).not.toContain(SAYS)
+    expect(lintDoc(makeDoc()).problems).not.toContain(SAYS)
+  })
+
+  it('says a shape the lowering cannot read', () => {
+    expect(problemsOf([[2, 1]])).toContain(SAYS)
+    expect(problemsOf([[1, 1]])).toContain(SAYS)
+    expect(problemsOf([{ from: 1, to: 2 }])).toContain(SAYS)
+    expect(problemsOf('1-2')).toContain(SAYS)
+  })
+})

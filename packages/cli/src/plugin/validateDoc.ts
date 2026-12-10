@@ -497,6 +497,26 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
       : programConfig && isNum(programConfig.duration)
         ? programConfig.duration
         : 0
+  // Where the take's voice speaks: stretches of SOURCE seconds, each
+  // [from, to] with to after from. The lowering writes the duck curve from
+  // them, so a shape it cannot read is said here.
+  if (recording && meta.speech !== undefined) {
+    const ok =
+      Array.isArray(meta.speech) &&
+      (meta.speech as unknown[]).every(
+        (sp) =>
+          Array.isArray(sp) &&
+          sp.length === 2 &&
+          isNum(sp[0]) &&
+          isNum(sp[1]) &&
+          sp[0] >= 0 &&
+          sp[1] > sp[0],
+      )
+    if (!ok)
+      problems.push(
+        'source.meta.speech must be a list of [from, to] stretches in SOURCE seconds, each with to after from. It is measured by the studio; delete it to have it measured again',
+      )
+  }
   // The take's other media (concat): a span that names one is measured
   // against THAT media's length, never the primary's.
   const mediaLen = new Map<string, number>()

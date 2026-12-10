@@ -238,10 +238,35 @@ describe('vos info <take>', () => {
     expect(formatTimeline(t, 'take')).toMatch(
       /score +music .* Theme, ducks under 2 stretches of voice clips/,
     )
+    // A mic nobody has measured lowers it in the studio alone, and says so.
     doc.source.micKey = 'mic.webm'
+    expect(takeTimeline(doc, new Map()).audio[0].ducks).toEqual({
+      clips: 2,
+      mic: true,
+    })
     expect(formatTimeline(takeTimeline(doc, new Map()), 'take')).toMatch(
-      /ducks under 2 stretches of voice clips and the mic \(in the studio\)/,
+      /ducks under 2 stretches of voice clips and the mic in the studio only \(its speech is not measured: a save from the studio measures it\)/,
     )
+    // With its speech kept in the document, it lowers it everywhere.
+    doc.source.meta.speech = [
+      [0.5, 2],
+      [3, 4.25],
+      [6, 6.4],
+    ]
+    expect(takeTimeline(doc, new Map()).audio[0].ducks).toEqual({
+      clips: 2,
+      mic: true,
+      speech: 3,
+    })
+    expect(formatTimeline(takeTimeline(doc, new Map()), 'take')).toMatch(
+      /ducks under 2 stretches of voice clips and the take's own voice \(3 stretches of speech\)/,
+    )
+    // A voice turned off lowers nothing.
+    doc.micGain = 0
+    expect(takeTimeline(doc, new Map()).audio[0].ducks).toEqual({
+      clips: 2,
+      mic: false,
+    })
   })
 
   it('lists every place a span and a step play on a cut that replays them', () => {

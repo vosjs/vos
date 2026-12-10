@@ -173,6 +173,18 @@ export interface RecordingMeta {
    */
   hasMic?: boolean
   /**
+   * Where the take's VOICE speaks: SOURCE-second stretches `[from, to)` on
+   * a 50 ms grid, measured once from the voice's decoded file (the mic
+   * sidecar, or the recording's own track on a take with no sidecar) by
+   * whoever had the audio in reach (`speechSpans`). It is what lets a
+   * lowering with no audio write the duck curve under the voice, so a saved
+   * video lowers its music where the studio did. A fact of the file: when
+   * the voice's file is replaced, drop it and it is measured again. Absent =
+   * not measured, and nothing ducks under the take's own voice outside a
+   * host that decodes it.
+   */
+  speech?: [number, number][]
+  /**
    * Recorder start skew: wall-clock ms between the main recorder's `start()`
    * call and the mic/cam sidecar recorders' `start()` calls (positive =
    * sidecar started later), each the zero of its own file. Lets the consume
