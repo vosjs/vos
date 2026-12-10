@@ -181,11 +181,11 @@ person before recording**; an answer that does neither was not an answer.
    clip) and the product synthesizes it, say so before recording and plan
    the download; when it is not, say the video is silent and score it:
    `vos music pick <take>` ranks the library against THIS cut (its length,
-   its captions and joins as the beats, its payoff, whether a voice plays)
-   and prints the `vos score` line that places each pick, so run
-   `vos score <take> --track best` (or the pick you prefer), name the
-   runner-up in the version note, and ask the person to listen, because
-   you cannot.
+   beats, payoff and voice) and prints the `vos score` line for each pick:
+   run `vos score <take> --track best` (or your pick), name the runner-up
+   in the version note, and ask the person to listen, because you cannot.
+   The bed ducks under a voice by itself; a narration you add says
+   `"kind": "voice"`, page sound that is music `"kind": "music"` (0.112+).
 
 ## The core loop (every destination)
 

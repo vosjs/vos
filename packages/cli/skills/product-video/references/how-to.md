@@ -60,7 +60,9 @@ how-tos and the cuts a person had to redo on them.
 6. **Music lands on the result.** `vos score --track <slug> --at <result
    step id>` puts the track's swell on the payoff; a how-to with a voice
    or the product's own sound (a generated video playing) keeps the bed
-   under it (`--gain`). The downloaded output's own sound rides as a clip
+   under it (`--gain`), and the bed ducks while that sound plays
+   (`"duck": true`, which `vos score` sets; `@vosjs/cli` 0.112 and later),
+   so one bed runs the whole clip. The downloaded output's own sound rides as a clip
    through `vos join`.
 
 7. **As long as its path.** A how-to is not held to the 30 s marketing

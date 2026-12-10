@@ -237,6 +237,23 @@ Per beat, against `plan` and the recipe:
   light (an editor's timeline is), and judge every caption at its own
   instant. One caption per film is too sparse for a film that explains a
   flow; zero is right only when the recipe or the ask says no text.
+- **Sound.** `vos info <take>` lists every sound with what it is: `music`,
+  `effect`, `voice`, `page` (what the recorded page played) or `unnamed`.
+  A clip you add SAYS its kind (`"kind": "music" | "effect" | "voice"`,
+  `@vosjs/cli` 0.111 and later): a narration is `"kind": "voice"` at
+  `"gain": 1`, a sting is `"effect"`, and `vos score` writes `music`
+  itself. An unnamed clip is read from its shape, so a voice-over as long
+  as the video is taken for the music and the studio's `Use` replaces it.
+  Music under a voice is ONE clip with `"duck": true` (0.112 and later):
+  it plays at a quarter of its level while a voice clip or the page's own
+  sound plays and comes back after, in every player and export. Never cut
+  the music in two to lower a piece by hand. Page sound that is not a
+  voice says so (`"kind": "music"` or `"effect"`) and lowers nothing.
+  `vos info` says what each ducking clip goes under; when it says the
+  take's mic is not measured, the music goes under that voice only once
+  the person saves the take in the studio (which writes
+  `source.meta.speech`, 0.113 and later; never write it by hand), so
+  tell them.
 - **A how-to** (one flow to one result, for a docs page or a changelog)
   has a grammar of its own: one caption per STEP, in the product's own
   words for the control as a verb phrase ("Open Apps", "Press Generate"),
