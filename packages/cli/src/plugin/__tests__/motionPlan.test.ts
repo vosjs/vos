@@ -493,10 +493,11 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     })
   })
 
-  it('never puts two beat captions on screen at once: one that cannot be read before the next is dropped and said', () => {
+  it('never puts two beat captions on screen at once: one the next follows too soon begins earlier, is read, and is said', () => {
     // Steps 1 (0.9 to 3.5), 2 (3.5 to 4.2) and 3 (4.2 to 7). Step 2's click
     // is over in 0.7 s and step 3's caption follows it then: too soon to
-    // read "Open it", so it is dropped and said.
+    // read "Open it" (2 s), so it begins 1.4 s ahead of its step, and step
+    // 1's caption gives way to it by beginning sooner in turn.
     const p = proposeMotion(doc(), {
       words: { brand: 'vosso' },
       launch: { music: 'none' },
@@ -510,18 +511,29 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     const caps = (p.doc.overlays ?? []).filter((o) =>
       o.id.startsWith('caption-'),
     )
-    expect(caps.map((c) => c.id)).toEqual(['caption-1', 'caption-3'])
-    // Each lands as its step begins and leaves as it ends.
-    expect(caps[0].start).toBeCloseTo(0.9, 3)
-    expect(caps[0].duration).toBeCloseTo(2.6, 3)
-    expect(caps[1].start).toBeCloseTo(4.2, 3)
-    expect(caps[1].duration).toBeCloseTo(2.8, 3)
-    expect(p.skipped).toContainEqual(
+    expect(caps.map((c) => c.id)).toEqual([
+      'caption-1',
+      'caption-2',
+      'caption-3',
+    ])
+    expect(caps.map((c) => [c.start, c.duration])).toEqual([
+      [0, 2],
+      [2.1, 2],
+      [4.2, 2.8],
+    ])
+    // Nothing dropped; the two that begin early are named with the fix.
+    expect(p.skipped.filter((s) => s.startsWith('caption for'))).toEqual([])
+    expect(p.led).toHaveLength(2)
+    expect(p.led).toContainEqual(
       expect.stringMatching(
-        /^caption for step 2: the next caption starts 0\.70s after it/,
+        /^the caption for step 2 begins 1\.40s before its step so it can be read \(2\.00s\) before the next caption; to let it begin with the step, give the step more time \(its ms, then record again\)/,
       ),
     )
-    expect(lintDoc(p.doc).problems).toEqual([])
+    const lint = lintDoc(p.doc)
+    expect(lint.problems).toEqual([])
+    expect(lint.warnings.filter((w) => /to be read|same time/.test(w))).toEqual(
+      [],
+    )
   })
 
   it('says why, for every caption it cannot place: no step, a skipped step, a step the cut leaves out', () => {
@@ -582,8 +594,8 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
       captions: [{ step: 2, caption: 'Open the panel that lists every key' }],
       catalog,
     }).doc.overlays!.find((o) => o.id === 'caption-2')!
-    // 0.3 s of step, 35 characters: 35 / 17 = 2.06 s.
-    expect(short.duration).toBeCloseTo(35 / 17, 2)
+    // 0.3 s of step, seven words: 0.6 + 7 x 0.3 = 2.7 s.
+    expect(short.duration).toBeCloseTo(2.7, 3)
   })
 
   it('a beat caption late in the footage leaves before the end card arrives', () => {
@@ -597,22 +609,47 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
       launch: { music: 'none' },
       captions: [
         { step: 4, caption: 'Almost there' },
-        { step: 5, caption: 'Too late to read' },
+        { step: 5, caption: 'Almost too late' },
       ],
       catalog,
     })
     const late = p.doc.overlays!.find((o) => o.id === 'caption-4')!
-    // Its step runs 31.5 to 32 s: the caption stays the 1.2 s its words
-    // take, and is gone long before the end card's words (34.35 s).
-    expect(late.start).toBeCloseTo(31.5, 3)
-    expect((late.start ?? 0) + late.duration).toBeCloseTo(32.7, 3)
-    expect(p.doc.overlays!.some((o) => o.id === 'caption-5')).toBe(false)
-    expect(p.skipped).toContainEqual(
+    const last = p.doc.overlays!.find((o) => o.id === 'caption-5')!
+    // Step 5 begins 0.9 s before the footage ends (34 s): its caption
+    // begins 1.1 s sooner so it is read by then, never over the end card's
+    // words (34.35 s), and step 4's gives way to it.
+    expect(last.start).toBeCloseTo(32, 3)
+    expect((last.start ?? 0) + last.duration).toBeCloseTo(34, 3)
+    expect(late.start).toBeCloseTo(29.9, 3)
+    expect((late.start ?? 0) + late.duration).toBeCloseTo(31.9, 3)
+    expect(p.led).toContainEqual(
       expect.stringMatching(
-        /^caption for step 5: it plays in the last 0\.90s of its clip/,
+        /^the caption for step 5 begins 1\.10s before its step so it can be read \(2\.00s\) before its clip ends/,
       ),
     )
     expect(lintDoc(p.doc).problems).toEqual([])
+    // A caption that would be gone as its step begins is still dropped,
+    // with the time it needs and the time it has.
+    const tight = doc()
+    tight.source.meta.steps!.push({
+      step: 4,
+      id: 'last',
+      do: 'click',
+      tStart: 33.9,
+      tEnd: 34,
+    })
+    const dropped = proposeMotion(tight, {
+      words: { headline: 'Ship it', brand: 'vosso' },
+      launch: { music: 'none' },
+      captions: [{ step: 4, caption: 'Too late to read' }],
+      catalog,
+    })
+    expect(dropped.doc.overlays!.some((o) => o.id === 'caption-4')).toBe(false)
+    expect(dropped.skipped).toContainEqual(
+      expect.stringMatching(
+        /^caption for step 4: it needs 2\.00s to be read \(4 words\) and has 0\.10s before its clip ends, so it would be gone as its step begins; 1\.90s more after its step \(a wait step\), then a new recording, gives it room$/,
+      ),
+    )
   })
 
   it('pickTrack and clickTimes', () => {

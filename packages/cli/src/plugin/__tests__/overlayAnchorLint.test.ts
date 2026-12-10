@@ -175,6 +175,7 @@ describe('validate: anchored captions', () => {
         preset: 'caption',
         anchor: { step: 'save' },
         text: '{elapsed} later',
+        duration: 2,
       }),
     ]
     const none = lintDoc(doc)
@@ -212,6 +213,7 @@ describe('validate: anchored captions', () => {
     const { start: _a, ...placed } = text('a', 0, {
       preset: 'caption',
       anchor: { step: 'save', offset: 0.2 },
+      duration: 2,
     })
     const { start: _b, ...lost } = text('b', 0, {
       preset: 'caption',
@@ -239,5 +241,59 @@ describe('validate: anchored captions', () => {
     ).toEqual([
       'overlays[0].anchor: names step "open", but a program document has no recorder steps, and the layer has no start to fall back to; give it a start',
     ])
+  })
+})
+
+describe('validate: a caption is on screen long enough to be read', () => {
+  const said = (doc: ProjectDoc) =>
+    lintDoc(doc).warnings.filter((w) => w.includes('to be read'))
+
+  it('names a caption up for less than its words take, with both times', () => {
+    const doc = takeA()
+    doc.overlays = [
+      text('quick', 1, {
+        preset: 'caption',
+        text: 'Open the panel that lists every key',
+        duration: 1.5,
+      }),
+      text('floor', 5, { preset: 'caption', text: 'Saved', duration: 1.2 }),
+    ]
+    expect(said(doc)).toEqual([
+      'overlays[0] (quick): “Open the panel that lists every key” is on screen 1.50s and its 7 words need 2.70s to be read (about three words a second, never under 2 s); give it the time (its duration, or an earlier start: a negative anchor.offset) or use fewer words',
+      'overlays[1] (floor): “Saved” is on screen 1.20s and its 1 word needs 2.00s to be read (about three words a second, never under 2 s); give it the time (its duration, or an earlier start: a negative anchor.offset) or use fewer words',
+    ])
+  })
+
+  it('says nothing of a caption that has its time, nor of a layer that is no caption', () => {
+    const doc = takeA()
+    doc.overlays = [
+      text('read', 1, {
+        preset: 'caption',
+        text: 'Open the panel that lists every key',
+        duration: 2.7,
+      }),
+      text('label', 5, { preset: 'label', text: 'v2', duration: 0.5 }),
+    ]
+    expect(said(doc)).toEqual([])
+  })
+
+  it('counts the time it is on screen where it plays: an anchor resolved, and never past the footage', () => {
+    const doc = takeA()
+    doc.overlays = [
+      // Anchored to `save` (6 s) with a 1.5 s lead: 4.5 to 6.5 s, read.
+      text('led', 0, {
+        preset: 'caption',
+        text: 'Save it',
+        anchor: { step: 'save', at: 'start', offset: -1.5 },
+        duration: 2,
+      }),
+      // 9 s of a 10 s take: one second on screen, whatever its duration.
+      text('tail', 9, { preset: 'caption', text: 'All done', duration: 3 }),
+    ]
+    const warnings = said(doc)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatch(
+      /^overlays\[1\] \(tail\): “All done” is on screen 1\.00s and its 2 words need 2\.00s/,
+    )
   })
 })

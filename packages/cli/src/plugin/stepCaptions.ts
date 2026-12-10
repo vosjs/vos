@@ -22,7 +22,7 @@ import {
   segmentOutputExtents,
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
-import { CAPTION_MAX, CAPTION_MIN, fitCaptions, heldLine } from './captionFit'
+import { CAPTION_MAX, fitCaptions, heldLine, ledLine } from './captionFit'
 import { CAPTION_ID_PREFIX, houseCaption } from './motionPlan'
 import { scriptStepOf } from './scriptStep'
 import type {
@@ -50,6 +50,11 @@ export interface StepCaptionReport {
   skipped: string[]
   /** Landed captions kept past their step to be read, in words. */
   held: string[]
+  /**
+   * Landed captions that begin before their step, in words: there was not
+   * the time to read them between the step and what follows it.
+   */
+  led: string[]
   /** The media (`''` = the primary) that have steps and not one caption among them. */
   uncaptioned: string[]
   /**
@@ -163,6 +168,7 @@ export function landStepCaptions(
     landed: [],
     skipped: [],
     held: [],
+    led: [],
     uncaptioned: [],
     raised: [],
   }
@@ -184,7 +190,10 @@ export function landStepCaptions(
       : [{ in: 0, out: doc.source.meta.durationMs / 1000 }]
   ) as { media?: string }[]
   const extents = segmentOutputExtents(doc)
-  const clipEnd = (start: number, media: string): number => {
+  const clipOf = (
+    start: number,
+    media: string,
+  ): { start: number; end: number } => {
     for (let i = 0; i < extents.length; i++) {
       const e = extents[i]
       if (
@@ -192,11 +201,11 @@ export function landStepCaptions(
         start >= e.start - 1e-6 &&
         start < e.end - 1e-6
       )
-        return e.end
+        return { start: e.start, end: e.end }
     }
-    return footageEnd
+    return { start: 0, end: footageEnd }
   }
-  const ends = new Map<OverlayClip, number>()
+  const clips = new Map<OverlayClip, { start: number; end: number }>()
   const labels = new Map<OverlayClip, string>()
   const untils = new Map<OverlayClip, number>()
   /** Does a caption the run keeps already speak for this step? */
@@ -239,11 +248,7 @@ export function landStepCaptions(
         report.skipped.push(`${label}: the cut leaves it out`)
         continue
       }
-      const end = clipEnd(placed.start, media)
-      if (placed.start >= end - CAPTION_MIN) {
-        report.skipped.push(`${label}: it plays in the last second of its clip`)
-        continue
-      }
+      const clipSpan = clipOf(placed.start, media)
       const base = `step-${media ? `${media}-` : ''}${safeId(ref)}`
       let id = base
       for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
@@ -261,7 +266,7 @@ export function landStepCaptions(
         clip.transform = { ...clip.transform, y: CAPTION_TOP_Y }
         if (!report.raised.includes(media)) report.raised.push(media)
       }
-      ends.set(clip, end)
+      clips.set(clip, clipSpan)
       // Where the step ends in the cut: the caption leaves with it.
       const stepEnd = resolveAnchor(doc, { ...anchor, at: 'end' }, rated)
       if (stepEnd.start !== null) untils.set(clip, stepEnd.start)
@@ -278,11 +283,12 @@ export function landStepCaptions(
   }
   // In playing order, each caption leaves when its step ends (or once its
   // words are read), gives way to the next one and ends with the clip it
-  // starts in; one that cannot be read before the next is dropped and said,
-  // never left on screen beside it.
+  // starts in; one with too little room after its step begins sooner, and
+  // only one that cannot be read even so is dropped and said.
   const fit = fitCaptions(fresh, (c) => ({
     start: c.start,
-    end: ends.get(c) ?? footageEnd,
+    end: clips.get(c)?.end ?? footageEnd,
+    from: clips.get(c)?.start ?? 0,
     ...(untils.has(c) ? { until: untils.get(c) } : {}),
     ...(c.kind === 'text' ? { text: overlayPlainText(c) } : {}),
   }))
@@ -293,10 +299,22 @@ export function landStepCaptions(
   report.raised = report.raised.filter((m) =>
     report.landed.some((l) => mediaKey(l.media) === m),
   )
-  for (const k of fit.kept)
-    if (k.held)
-      report.held.push(heldLine(labels.get(k.item) ?? k.item.id, k.held))
-  const landedClips = fit.kept.map(({ item, duration }) => {
+  for (const k of fit.kept) {
+    const label = labels.get(k.item) ?? k.item.id
+    if (k.held) report.held.push(heldLine(label, k.held, k.need))
+    if (k.lead && k.before)
+      report.led.push(ledLine(label, k.lead, k.need, k.before))
+  }
+  const landedClips = fit.kept.map(({ item, start, duration }) => {
+    // One that begins before its step stays anchored to it: the anchor's
+    // offset is the lead, so a re-cut moves the caption with its step.
+    const lead = +(item.start - start).toFixed(3)
+    if (lead > 0 && item.anchor) {
+      item.anchor = { ...item.anchor, offset: -lead }
+      item.start = start
+      const landed = report.landed.find((l) => l.id === item.id)
+      if (landed) landed.start = start
+    }
     item.duration = duration
     return item
   })

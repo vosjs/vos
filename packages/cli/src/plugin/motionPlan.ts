@@ -37,7 +37,7 @@ import {
   spanOutputExtent,
 } from '@vosjs/studio-core'
 import { rankBeds, trackBySlug } from '@vosjs/shared/music'
-import { fitCaptions, heldLine } from './captionFit'
+import { fitCaptions, heldLine, ledLine } from './captionFit'
 import type { BedTrack, FilmSummary, RankedBed } from '@vosjs/shared/music'
 import { STEP_SETTLE_SECONDS, stepOutputTime } from './moments'
 import type {
@@ -136,6 +136,8 @@ export interface MotionProposals {
   skipped: string[]
   /** Captions kept past their step to be read, in words, with the room they need. */
   held: string[]
+  /** Captions that begin before their step so they can be read, in words. */
+  led: string[]
 }
 
 const off = (v: string | undefined) =>
@@ -396,6 +398,7 @@ export function proposeMotion(
   const notes: string[] = []
   const skipped: string[] = []
   const held: string[] = []
+  const led: string[] = []
   const footage = outputLength(doc)
   const range: [number, number] = [0, footage]
 
@@ -618,17 +621,17 @@ export function proposeMotion(
     )
     for (const { item, why } of fit.dropped)
       skipped.push(`caption for step ${item.caption.step}: ${why}`)
-    for (const k of fit.kept)
-      if (k.held)
-        held.push(
-          heldLine(`the caption for step ${k.item.caption.step}`, k.held),
-        )
-    for (const { item, duration } of fit.kept)
+    for (const k of fit.kept) {
+      const label = `the caption for step ${k.item.caption.step}`
+      if (k.held) held.push(heldLine(label, k.held, k.need))
+      if (k.lead && k.before) led.push(ledLine(label, k.lead, k.need, k.before))
+    }
+    for (const { item, start, duration } of fit.kept)
       captionClips.push(
         houseCaption(
           `${CAPTION_ID_PREFIX}${item.caption.step}`,
           item.caption.caption,
-          item.t,
+          start,
           duration,
         ),
       )
@@ -708,7 +711,7 @@ export function proposeMotion(
   }
   doc.audio = clips
 
-  return { doc, notes, skipped, held }
+  return { doc, notes, skipped, held, led }
 }
 
 /**

@@ -62,6 +62,8 @@ import {
   marksEmphasis,
   migrateTextClip,
   plainText,
+  textReadingSeconds,
+  wordCount,
   resolveOverlayStyle,
   snapRunWeight,
   RUN_STYLE_KEYS,
@@ -1548,6 +1550,30 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
         start: playsAt,
         end: playsAt + o.duration,
       })
+    }
+    // A caption is on screen long enough to be read: the one rule the
+    // planners land captions by and the studio's check reads them against.
+    if (
+      o.kind === 'text' &&
+      o.preset === 'caption' &&
+      isNum(playsAt) &&
+      isNum(o.duration) &&
+      o.duration > 0 &&
+      (typeof o.text === 'string' || Array.isArray(o.text))
+    ) {
+      const words = plainText(o.text as RichText)
+      const count = wordCount(words)
+      const shown =
+        footageEnd !== null && footageEnd > playsAt
+          ? Math.min(playsAt + o.duration, footageEnd) - playsAt
+          : o.duration
+      const need = textReadingSeconds(words)
+      if (count > 0 && shown + 0.05 < need) {
+        const flat = words.replace(/\s+/g, ' ').trim()
+        warnings.push(
+          `${name}${typeof o.id === 'string' ? ` (${o.id})` : ''}: “${flat.length > 36 ? `${flat.slice(0, 35)}…` : flat}” is on screen ${shown.toFixed(2)}s and its ${count} ${count === 1 ? 'word needs' : 'words need'} ${need.toFixed(2)}s to be read (about three words a second, never under 2 s); give it the time (its duration, or an earlier start: a negative anchor.offset) or use fewer words`,
+        )
+      }
     }
     if (
       o.kind !== 'text' &&

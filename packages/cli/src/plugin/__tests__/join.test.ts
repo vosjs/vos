@@ -484,9 +484,10 @@ describe('vos join: a file’s own sound, captions per clip', () => {
     60_000,
   )
 
-  it('ends a caption with its clip, and names an input with no caption', async () => {
+  it('ends a caption with its clip, read in full, and names an input with no caption', async () => {
     // A's last step begins at 8.5 s of its 10 s: 1.5 s of room, less than
-    // its words take to read (2.4 s), so the clip's end is what ends it.
+    // its nine words take to read (3.3 s). It still ends with its clip, so
+    // it begins 1.8 s before its step, and stays anchored to it.
     const doc = takeA()
     doc.source.meta.steps = [
       ...doc.source.meta.steps!,
@@ -511,6 +512,11 @@ describe('vos join: a file’s own sound, captions per clip', () => {
       expect(doneOf(writes).notes).toContainEqual(
         `no step in ${b} carries a caption`,
       )
+      expect(doneOf(writes).notes).toContainEqual(
+        expect.stringMatching(
+          /^step "wrap" begins 1\.80s before its step so it can be read \(3\.30s\) before its clip ends/,
+        ),
+      )
     } finally {
       stdout.mockImplementation(() => true)
     }
@@ -518,8 +524,14 @@ describe('vos join: a file’s own sound, captions per clip', () => {
       await readFile(join(out, 'doc.json'), 'utf8'),
     ) as ProjectDoc
     const wrap = joined.overlays!.find((o) => o.id === 'step-wrap')!
-    expect(wrap.start).toBe(8.5)
-    expect(wrap.duration).toBe(1.5)
+    expect(wrap.start).toBe(6.7)
+    expect(wrap.duration).toBe(3.3)
+    expect(wrap.anchor).toEqual({ step: 'wrap', at: 'start', offset: -1.8 })
+    // Where it plays is where its anchor puts it: `vos validate` has
+    // nothing to say about how long it is up, or about it and its neighbour.
+    expect(
+      lintDoc(joined).warnings.filter((w) => /to be read|same time/.test(w)),
+    ).toEqual([])
     // Nothing of A's outlives A's clip, which ends at 10 s.
     for (const o of joined.overlays!.filter((o) => o.from === 'steps'))
       expect(o.start! + o.duration).toBeLessThanOrEqual(10 + 1e-9)
