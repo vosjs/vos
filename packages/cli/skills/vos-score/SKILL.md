@@ -171,6 +171,7 @@ file):
     {
       "id": "score",
       "key": "score.mp3",
+      "kind": "music",
       "name": "<title>, composed for this film",
       "start": 0, "in": 0, "out": 58.0645, "duration": 58.0645,
       "gain": 0.95, "fadeIn": 0, "fadeOut": 2.2
@@ -182,8 +183,16 @@ file):
 
 `start: 0` and `in: 0` keep beat 1 on frame 0; `out` and `duration` are the
 program's length. No fade in (it would soften the first downbeat); a fade out
-about one bar long under the ring-out. If the program already has a
+about one bar long under the ring-out. `"kind": "music"` says what the track
+is (`@vosjs/cli` 0.111 and later), so the studio lists it as the film's
+music and `vos info` prints it as one. If the program already has a
 `doc.json`, keep its other fields and replace the old track in `audio`.
+
+When the film has a voice (a narration clip with `"kind": "voice"`), add
+`"duck": true` to the score (0.112 and later): it plays at a quarter of its
+level under the voice and comes back after, in every player and export. One
+track is enough; never split the score to lower a piece by hand, and never
+bake the dip into the WAV, which would fix it to one cut of the narration.
 
 ```bash
 npx vos render config.json preview.mp4 --width 640 --height 360   # mixes doc.json's audio
