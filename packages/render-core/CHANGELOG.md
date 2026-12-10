@@ -1,5 +1,12 @@
 # @vosjs/render-core
 
+## 0.21.3
+
+### Patch Changes
+
+- Updated dependencies [7476f04]
+  - @vosjs/studio-core@0.62.0
+
 ## 0.21.2
 
 ### Patch Changes
