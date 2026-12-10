@@ -891,6 +891,7 @@ export async function cmdJoin(argv: string[]): Promise<number> {
   if (withCaptions) {
     captions = landStepCaptions(plan.doc, plan.actions, { only })
     for (const line of captions.held) plan.notes.push(line)
+    for (const line of captions.led) plan.notes.push(line)
     if (captions.raised.length) plan.notes.push(raisedLine(captions))
     for (const k of captions.uncaptioned)
       plan.notes.push(

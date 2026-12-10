@@ -10,6 +10,14 @@
  */
 export * from './types'
 export {
+  READ_FIND_SECONDS,
+  READ_MIN_SECONDS,
+  READ_SECONDS_PER_WORD,
+  readingSeconds,
+  textReadingSeconds,
+  wordCount,
+} from './reading'
+export {
   CALLOUT_DEFAULT_BODY_PX,
   CALLOUT_SHAPES,
   CALLOUT_TYPE_RATIO,

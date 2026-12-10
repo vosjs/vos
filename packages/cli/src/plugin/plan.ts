@@ -66,7 +66,12 @@ export interface PlanSummary {
   /** The layout the reference carried and what the copy left alone. */
   layout?: LayoutParts & { notes: string[] }
   /** The motion proposed onto the document, and what could not be. */
-  motion?: { notes: string[]; skipped: string[]; held: string[] }
+  motion?: {
+    notes: string[]
+    skipped: string[]
+    held: string[]
+    led: string[]
+  }
   /** `--reuse`: what the re-anchor did and what it could not. */
   reuse?: ReuseReport & { from: string }
 }
@@ -461,6 +466,7 @@ export async function planTake(
       notes: proposed.notes,
       skipped: proposed.skipped,
       held: proposed.held,
+      led: proposed.led,
     }
   }
 

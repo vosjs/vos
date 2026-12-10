@@ -2071,6 +2071,7 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
     ? `\n  ${captions.landed.length}${captions.skipped.length ? ` of ${captions.landed.length + captions.skipped.length}` : ''} step caption${captions.landed.length + captions.skipped.length === 1 ? '' : 's'} anchored to their steps` +
       captionsNotLanded(captions) +
       (captions.held.length ? `\n  ${captions.held.join('\n  ')}` : '') +
+      (captions.led.length ? `\n  ${captions.led.join('\n  ')}` : '') +
       (captions.raised.length ? `\n  ${raisedLine(captions)}` : '') +
       (captions.uncaptioned.length
         ? `\n  no step in ${captions.uncaptioned.length === 1 && captions.uncaptioned[0] === '' ? 'this take' : captions.uncaptioned.map((m) => (m ? `media ${m}` : 'the primary')).join(', ')} carries a caption`
@@ -2094,7 +2095,8 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
         one: 'thing NOT proposed',
         many: 'things NOT proposed',
       }) +
-      (s.motion.held.length ? `\n  ${s.motion.held.join('\n  ')}` : '')
+      (s.motion.held.length ? `\n  ${s.motion.held.join('\n  ')}` : '') +
+      (s.motion.led.length ? `\n  ${s.motion.led.join('\n  ')}` : '')
     : ''
   const reuseLines = s.reuse
     ? `\n  reused ${s.reuse.from}: ${s.reuse.anchored} anchored + ${s.reuse.mapped} mapped span(s)` +
