@@ -510,11 +510,21 @@ export const STUDIO_FRAME = `(ctx, content, dt) => {
           .then(function () { pend.delete(cc.key) })
       })(clips[di])
     }
-    // Duck multiplier curve (output-time points, merged in by useComposition).
+    // Duck multiplier curve (output-time points): the lowering's own, for a
+    // voice that is a clip, joined by a host to the mic's where it has one.
     var dEnv = d.duckEnv || []
-    // Cheap change signature for the duck curve (full stringify would run 60×/s
-    // over hundreds of points) — length + endpoints tracks every real change.
-    var dSig = dEnv.length ? dEnv.length + ':' + dEnv[0].g + ',' + dEnv[dEnv.length - 1].t + ',' + dEnv[dEnv.length - 1].g : '0'
+    // Its change signature is every point, summed once per curve handed in
+    // (the data object is the same one between two SET_DATAs, so a playing
+    // frame pays a comparison): a voice clip that becomes an effect moves
+    // points in the middle of the curve and neither its length nor its ends.
+    if (AS.dRef !== dEnv) {
+      var auDk = dEnv.length + ':'
+      var auDkSum = 0
+      for (var auDki = 0; auDki < dEnv.length; auDki++) auDkSum += dEnv[auDki].t * (auDki + 1) + dEnv[auDki].g * 1000 * (auDki + 3)
+      AS.dRef = dEnv
+      AS.dSig = dEnv.length ? auDk + Math.round(auDkSum * 1000) : '0'
+    }
+    var dSig = AS.dSig
     var sig = JSON.stringify(clips) + '#' + dSig
     // Envelope value at output time tt (linear interp; def outside/empty).
     var auEnvAt = function (env, tt, def) {

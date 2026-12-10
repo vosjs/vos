@@ -113,6 +113,7 @@ import {
 import { isRecordingDoc, programDuration } from '../doc/studioDoc'
 import { clipEnvelope } from './audioEnvelope'
 import { clipGain } from './loudness'
+import { isVoiceSound, voiceDuckCurve } from './duckUnder'
 import { followFocusEvents } from './cursorFollow'
 import { pinPlacement, pinReferent } from './pin'
 import { layerStart, placedOverlays, resolveOverlayAnchors } from './anchor'
@@ -3817,11 +3818,16 @@ export function studioLayerData(
   // A media layer resolves against the RECORDING it rides (a program
   // document has no media to show).
   const rec = 'source' in layers ? (layers as unknown as ProjectDoc) : null
+  // A clip that is itself a voice never ducks: it is what the music goes
+  // under. The curve its playing asks for is written only when something
+  // ducks, so a document without both lowers byte for byte as it did.
+  const ducks = (c: AudioClip) => !!c.duck && !isVoiceSound(c)
+  const voiceDuck = (layers.audio ?? []).some(ducks)
+    ? voiceDuckCurve(layers.audio, duration)
+    : []
   return {
     // Music/SFX clips with their gain envelopes baked (shared truth for the
-    // preview scheduler and the export's offline mix). `duckEnv` (the mic-derived
-    // duck multiplier curve) is merged in asynchronously by useComposition — it
-    // needs a decoded recording, which a sync lowering can't produce.
+    // preview scheduler and the export's offline mix).
     // A measured `normalize` sets the gain (it may exceed 1); a clip with
     // no target keeps its own, byte for byte.
     audio: (layers.audio ?? []).map((c) => {
@@ -3834,10 +3840,15 @@ export function studioLayerData(
         gain: round(g.basis === 'normalize' ? g.gain : c.gain),
         loop: !!c.loop,
         len: round(clipLength(c)),
-        duck: !!c.duck,
+        duck: ducks(c),
         env: clipEnvelope(c).map((p) => ({ t: round(p.t), g: round(p.g) })),
       }
     }),
+    // The duck curve, as far as a document alone can say it: the music is
+    // lowered while a voice CLIP plays (`voiceDuckCurve`). The mic's half
+    // needs the recording decoded, which a sync lowering cannot do: a host
+    // that derives it (`duckCurve`) joins the two with `mergeDuckCurves`.
+    ...(voiceDuck.length ? { duckEnv: voiceDuck } : {}),
     // Object clips: numbers resolved HERE; shapes are the drafted engine spec.
     ...(layers.objects && layers.objects.length
       ? {

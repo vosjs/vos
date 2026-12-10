@@ -161,3 +161,24 @@ describe('stalePageSound', () => {
     expect(stalePageSound(d, undefined)).toEqual([])
   })
 })
+
+describe('withPageSound, placing again', () => {
+  it('keeps what someone said a page clip is', () => {
+    const d = withPageSound(take(), played)
+    expect(d.audio[0].kind).toBeUndefined()
+    // A person names the page's sound a voice, then changes the cut.
+    d.audio[0].kind = 'voice'
+    d.speed = [{ id: 'fast', in: 2, out: 9, rate: 2, source: 'manual' }]
+    const again = withPageSound(d, played)
+    expect(again.audio.map((a) => [a.id, a.start, a.kind])).toEqual([
+      ['page-1-1', 8.5, 'voice'],
+    ])
+  })
+
+  it('does not carry a kind to another file placed under the same id', () => {
+    const d = withPageSound(take(), played)
+    d.audio[0].kind = 'music'
+    const other = [voice('page-sound/other.mp3', 12, 3)]
+    expect(withPageSound(d, other).audio[0].kind).toBeUndefined()
+  })
+})

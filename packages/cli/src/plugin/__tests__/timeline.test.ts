@@ -196,6 +196,54 @@ describe('vos info <take>', () => {
     expect(text).toMatch(/score +music +0\.00–15\.00 .* Theme/)
   })
 
+  it('says what a ducking clip goes under', () => {
+    const doc = cut()
+    doc.audio[0].duck = true
+    // Nothing to go under yet, and it says so.
+    expect(takeTimeline(doc, new Map()).audio[0].ducks).toEqual({
+      clips: 0,
+      mic: false,
+    })
+    expect(formatTimeline(takeTimeline(doc, new Map()), 'take')).toMatch(
+      /score +music .* Theme, ducks, with no voice on this video to go under/,
+    )
+    // A voice-over and what the page played, apart: two stretches.
+    doc.audio.push(
+      {
+        ...doc.audio[0],
+        id: 'vo',
+        key: 'vo.m4a',
+        name: 'Voice-over',
+        kind: 'voice',
+        duck: undefined,
+        start: 1,
+        in: 0,
+        out: 3,
+      },
+      {
+        ...doc.audio[0],
+        id: 'page-1-1',
+        key: 'page-sound/voice.mp3',
+        name: 'voice.mp3',
+        source: 'page',
+        duck: undefined,
+        start: 8,
+        in: 0,
+        out: 2,
+      },
+    )
+    const t = takeTimeline(doc, new Map())
+    expect(t.audio[0].ducks).toEqual({ clips: 2, mic: false })
+    expect(t.audio[1].ducks).toBeUndefined()
+    expect(formatTimeline(t, 'take')).toMatch(
+      /score +music .* Theme, ducks under 2 stretches of voice clips/,
+    )
+    doc.source.micKey = 'mic.webm'
+    expect(formatTimeline(takeTimeline(doc, new Map()), 'take')).toMatch(
+      /ducks under 2 stretches of voice clips and the mic \(in the studio\)/,
+    )
+  })
+
   it('lists every place a span and a step play on a cut that replays them', () => {
     const doc = cut()
     // A cold open of the primary's 3.2..4.5 (z1 and step "open" sit in

@@ -41,6 +41,7 @@ import {
   docOutputDuration,
   filmSummaryOf,
   findStep,
+  hasVoice,
   ratedSegments,
   resolveAnchor,
 } from '@vosjs/studio-core'
@@ -873,7 +874,8 @@ export async function cmdScore(argv: string[]): Promise<number> {
       Math.max(0, plan.out - plan.in),
     ),
     fadeOut: Math.min(fadeOut, Math.max(0, plan.out - plan.in)),
-    ...(doc.source.micKey ? { duck: true } : {}),
+    // Under the take's voice, a voice clip or what the page played.
+    ...(hasVoice(doc) ? { duck: true } : {}),
     // The level is a target over what the file measures: the gain above
     // is a trim on top of it.
     ...(measured.lufs !== null

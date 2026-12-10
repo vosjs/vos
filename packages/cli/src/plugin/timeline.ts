@@ -21,6 +21,7 @@ import {
   cameraSpanExtents,
   docStillTime,
   freezeOutputExtents,
+  isVoiceSound,
   mediaKey,
   migrateMotion,
   overlayPlainText,
@@ -30,6 +31,8 @@ import {
   segmentOutputExtents,
   soundKind,
   spanOutputExtents,
+  voiceKey,
+  voiceStretches,
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
 import { UsageError, parseArgs } from './args'
@@ -149,6 +152,13 @@ export interface TakeTimeline {
     end: number
     in: number
     out: number
+    /**
+     * Set on a clip that ducks: what it goes under, as the lowering reads
+     * it. `clips` is how many stretches of voice clips lower it in every
+     * player and export; `mic` is the take's own voice, which lowers it
+     * only where a host decodes the recording (the studio).
+     */
+    ducks?: { clips: number; mic: boolean }
   }[]
   /** The kept footage's output length (speed and freezes applied). */
   footage: number
@@ -374,6 +384,14 @@ export function takeTimeline(
         end: r3(a.start + len),
         in: r3(a.in),
         out: r3(a.out),
+        ...(a.duck && !isVoiceSound(a)
+          ? {
+              ducks: {
+                clips: voiceStretches(doc.audio, outputEnd).length,
+                mic: !!voiceKey(doc),
+              },
+            }
+          : {}),
       }
     }),
     footage: r3(footage),
@@ -389,6 +407,19 @@ const KIND_WORD: Record<SoundKind, string> = {
   voice: 'voice',
   page: 'page',
   file: 'unnamed',
+}
+
+/** What a ducking clip goes under, as `vos info` says it. */
+const duckWords = (d: { clips: number; mic: boolean }): string => {
+  const under = [
+    ...(d.clips
+      ? [`${d.clips} stretch${d.clips === 1 ? '' : 'es'} of voice clips`]
+      : []),
+    ...(d.mic ? ['the mic (in the studio)'] : []),
+  ]
+  return under.length
+    ? `ducks under ${under.join(' and ')}`
+    : 'ducks, with no voice on this video to go under'
 }
 
 const f2 = (v: number): string => v.toFixed(2)
@@ -478,7 +509,7 @@ export function formatTimeline(t: TakeTimeline, label: string): string {
     lines.push('  sound')
     for (const a of t.audio)
       lines.push(
-        `    ${pad(a.id, 12)} ${pad(KIND_WORD[a.kind], 9)} ${range(a.start, a.end)} (its file ${range(a.in, a.out)})${a.name ? ` ${a.name}` : ''}`,
+        `    ${pad(a.id, 12)} ${pad(KIND_WORD[a.kind], 9)} ${range(a.start, a.end)} (its file ${range(a.in, a.out)})${a.name ? ` ${a.name}` : ''}${a.ducks ? `, ${duckWords(a.ducks)}` : ''}`,
       )
   }
   lines.push(`  still ${f2(t.still)}`)

@@ -258,7 +258,8 @@ export function pageSoundClips(
  * clip per heard stretch, keyed to the fetched file, placed at the OUTPUT
  * time of the footage moment it was heard (through the segments, the speed
  * spans and the freezes), stamped `source: 'page'`. A re-plan replaces only
- * those clips, so a clip someone added stays. An auto speed span over a
+ * those clips, so a clip someone added stays, and a `kind` someone gave one
+ * of them is kept on the clip that takes its place. An auto speed span over a
  * heard stretch is dropped first, or the footage would race ahead of what
  * the page was saying. A stretch with no fetched file (a hosted take, a
  * fetch that failed) places nothing. In place, and returned.
@@ -274,6 +275,14 @@ export function withPageSound(
   media: readonly RecordingPageMedia[] | undefined,
 ): ProjectDoc {
   const kept = (doc.audio ?? []).filter((a) => a.source !== 'page')
+  // What someone SAID a page's sound is (`kind`) is theirs, and outlives the
+  // clip the plan replaces: it is carried to the clip placed for the same
+  // stretch of the same file.
+  const said = new Map(
+    (doc.audio ?? [])
+      .filter((a) => a.source === 'page' && a.kind)
+      .map((a) => [`${a.id}\t${a.key}`, a.kind]),
+  )
   const sources = [
     { id: '', played: media },
     ...(doc.media ?? []).map((m) => ({ id: m.id, played: m.meta?.media })),
@@ -295,7 +304,12 @@ export function withPageSound(
   }
   doc.audio = [
     ...kept,
-    ...sources.flatMap((src) => pageSoundClips(doc, src.id, src.played)),
+    ...sources
+      .flatMap((src) => pageSoundClips(doc, src.id, src.played))
+      .map((c) => {
+        const kind = said.get(`${c.id}\t${c.key}`)
+        return kind ? { ...c, kind } : c
+      }),
   ]
   holdPageSoundToItsFootage(doc)
   return doc

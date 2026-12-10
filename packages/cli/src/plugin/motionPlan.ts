@@ -28,6 +28,7 @@ import {
   dropTemplate,
   endCardClips,
   hasReplay,
+  hasVoice,
   migrateMotion,
   momentOutputs,
   ratedSegments,
@@ -673,7 +674,8 @@ export function proposeMotion(
         : !covers
           ? Math.round(length * 1000) / 1000
           : undefined,
-      duck: hasMic,
+      // Under the take's voice, a voice clip or what the page played.
+      duck: hasVoice(doc),
     })
     notes.push(
       picked.via === 'ranked' && picked.ranked

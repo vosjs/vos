@@ -393,6 +393,37 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     expect(p.doc.audio.filter((a) => a.id.startsWith('click-'))).toHaveLength(0)
   })
 
+  it('a bed ducks under what the page played, and under a voice clip, with no mic', () => {
+    const bed = (audio: ProjectDoc['audio']) => {
+      const d = doc()
+      d.audio = audio
+      return proposeMotion(d, {
+        words: { brand: 'vosso' },
+        launch: { music: 'slow-tide' },
+        captions: [],
+        catalog,
+      }).doc.audio.find((a) => a.id === 'bed')
+    }
+    const sound = {
+      key: 'page-sound/voice.mp3',
+      name: 'voice.mp3',
+      start: 1,
+      in: 0,
+      out: 2,
+      duration: 2,
+      gain: 1,
+      fadeIn: 0,
+      fadeOut: 0,
+    }
+    expect(bed([])?.duck).toBe(false)
+    expect(bed([{ ...sound, id: 'page-1-1', source: 'page' }])?.duck).toBe(true)
+    expect(bed([{ ...sound, id: 'vo', kind: 'voice' }])?.duck).toBe(true)
+    // A page's sound that says it is music is not a voice.
+    expect(
+      bed([{ ...sound, id: 'page-1-1', source: 'page', kind: 'music' }])?.duck,
+    ).toBe(false)
+  })
+
   it('a template the recipe names is laid at its anchor and takes the release words', () => {
     const template: ProjectDoc = {
       ...doc(),
