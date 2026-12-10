@@ -175,8 +175,29 @@ const sameMedia = (z: ZoomSpan, id: string) => (z.media ?? '') === id
 const nameOf = (m: Media, s: StepSpan) =>
   `${m.id ? `${m.id}:` : ''}${s.id ?? s.step}`
 
-/** A step's element, as the recorder measured it (else the presses inside it). */
+/** Did the step name a subject the recorder found (`frame`)? */
+const namesSubject = (s: StepSpan): boolean =>
+  !s.skipped && !!s.frame && s.frame.w > 0 && s.frame.h > 0
+
+/** What `elementOf` read off a step, in words. */
+const aboutOf = (m: Media, s: StepSpan): string =>
+  namesSubject(s)
+    ? `what step ${nameOf(m, s)} frames`
+    : `step ${nameOf(m, s)}’s element${s.selector ? ` (${s.selector})` : ''}`
+
+/**
+ * What a step is about, as the recorder measured it: the subject it named
+ * (`frame`), else its element, else the presses inside it.
+ */
 function elementOf(doc: ProjectDoc, m: Media, s: StepSpan): AimRect | null {
+  const { width: w, height: h } = m.source.meta
+  if (namesSubject(s) && s.frame && w > 0 && h > 0)
+    return {
+      x: s.frame.x / w,
+      y: s.frame.y / h,
+      w: s.frame.w / w,
+      h: s.frame.h / h,
+    }
   const r = pinReferent({ ...doc, source: m.source }, { step: s.id ?? s.step })
   return r ? r.rect : null
 }
@@ -332,7 +353,7 @@ export function composeZoom(doc: ProjectDoc, ask: ZoomAsk): ZoomComposed {
         `--on ${ask.on}: that step measured no element (it names no selector and no press fell inside it). Give --rect, or name a step that has one`,
       )
     rect = el
-    target = `step ${nameOf(on.media, on.step)}’s element${on.step.selector ? ` (${on.step.selector})` : ''}`
+    target = aboutOf(on.media, on.step)
   } else if (ask.press !== undefined) {
     const r = pinReferent({ ...doc, source: m.source }, { press: ask.press })
     if (!r)
@@ -348,7 +369,7 @@ export function composeZoom(doc: ProjectDoc, ask: ZoomAsk): ZoomComposed {
         `--step ${ask.step}: that step measured no element to frame (it names no selector and no press fell inside it). Say what to frame: --on <step>, --press <s> or --rect x,y,w,h`,
       )
     rect = el
-    target = `step ${nameOf(timeStep.media, timeStep.step)}’s element${timeStep.step.selector ? ` (${timeStep.step.selector})` : ''}`
+    target = aboutOf(timeStep.media, timeStep.step)
   } else {
     throw new UsageError(
       'say what to frame: --on <step> (a recorded step’s element), --press <source s> (the element pressed then) or --rect x,y,w,h',

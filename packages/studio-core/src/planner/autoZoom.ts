@@ -16,11 +16,15 @@
  * replace planner suggestions while leaving user-touched ('manual') spans
  * alone. Ids by origin: `z{n}` clicks, `k{n}` typing, `g{n}` drags, `d{n}` dwells.
  */
+import { aimZoom } from '../digest/framing'
+import { cameraModel, docCardLayout } from '../layout'
 import { clampZoomLevel } from '../types'
 import { resolveZoomStyle } from '../zoomStyle'
 import { eventPoint, planStageZoom, windowAtPoint } from './stage'
+import type { CameraModel, CardLayout } from '../layout'
 import type {
   CursorTrack,
+  ProjectDoc,
   Rect,
   StepSpan,
   WindowSample,
@@ -200,6 +204,12 @@ export interface PlanOptions {
    * camera rests on the window being worked in (planner/stage.ts).
    */
   windows?: readonly WindowSample[] | null
+  /**
+   * The frame the take plays in (`docCardLayout(doc)` and
+   * `cameraModel(doc.frame)`): a subject a step named (`StepSpan.frame`) is
+   * then aimed at the level the frame really holds the whole of it at.
+   */
+  view?: PlanView | null
 }
 
 /** One press (or ping) in seconds, with the target element when known. */
@@ -208,7 +218,108 @@ export interface Click {
   rect?: Rect
   x: number
   y: number
+  /**
+   * Its step named a subject to frame (`StepSpan.frame`): `rect` is that
+   * subject's box and the point its centre, in place of what was pressed.
+   */
+  framed?: boolean
 }
+
+/**
+ * Below this level, framing a subject is no zoom: it already fills the
+ * frame, and a camera move onto it would only crop it.
+ */
+export const FRAME_MIN_LEVEL = 1.1
+
+/** What the step playing at `t` (seconds) asked the camera to frame, if it asked. */
+export function stepFrameAt(
+  steps: readonly StepSpan[] | null | undefined,
+  t: number,
+): Rect | null {
+  const st = steps?.find(
+    (s) =>
+      !s.skipped &&
+      s.frame !== undefined &&
+      s.frame.w > 0 &&
+      s.frame.h > 0 &&
+      s.tStart <= t &&
+      t <= s.tEnd,
+  )
+  return st?.frame ?? null
+}
+
+/**
+ * The frame a take plays in: where the video sits in it and which camera
+ * moves over it. With it a named subject is aimed exactly, through the
+ * functions the lowering renders with.
+ */
+export interface PlanView {
+  layout: CardLayout
+  camera?: CameraModel
+}
+
+/** A document's frame as the planner reads it; `media` = one of its inputs. */
+export function planView(
+  doc: Pick<ProjectDoc, 'frame' | 'source' | 'media'>,
+  media?: string | null,
+): PlanView | null {
+  try {
+    return {
+      layout: docCardLayout(doc, media),
+      camera: cameraModel(doc.frame),
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The camera on a subject a step named: its centre, as close as holds the
+ * WHOLE of it, filling up to CLUSTER_FILL of the frame, up to `maxLevel`.
+ * Null when it already fills the frame (FRAME_MIN_LEVEL). The style's level
+ * floor is for a pressed control; a named subject is held whole, so the
+ * camera stands as far back as that takes.
+ *
+ * With `view` the level is the one the frame really holds the subject at
+ * (`aimZoom`): a camera that zooms about its focus shows less of a subject
+ * near an edge than its size alone says, and the level comes down until
+ * all of it is in. Without one (a caller with no document, a stage's
+ * window) it is read in the video's own space, which is right for a
+ * subject near the middle.
+ */
+export function frameFocus(
+  rect: Rect,
+  width: number,
+  height: number,
+  maxLevel: number,
+  view?: PlanView | null,
+): { cx: number; cy: number; level: number } | null {
+  if (view && width > 0 && height > 0) {
+    const aim = aimZoom(
+      {
+        x: rect.x / width,
+        y: rect.y / height,
+        w: rect.w / width,
+        h: rect.h / height,
+      },
+      view.layout,
+      view.camera ?? 'card',
+      { fill: CLUSTER_FILL, minLevel: 1, maxLevel },
+    )
+    if (!(aim.level >= FRAME_MIN_LEVEL) || !aim.inFrame) return null
+    return { cx: aim.cx, cy: aim.cy, level: aim.level }
+  }
+  const level = Math.min(unionFitLevel(rect, width, height), maxLevel)
+  if (!(level >= FRAME_MIN_LEVEL)) return null
+  return {
+    cx: clamp01((rect.x + rect.w / 2) / width),
+    cy: clamp01((rect.y + rect.h / 2) / height),
+    level,
+  }
+}
+
+const sameRect = (a: Rect | undefined, b: Rect | undefined): boolean =>
+  !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 /**
  * The planner's first two passes, exported so the take DIGEST lists
@@ -246,6 +357,8 @@ export function groupTrack(
      * beats, however close in time and place.
      */
     windows?: readonly WindowSample[] | null
+    /** The frame the take plays in, for a step's named subject (`frame`). */
+    view?: PlanView | null
   },
 ): { sessions: TypingSession[]; clusters: Click[][]; surfaces: Click[][] } {
   const { width, height, clusterGap, typingGap, typingZoom, targetFill } = opts
@@ -297,6 +410,24 @@ export function groupTrack(
   const surfaces: Click[] = []
   for (const c of clicks) {
     if (absorbed.has(c)) continue
+    // A press in a step that named its subject is a press on that subject:
+    // a target while the camera can hold it whole, and otherwise a surface
+    // (it fills the frame, so its press reserves its window and plans no
+    // zoom, never one onto the control that was pressed).
+    const subject = stepFrameAt(opts.steps, c.t)
+    if (subject) {
+      const framed: Click = {
+        t: c.t,
+        rect: subject,
+        x: subject.x + subject.w / 2,
+        y: subject.y + subject.h / 2,
+        framed: true,
+      }
+      if (frameFocus(subject, width, height, Infinity, opts.view))
+        targets.push(framed)
+      else surfaces.push(framed)
+      continue
+    }
     if (isSurfacePress(c, width, height, targetFill)) surfaces.push(c)
     else targets.push(c)
   }
@@ -312,13 +443,18 @@ export function groupTrack(
     for (const c of list) {
       const last = clusters.at(-1) // Click[] | undefined
       const prev = last?.at(-1)
+      // A framed press shares a cluster only with presses on the same
+      // subject: its span is that subject's, never a midpoint.
+      const subject = !!prev?.framed || !!c.framed
       const joins =
         last &&
         prev &&
         (c.t - prev.t <= clusterGap || sameStep(prev, c)) &&
         sameWindow(prev, c) &&
-        (!spatial ||
-          unionFitLevel(unionRect([...last, c]), width, height) >= minLevel)
+        (subject
+          ? !!prev.framed && !!c.framed && sameRect(prev.rect, c.rect)
+          : !spatial ||
+            unionFitLevel(unionRect([...last, c]), width, height) >= minLevel)
       if (joins) last!.push(c)
       else clusters.push([c])
     }
@@ -473,8 +609,10 @@ export function planAutoZoom(
     targetFill,
     minLevel,
     steps: options.steps,
+    view: options.view,
   })
   const { sessions } = grouped
+  const view = options.view
 
   // A drag's press is the drag's, never a click: it leaves its cluster (a
   // target's or a surface's) before the clusters plan anything.
@@ -494,19 +632,48 @@ export function planAutoZoom(
     cy: number
     level: number
     dead?: boolean
+    /** Aimed at a subject its step named: it holds that, never the cursor. */
+    framed?: boolean
+  }
+  // Windows where a step's subject already fills the frame: nothing is
+  // proposed there, and the rest of the pointer over it is no dwell.
+  const filled: ZoomSpan[] = []
+  const fill = (a: number, b: number, rect: Rect): void => {
+    filled.push({
+      id: `fill${filled.length}`,
+      in: Math.max(0, a),
+      out: b,
+      level: 1,
+      cx: clamp01((rect.x + rect.w / 2) / width),
+      cy: clamp01((rect.y + rect.h / 2) / height),
+    })
   }
 
   // One follow span per drag, at the drag level, from the press to the
   // release: the lowering's cursor follow tracks the pointer's path for
   // the whole press. Drags closer than a lead plus a hold chain: the
   // earlier ends where the later enters.
-  const dragWork: Working[] = drags.map((d) => ({
-    in: Math.max(0, d.t0 - lead),
-    out: d.t1 + hold,
-    cx: d.nx,
-    cy: d.ny,
-    level: Math.min(Math.max(dragLevel, 1.1), maxLevel),
-  }))
+  // A drag whose step named a subject holds that subject for the press.
+  const dragWork: Working[] = drags.flatMap((d): Working[] => {
+    const span = { in: Math.max(0, d.t0 - lead), out: d.t1 + hold }
+    const subject = stepFrameAt(options.steps, d.t0)
+    if (subject) {
+      const f = frameFocus(subject, width, height, maxLevel, view)
+      if (!f) {
+        fill(span.in, span.out, subject)
+        return []
+      }
+      return [{ ...span, ...f, framed: true }]
+    }
+    return [
+      {
+        ...span,
+        cx: d.nx,
+        cy: d.ny,
+        level: Math.min(Math.max(dragLevel, 1.1), maxLevel),
+      },
+    ]
+  })
   for (let i = 0; i + 1 < dragWork.length; i++) {
     if (dragWork[i].out > dragWork[i + 1].in)
       dragWork[i].out = dragWork[i + 1].in
@@ -514,7 +681,9 @@ export function planAutoZoom(
 
   // Lone clicks below the cluster minimum earn no zoom (the Cursorful rule:
   // one stray click isn't worth a camera move — dwells may still cover it).
-  const eligible = clusters.filter((c) => c.length >= minClusterClicks)
+  const eligible = clusters.filter(
+    (c) => c.length >= minClusterClicks || c[0].framed,
+  )
   const clickSpans: Working[] = []
   // Surface clusters (drags, canvas and panel presses) plan no zoom but still
   // RESERVE their window: the cursor was working there, and the pauses
@@ -534,13 +703,22 @@ export function planAutoZoom(
     const first = cluster[0]
     const last = cluster[cluster.length - 1]
     // focus point + level from the element rect when present, else the point
-    const f = focusFor(cluster, width, height, targetFill, minLevel, maxLevel)
+    const f = focusFor(
+      cluster,
+      width,
+      height,
+      targetFill,
+      minLevel,
+      maxLevel,
+      view,
+    )
     clickSpans.push({
       in: Math.max(0, first.t - lead),
       out: last.t + hold,
       cx: f.cx,
       cy: f.cy,
       level: f.level,
+      ...(first.framed ? { framed: true } : {}),
     })
   }
 
@@ -558,7 +736,19 @@ export function planAutoZoom(
   // Typing spans clamp to their own floor: the field is the moment being
   // narrated, so a wide input still reads a notch punchier than a wide click.
   const typingFloor = Math.min(Math.max(minLevel, typingMinLevel), maxLevel)
-  let typing: Working[] = sessions.map((s) => {
+  let typing: Working[] = sessions.flatMap((s): Working[] => {
+    const span = { in: Math.max(0, s.start - lead), out: s.last + typingHold }
+    // Typing in a step that named its subject frames the subject (the
+    // form, the preview that fills in), not the field alone.
+    const subject = stepFrameAt(options.steps, s.first)
+    if (subject) {
+      const framed = frameFocus(subject, width, height, maxLevel, view)
+      if (!framed) {
+        fill(span.in, span.out, subject)
+        return []
+      }
+      return [{ ...span, ...framed, framed: true }]
+    }
     const f = focusFor(
       s.events,
       width,
@@ -567,13 +757,7 @@ export function planAutoZoom(
       typingFloor,
       maxLevel,
     )
-    return {
-      in: Math.max(0, s.start - lead),
-      out: s.last + typingHold,
-      cx: f.cx,
-      cy: f.cy,
-      level: f.level,
-    }
+    return [{ ...span, cx: f.cx, cy: f.cy, level: f.level }]
   })
 
   // Resolve typing↔click overlaps. Same field → MERGE (union extents, the
@@ -622,7 +806,7 @@ export function planAutoZoom(
       level: clampZoomLevel(d.level),
       cx: round(d.cx),
       cy: round(d.cy),
-      focusMode: 'auto' as const,
+      ...(d.framed ? {} : { focusMode: 'auto' as const }),
       source: 'auto',
     }))
 
@@ -640,7 +824,9 @@ export function planAutoZoom(
       cy: round(s.cy),
       // Follow styles ride the cursor through the span (entry + dead-zone
       // recenters baked at lowering); typing/dwell spans stay fixed-focus.
-      ...(followByDefault ? { focusMode: 'auto' as const } : {}),
+      // A span on a subject its step named holds the subject: the cursor
+      // is on the control that was pressed, which is not what is framed.
+      ...(followByDefault && !s.framed ? { focusMode: 'auto' as const } : {}),
       source: 'auto',
     }))
   const kSpans: ZoomSpan[] = typing.map((s, i) => ({
@@ -667,9 +853,26 @@ export function planAutoZoom(
   const dwells = dwellSpans(allTrack, width, height, maxLevel, [
     ...spans,
     ...dragReserved,
+    ...filled,
   ])
     .filter((d) => firstStep === undefined || d.out > firstStep)
     .filter((d) => !play.some((q) => d.in < q.out && d.out > q.in))
+    // A rest inside a step that named its subject (a hover) is a look at
+    // the subject, not at the point the pointer rests on.
+    .flatMap((d): ZoomSpan[] => {
+      const subject = stepFrameAt(options.steps, (d.in + d.out) / 2)
+      if (!subject) return [d]
+      const f = frameFocus(subject, width, height, maxLevel, view)
+      if (!f) return []
+      return [
+        {
+          ...d,
+          level: clampZoomLevel(f.level),
+          cx: round(f.cx),
+          cy: round(f.cy),
+        },
+      ]
+    })
   return outsidePlay(within([...spans, ...dwells])).sort((a, b) => a.in - b.in)
 }
 
@@ -889,7 +1092,14 @@ function focusFor(
   targetFill: number,
   minLevel: number,
   maxLevel: number,
+  view?: PlanView | null,
 ): { cx: number; cy: number; level: number } {
+  // A cluster on a subject its step named is that subject's (groupTrack
+  // keeps such a cluster to one subject the camera can hold).
+  if (cluster[0]?.framed && cluster[0].rect) {
+    const framed = frameFocus(cluster[0].rect, width, height, maxLevel, view)
+    if (framed) return framed
+  }
   // Average the rect centers (or points) in the cluster.
   let sx = 0
   let sy = 0

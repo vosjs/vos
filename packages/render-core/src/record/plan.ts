@@ -16,6 +16,7 @@ import {
   mediaKey,
   planAutoSpeed,
   planAutoZoom,
+  planView,
   projectFromArtifact,
   ratedSegments,
   recommendedExportResolution,
@@ -52,6 +53,12 @@ export function planFreshTake(
     duration: doc.source.meta.durationMs / 1000,
     style: doc.zoomStyle,
     params: doc.zoomParams,
+    // The step timeline and a stage's windows, as the CLI's own fresh
+    // plan hands them: presses in one step are one beat, a step's `frame`
+    // is what its zoom holds, and a stage is planned window by window.
+    steps: doc.source.meta.steps,
+    windows: doc.source.meta.windows,
+    view: planView(doc),
   })
   doc.speed = planAutoSpeed(doc.source.cursor, {
     durationMs: doc.source.meta.durationMs,

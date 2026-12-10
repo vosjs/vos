@@ -2564,6 +2564,26 @@ interface DownEvent {
   rect: { x: number; y: number; w: number; h: number }
 }
 
+/** The subjects a take's steps named (`meta.steps[].frame`), each over its step. */
+function stepFrames(
+  meta: Json,
+): { in: number; out: number; rect: DownEvent['rect'] }[] {
+  const out: { in: number; out: number; rect: DownEvent['rect'] }[] = []
+  for (const st of Array.isArray(meta.steps) ? meta.steps : []) {
+    if (!isObj(st) || st.skipped === true || !isObj(st.frame)) continue
+    const r = st.frame
+    if (!isNum(st.tStart) || !isNum(st.tEnd)) continue
+    if (!isNum(r.x) || !isNum(r.y) || !isNum(r.w) || !isNum(r.h)) continue
+    if (!(r.w > 0) || !(r.h > 0)) continue
+    out.push({
+      in: st.tStart,
+      out: st.tEnd,
+      rect: { x: r.x, y: r.y, w: r.w, h: r.h },
+    })
+  }
+  return out
+}
+
 /** `down` events carrying a target rect, in seconds — the evidence. */
 function clicksWithRects(source: Json): DownEvent[] {
   const cursor = Array.isArray(source.cursor) ? source.cursor : []
@@ -2750,6 +2770,7 @@ function framingWarnings(
         h: number
         clicks: DownEvent[]
         layout: CardLayout
+        frames: ReturnType<typeof stepFrames>
       }
     >()
     const others = Array.isArray(doc.media) ? doc.media : []
@@ -2774,7 +2795,7 @@ function framingWarnings(
       } catch {
         continue
       }
-      evidence.set(key, { w, h, clicks, layout })
+      evidence.set(key, { w, h, clicks, layout, frames: stepFrames(meta) })
     }
     if (!evidence.size) return
     const layout = docCardLayout(docIn)
@@ -2782,7 +2803,7 @@ function framingWarnings(
     for (const z of zoom) {
       const ev = evidence.get(typeof z.media === 'string' ? z.media : '')
       if (!ev) continue
-      const { w, h, clicks } = ev
+      const { w, h, clicks, frames } = ev
       if (
         !isNum(z.in) ||
         !isNum(z.out) ||
@@ -2794,7 +2815,17 @@ function framingWarnings(
         continue
       const zin = z.in
       const zout = z.out
-      const under = clicks.filter((c) => c.t >= zin && c.t <= zout)
+      // A press in a step that named its subject (`frame`) is held to the
+      // subject: that, not the control, is what the span is there to show.
+      let framed = false
+      const under = clicks
+        .filter((c) => c.t >= zin && c.t <= zout)
+        .map((c) => {
+          const f = frames.find((q) => c.t >= q.in && c.t <= q.out)
+          if (!f) return c
+          framed = true
+          return { ...c, rect: f.rect }
+        })
       if (!under.length) continue
       let x0 = Infinity
       let y0 = Infinity
@@ -2838,7 +2869,7 @@ function framingWarnings(
               ? `lower the level to ${together.toFixed(2)}× or below, or split the span`
               : `move cx/cy toward it`
         warnings.push(
-          `${spanName('zoom', z)}: points beside what was clicked at ${under[0].t.toFixed(1)}s — the target (center ${((x0 + x1) / 2).toFixed(2)}, ${((y0 + y1) / 2).toFixed(2)}) sits outside the visible window; ${fix}`,
+          `${spanName('zoom', z)}: points beside ${framed ? 'what its step frames' : 'what was clicked'} at ${under[0].t.toFixed(1)}s — the target (center ${((x0 + x1) / 2).toFixed(2)}, ${((y0 + y1) / 2).toFixed(2)}) sits outside the visible window; ${fix}`,
         )
       }
     }

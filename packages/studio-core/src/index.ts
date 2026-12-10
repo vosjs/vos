@@ -75,8 +75,14 @@ export {
   smoothingLead,
 } from './planner/smoothing'
 export type { SmoothPoint, SmoothOptions } from './planner/smoothing'
-export { planAutoZoom } from './planner/autoZoom'
-export type { PlanOptions } from './planner/autoZoom'
+export {
+  FRAME_MIN_LEVEL,
+  frameFocus,
+  planAutoZoom,
+  planView,
+  stepFrameAt,
+} from './planner/autoZoom'
+export type { PlanOptions, PlanView } from './planner/autoZoom'
 export { stageVisits, windowAtPoint, windowsAt } from './planner/stage'
 export type { StageVisit } from './planner/stage'
 export {

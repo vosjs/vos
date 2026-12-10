@@ -16,6 +16,7 @@ import {
   dwellSpans,
   groupTrack,
   planAutoZoom,
+  planView,
 } from '../planner/autoZoom'
 import {
   DEFAULT_SPEED_PARAMS,
@@ -194,6 +195,7 @@ export function planForDigest(
     params: doc.zoomParams,
     steps: meta.steps,
     windows: meta.windows,
+    view: planView(doc),
   })
   const speed = planAutoSpeed(cursor, {
     durationMs: meta.durationMs,

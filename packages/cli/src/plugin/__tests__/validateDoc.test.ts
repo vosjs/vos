@@ -156,6 +156,69 @@ describe('lintDoc: a zoom over a field that was typed into', () => {
   })
 })
 
+describe('lintDoc: a zoom over a step that named its subject', () => {
+  // Play pressed at the bottom left; the step's script said `frame` and the
+  // recorder measured the picture it starts.
+  const play = { x: 40, y: 640, w: 80, h: 36 }
+  const picture = { x: 320, y: 60, w: 640, h: 360 }
+  const framedDoc = (
+    zoom: Record<string, unknown>,
+    frame: Record<string, number> | undefined,
+  ) =>
+    makeDoc({
+      source: {
+        ...makeDoc().source,
+        cursor: [
+          { t: 1500, x: 80, y: 658, type: 'down', button: 0, rect: play },
+          { t: 1560, x: 80, y: 658, type: 'up', button: 0 },
+        ],
+        meta: {
+          ...makeDoc().source.meta,
+          width: 1280,
+          height: 720,
+          steps: [
+            {
+              step: 0,
+              id: 'play',
+              do: 'click',
+              tStart: 1.2,
+              tEnd: 2.4,
+              rect: play,
+              ...(frame ? { frame } : {}),
+            },
+          ],
+        },
+      },
+      zoom: [zoom],
+    } as unknown as Partial<ProjectDoc>)
+  const onPicture = {
+    id: 'z0',
+    in: 1,
+    out: 4,
+    level: 1.5,
+    cx: 0.5,
+    cy: 0.333,
+    source: 'auto',
+  }
+  const beside = (doc: ProjectDoc) =>
+    lintDoc(doc).warnings.filter((w) => w.includes('points beside'))
+
+  it('is held to the subject: a span on the picture is not "beside what was clicked"', () => {
+    expect(beside(framedDoc(onPicture, picture))).toEqual([])
+    // The same span with no subject named is beside the button, as before.
+    expect(beside(framedDoc(onPicture, undefined)).join('\n')).toMatch(
+      /points beside what was clicked at 1\.5s/,
+    )
+  })
+
+  it('says so when the span is off the subject its step frames', () => {
+    const onButton = { ...onPicture, cx: 0.06, cy: 0.91 }
+    expect(beside(framedDoc(onButton, picture)).join('\n')).toMatch(
+      /^zoom z0: points beside what its step frames at 1\.5s/,
+    )
+  })
+})
+
 describe('lintDoc: a typed field is read where its caret was', () => {
   // A terminal: one element as tall as the window, pressed at its middle,
   // typed into on its first line. No step says it was typed (a play types

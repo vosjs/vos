@@ -1015,7 +1015,7 @@ function stepReportNote(
     RecordResult,
     'disabled' | 'skips' | 'outputs' | 'confirmed' | 'stopped'
   > &
-    Partial<Pick<RecordResult, 'overruns'>>,
+    Partial<Pick<RecordResult, 'overruns' | 'unframed'>>,
 ): string {
   const lines: string[] = []
   const overrun = overrunLine(rec.overruns ?? [])
@@ -1023,6 +1023,10 @@ function stepReportNote(
   if (rec.disabled.length)
     lines.push(
       `DISABLED when clicked: ${rec.disabled.map((d) => `#${d.step}${d.id ? ` ${d.id}` : ''} ${d.selector}`).join(', ')} (the press likely did nothing; an expect with enabled: true before it waits for the control)`,
+    )
+  if (rec.unframed?.length)
+    lines.push(
+      `NOT FRAMED: ${rec.unframed.map((u) => `#${u.step}${u.id ? ` ${u.id}` : ''} ${u.frame}`).join(', ')} (nothing was on screen there once the step had settled, so its zoom keeps to what was pressed; check the selector with vos look, or give the step the ms its subject takes to appear)`,
     )
   if (rec.skips.length)
     lines.push(
@@ -1761,6 +1765,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
         notices: rec.notices,
         ...(rec.masks.length ? { masks: rec.masks } : {}),
         disabled: rec.disabled,
+        ...(rec.unframed?.length ? { unframed: rec.unframed } : {}),
         confirmed: rec.confirmed,
         skips: rec.skips,
         outputs: rec.outputs,
@@ -1937,6 +1942,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
         notices: rec.notices,
         ...(rec.masks.length ? { masks: rec.masks } : {}),
         disabled: rec.disabled,
+        ...(rec.unframed?.length ? { unframed: rec.unframed } : {}),
         confirmed: rec.confirmed,
         skips: rec.skips,
         outputs: rec.outputs,

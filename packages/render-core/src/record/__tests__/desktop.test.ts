@@ -216,6 +216,11 @@ describe('desktopProblems', () => {
         { do: 'click', selector: "button[name='Artifacts']" },
         { do: 'click', selector: "popup[name^='Folder']" },
         { do: 'expect', gone: "button[name^='Send']" },
+        {
+          do: 'click',
+          selector: "button[name='Run']",
+          frame: "group[name^='Result']",
+        },
       ],
     } as unknown as ActionsFile
     expect(desktopProblems(actions)).toEqual([])
@@ -225,6 +230,7 @@ describe('desktopProblems', () => {
       'setup[0]',
       'steps[1]',
       'steps[2] gone',
+      'steps[3] frame',
     ])
     expect(problems[2]).toMatch(/= or \*= is expected \(at character 11\)/)
   })
@@ -578,6 +584,45 @@ describe('runDesktopSteps', () => {
       },
     )
     expect(result.steps[0]!.text).toBe('Saved 12:01')
+  })
+
+  it('measures what a step asks the camera to frame, after the step, and says when it is not there', async () => {
+    const PANE = { rect: { x: 240, y: 60, w: 620, h: 400 }, name: 'Preview' }
+    const { result, logs, sent } = await run(
+      { "button[id='save']": SAVE, "group[id='preview']": PANE },
+      {
+        steps: [
+          {
+            id: 'save',
+            do: 'click',
+            selector: "button[id='save']",
+            frame: "group[id='preview']",
+          },
+          {
+            id: 'again',
+            do: 'click',
+            selector: "button[id='save']",
+            frame: "group[id='gone']",
+          },
+        ],
+      },
+    )
+    // The step's own element is the button; its subject is the pane.
+    expect(result.steps[0]!.rect).toEqual(SAVE.rect)
+    expect(result.steps[0]!.frame).toEqual(PANE.rect)
+    // Asked once the press was done: the locate follows the click.
+    const order = sent.map(
+      (c) => `${c.do} ${'selector' in c ? c.selector : ''}`,
+    )
+    expect(order.indexOf("locate group[id='preview']")).toBeGreaterThan(
+      order.indexOf("click button[id='save']"),
+    )
+    // Nothing there: no subject, the step stands, and the log says so.
+    expect(result.steps[1]!.frame).toBeUndefined()
+    expect(result.steps[1]!.skipped).toBeUndefined()
+    expect(logs.join('\n')).toContain(
+      "(frame group[id='gone']: nothing on screen there after the step; its zoom keeps to what was pressed)",
+    )
   })
 
   it('stops the take when the app cannot be acted on', async () => {

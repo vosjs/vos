@@ -119,6 +119,7 @@ const TAKE_ONLY: Record<string, string> = {
   caption: 'a caption is a beat of the film, which is the take’s',
   settle: 'settle reads the filmed page’s frames',
   zoom: 'a zoom mark picks a moment on the cursor track, and a peer is never on it',
+  frame: 'frame aims the camera on the filmed page, and a peer is never filmed',
 }
 
 const PEER_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/

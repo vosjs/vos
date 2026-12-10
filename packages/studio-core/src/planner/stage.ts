@@ -296,6 +296,9 @@ export function planStageZoom<O extends StagePlanOptions>(
     const mapped = kept(
       frame.plan(local, {
         ...options,
+        steps: stepsInWindow(options.steps, win),
+        // This plan's frame is the window; the take's own frame is not.
+        view: null,
         width: win.w,
         height: win.h,
         windows: null,
@@ -391,6 +394,28 @@ function within(
   const hi = (start + length) / frame
   if (hi - lo <= view) return (lo + hi) / 2
   return clamp(focus, lo + view / 2, hi - view / 2)
+}
+
+/**
+ * The steps with the subject each named (`frame`) in a window's own space,
+ * held to the window: a subject in another window is none of this visit's.
+ */
+function stepsInWindow(
+  steps: readonly StepSpan[] | null | undefined,
+  win: StageWindow,
+): readonly StepSpan[] | null | undefined {
+  if (!steps?.some((st) => st.frame)) return steps
+  return steps.map((st) => {
+    if (!st.frame) return st
+    const x0 = Math.max(0, st.frame.x - win.x)
+    const y0 = Math.max(0, st.frame.y - win.y)
+    const x1 = Math.min(win.w, st.frame.x + st.frame.w - win.x)
+    const y1 = Math.min(win.h, st.frame.y + st.frame.h - win.y)
+    const { frame: _frame, ...rest } = st
+    return x1 - x0 > 0 && y1 - y0 > 0
+      ? { ...rest, frame: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } }
+      : rest
+  })
 }
 
 /** An event in a window's own space, as a take of that window alone would hold it. */
