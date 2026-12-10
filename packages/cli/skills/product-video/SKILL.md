@@ -297,10 +297,10 @@ person before recording**; an answer that does neither was not an answer.
    click that opens the thing, the typing that names it). Mark a gesture
    that must stay wide `"zoom": false`. Give every marked step an `id`.
    Then `vos plan take --zooms per-beat` keeps exactly the marked zooms
-   and rejects the rest for good; the planner still picks level and
-   focus. Why marks: no rule inferred from a script matched a person's
-   zoom choices (the best got 3 of 5); marks reproduced all 5 and nothing
-   else.
+   and rejects the rest for good; the planner still picks level and focus
+   (marks matched a person's 5 zoom choices; no inferred rule passed 3).
+   A payoff that is NOT the control pressed (the video a Play button
+   starts): `"frame": "#video"` on that step, `@vosjs/cli` 0.114 and later.
 
    **Check the app's own state** after any step that sets up the scene (a
    document loaded, a count of items): `{ "do": "expect", "js":
@@ -454,7 +454,7 @@ when the ask is a release, not one video.
   window title by its words: `references/multi-app.md`.
 - A zoom that opens before the click it frames: `validate` names it ("points
   beside what was clicked"); start the span after the click, or aim at it.
-- A focus point in pixels, or read off a rendered frame: `vos zoom` aims it.
+- A focus point in pixels, or off a rendered frame: `vos zoom`, or `frame`.
 - A `type` verb's field click as a zoom target: the field's centre is empty;
   frame the text, and open the span after the click.
 - Routing the cursor through a hover-triggered menu between beats.
