@@ -1,5 +1,25 @@
 # @vosjs/studio-core
 
+## 0.63.0
+
+### Minor Changes
+
+- 35711c2: A caption the CLI lands is always on screen long enough to be read, by one rule.
+
+  The reading time of words on screen is now a studio-core export (`readingSeconds`, `textReadingSeconds`, `wordCount`): about three words a second after 0.6 s to find them, and never under 2 s. `vos plan --motion`, `vos plan --captions` and `vos join --captions` land captions by it, where they read 17 characters a second with a 1.2 s floor and a 3 s ceiling before, so a caption they wrote could be up for less time than its words take.
+
+  A caption with too little room after its step (the next caption follows close, or its clip ends) used to be cut short without a word, or dropped under 1.2 s. It now begins earlier, by exactly what it lacks, and is named in the done line with the lead and the fix; a step caption keeps its anchor, the lead being a negative `anchor.offset`. One that cannot be read even so is dropped and named with the time it needs and the time it has. A long caption stays past 3 s when its words need it.
+
+  `vos validate` warns of a `preset: "caption"` layer on screen for less than its words take. The plan's JSON gains `captions.led` and `motion.led` beside `held`.
+
+- 72e121f: A step says what the camera frames. A gesture step in `actions.json` (`click`, `drag`, `type`, `paste`, `press`, `hover`) takes `frame: "<selector>"` for the step whose subject is not the control it presses: `{ "do": "click", "selector": "#play", "frame": "#video" }` zooms on the video the button starts, where the planner used to zoom on the button and follow the cursor.
+
+  - **Recording**: the subject is measured once the step has settled, so one the press brings up is found (`meta.steps[].frame`, in the recording's px; the part on screen, never scrolled to). A desktop take measures it through the same selector dialect its steps use, and a selector that is not one in that dialect is refused before anything is recorded. A selector nothing on screen matches is reported (`NOT FRAMED: #3 play #video`, `unframed` on the `--json` done event; on a desktop take, in the step's own log line) and the zoom keeps to what was pressed. `frame` is refused on a step with no zoom to aim (`wait`, `scroll`, `expect`), beside `"zoom": false`, and on a peer.
+  - **Planning**: `planAutoZoom` aims the zoom over such a step at the subject: its centre, as close as keeps the whole of it in the frame, up to the camera style's ceiling and as far back as 1.1× (`FRAME_MIN_LEVEL`), held and not following the cursor. A subject that already fills the frame gets no zoom at all, and no dwell is proposed in its place. Presses of one framed step are one beat; typing and a drag inside a framed step hold the subject too. On a stage the subject is read in its window. It aims a zoom and never invents one.
+  - **`PlanOptions.view`** (`planView(doc)`): the frame the take plays in. With it a named subject is aimed through the functions the lowering renders with, so a camera that zooms about its focus comes down until the whole subject is in the frame. `vos plan`, `vos record`'s first plan, the digest's proposals and the hosted recorder's plan pass it.
+  - **The hosted recorder's first plan** now hands the planner the step timeline and a stage's windows, as the CLI's own plan does: presses in one step are one beat there too.
+  - **`vos validate`** holds a zoom over such a step to the subject (`points beside what its step frames`), not to the pressed control, and **`vos zoom --step <id>`** and `--on <id>` frame it (`what step play frames`).
+
 ## 0.62.0
 
 ### Minor Changes
