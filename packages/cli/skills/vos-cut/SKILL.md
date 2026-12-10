@@ -253,8 +253,10 @@ Per beat, against `plan` and the recipe:
   to listen. Never a caption the footage does not show, never a second door.
 - **Style.** In a series, `vos plan --style <seed>` BEFORE you cut: it copies
   the seed's `zoomStyle`/`zoomParams`/`speedParams`/`tiltStyle`/`frame`/
-  `cursor`/`cam`/`export` and re-plans the auto spans under them. Never
-  restate those numbers in a recipe; the seed's doc is their home.
+  `cursor`/`cam`/`export` and re-plans the auto spans under them. It copies
+  the seed's `motionBlur` too, and removes it where the seed has none, so a
+  series whose seed was cut without blur stays without it. Never restate
+  those numbers in a recipe; the seed's doc is their home.
 
 Write the patch as EDITS to `doc.json`, never a rewrite. Keep every field you
 do not understand.
