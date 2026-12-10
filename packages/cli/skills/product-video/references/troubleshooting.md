@@ -123,6 +123,25 @@ screen; a note says when the target cannot reach the middle at that level
 (it is near the recording's edge) or part of it falls outside. `--dry-run`
 writes nothing. Then one `vos frames take --at-zooms` to look.
 
+**The zoom is on the button and the point is beside it.** The planner
+aims at what was pressed. When a step's subject is something else, name it
+on the step and record again (`@vosjs/cli` 0.114 and later):
+
+```json
+{ "id": "play", "do": "click", "selector": "#play", "frame": "#video" }
+```
+
+`frame` goes on a gesture (`click`, `drag`, `type`, `paste`, `press`,
+`hover`), never on a `wait`, a `scroll` or an `expect`, and never beside
+`"zoom": false`. It aims the zoom that step already earns and adds none. If
+the done line says `NOT FRAMED: #3 play #video`, nothing on screen matched
+after the step: the take is still good, but its zoom is on the button, so
+check the selector with `vos look`, or give the step the `ms` its subject
+takes to appear, and record again (this is not a skip, and `--strict` does
+not fail on it: read the line). On a take already recorded without it the
+page is gone, so aim by hand: `vos zoom take --step play --rect x,y,w,h --px`.
+Do not add a `hover` whose only job is to be measured.
+
 ## The browser bar shows the wrong address
 
 The bar's address follows the page (`@vosjs/cli` 0.110 and later): the
