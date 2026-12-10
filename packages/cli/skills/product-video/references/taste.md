@@ -62,7 +62,11 @@ The rubric for judging a take before its render ships. Judge stills
    against stills.
 10. **Camera style is a sentence, not a spice rack.** Default `glide` for
     marketing calm; `snappy` only for dense click-through demos; never mix
-    intents within one short clip.
+    intents within one short clip. A new take is planned with motion blur
+    on (`motionBlur`, a shutter in seconds): it is what lets a fast move
+    read as smooth, and a frame where nothing moves is untouched. Leave it.
+    Remove the field only when a person asks for sharp frames through a
+    move, and never tune its number.
 
 ## Frame & destination
 
