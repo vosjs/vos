@@ -3,8 +3,8 @@
  *
  * A bed is an ordinary AudioClip with music-true defaults: it starts at 0,
  * covers the whole output (looping to fill when the track is shorter than
- * the cut, trimming its tail when it is longer), ducks under the mic when
- * there is a voice to duck under, and fades out instead of stopping dead.
+ * the cut, trimming its tail when it is longer), ducks when there is a voice
+ * to duck under (`hasVoice`), and fades out instead of stopping dead.
  * Every default is a plain clip field the user can change afterwards —
  * defaults, not policy.
  *
@@ -18,6 +18,7 @@ import { ratedSegments } from './lower/lowerToComposition'
 import { migrateMotion, outputEnd } from './lower/motion'
 import { resolveOverlayAnchors } from './lower/anchor'
 import { isRecordingDoc } from './doc/studioDoc'
+import { isVoiceSound } from './lower/duckUnder'
 import type { StudioDoc } from './doc/studioDoc'
 import type { AudioClip, ProjectDoc } from './types'
 
@@ -48,7 +49,11 @@ export interface MusicBedInput {
   trackDuration: number
   /** Current output duration of the doc, seconds. */
   outputDuration: number
-  /** Whether the recording carries a mic track (ducking default). */
+  /**
+   * Whether the video has a voice for the music to go under (`hasVoice`):
+   * a mic, a voice clip, or sound the recorded page played. The ducking
+   * default. The name is from when the mic was the only one.
+   */
   hasMic: boolean
 }
 
@@ -154,8 +159,9 @@ export function refillAudioBeds(
 /**
  * The take's VOICE source key, or null when it has none: the mic sidecar when
  * the take was recorded split (AT), else the legacy mixed track (pre-split
- * takes carried mic+system in the recording's own file). Ducking, the duck-RMS
- * decode and every "has a voice?" UI gate share this one derivation.
+ * takes carried mic+system in the recording's own file). The mic's duck and
+ * its RMS decode read this; whether a video has ANY voice for music to go
+ * under, a voice clip included, is `hasVoice`.
  */
 export function voiceKey(
   doc: Pick<ProjectDoc, 'source'> | StudioDoc,
@@ -166,4 +172,14 @@ export function voiceKey(
   if (src.micKey) return src.micKey
   if (src.meta.hasAudio && !src.meta.hasMic) return src.videoKey
   return null
+}
+
+/**
+ * Does this video have a voice for music to go under: the take's own
+ * (`voiceKey`), a clip that says it is a voice, or sound the recorded page
+ * played that says nothing else? What a music pick reads to turn `duck` on,
+ * and what a surface reads to offer the switch at all.
+ */
+export function hasVoice(doc: StudioDoc): boolean {
+  return !!voiceKey(doc) || (doc.audio ?? []).some(isVoiceSound)
 }

@@ -24,6 +24,8 @@ import {
   resolveOverlayAnchors,
 } from './lower/anchor'
 import { clipGain } from './lower/loudness'
+import { isVoiceSound, voiceStretches } from './lower/duckUnder'
+import { docOutputDuration } from './audioBeds'
 import { ratedSegments } from './lower/lowerToComposition'
 import { migrateMotion } from './lower/motion'
 import { replayedSeconds } from './lower/occurrences'
@@ -164,6 +166,25 @@ export const DOC_FEATURES: readonly DocFeature[] = [
         return { ...rest, gain }
       })
       return { doc: { ...doc, audio } as StudioDoc, notes }
+    },
+  },
+  {
+    id: 'duck-under-voice-clip',
+    since: '0.61.0',
+    name: 'music ducked under a voice clip',
+    before: 'would play that music at its full level under the voice',
+    // Only where it is heard: a clip that ducks, in a document with a voice
+    // clip that plays. Under the mic alone every release ducks alike. No
+    // bake: the lowered music is one clip at two levels, which an older
+    // renderer can only be given as two clips.
+    uses: (doc) => {
+      const ducking = audioOf(doc).filter(
+        (a) => a && a.duck && !isVoiceSound(a),
+      ).length
+      if (!ducking) return 0
+      return voiceStretches(audioOf(doc), docOutputDuration(doc)).length
+        ? ducking
+        : 0
     },
   },
   {

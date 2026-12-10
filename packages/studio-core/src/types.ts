@@ -1232,7 +1232,13 @@ export interface AudioClip {
   loop?: boolean
   /** placed output length when looping (≥ span; defaults to the span). */
   loopLen?: number
-  /** duck this clip under the mic while speech is detected. */
+  /**
+   * Lower this clip under a voice: while the mic speaks (where a host has
+   * decoded it), and while a voice CLIP plays, which the lowering reads off
+   * the document alone (a clip whose `kind` is `voice`, or the recorded
+   * page's own sound that says nothing else). A clip that is itself such a
+   * voice never ducks.
+   */
   duck?: boolean
   /** The template that placed this clip (see the overlay clip's `from`). */
   from?: string

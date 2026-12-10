@@ -1693,7 +1693,7 @@
           },
           "duck": {
             "type": "boolean",
-            "description": "duck under the mic while speech is detected"
+            "description": "lower this clip under a voice: the mic's speech (where the host decodes it), and every voice clip while it plays (a clip whose kind is voice, or page sound that states no kind). A clip that is itself such a voice never ducks"
           },
           "source": {
             "type": "string",

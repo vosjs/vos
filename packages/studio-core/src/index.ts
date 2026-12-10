@@ -639,6 +639,13 @@ export {
 export { computePeaks } from './waveform'
 export { DEFAULT_DUCK, computeMicRms, duckCurve } from './lower/duckCurve'
 export type { DuckOptions, MicRms } from './lower/duckCurve'
+export {
+  isVoiceSound,
+  mergeDuckCurves,
+  voiceDuckCurve,
+  voiceStretches,
+} from './lower/duckUnder'
+export type { VoiceStretch } from './lower/duckUnder'
 export { clipEnvelope, envelopeValueAt } from './lower/audioEnvelope'
 export type { EnvelopePoint } from './lower/audioEnvelope'
 export {
@@ -660,6 +667,7 @@ export {
 export type { BakeResult, DocFeature, UsedFeature } from './docFeatures'
 export {
   docOutputDuration,
+  hasVoice,
   isMusicBed,
   musicBedClip,
   refillAudioBeds,
