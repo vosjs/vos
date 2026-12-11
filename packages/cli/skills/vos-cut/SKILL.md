@@ -187,7 +187,8 @@ Per beat, against `plan` and the recipe:
   decides the level, obey it. `cx`/`cy` = the moment's `focus`. When the
   span should frame an ELEMENT (a step's, or what a press landed on),
   aim it with the verb instead of by hand (`@vosjs/cli` 0.108 and later):
-  `vos zoom <take> --step <id>` adds or re-aims the span over that step,
+  `vos zoom <take> --step <id>` adds or re-aims the span over that step
+  (on what the step FRAMES, when its script said `frame`: 0.114 and later),
   `--span <id> --on <step>` re-aims one and keeps its time, `--press <s>`
   takes the element pressed at a source second, `--rect x,y,w,h` a region
   (`--px` for the recording's pixels). It fits the level to the camera

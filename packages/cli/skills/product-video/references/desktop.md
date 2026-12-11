@@ -208,8 +208,9 @@ that would run it:
 ```
 
 - **Steps**: `wait`, `hover`, `click`, `type`, `press`, `scroll`, `move`,
-  `drag`, `expect`, with `id`, `caption`, `zoom`, `payoff`, `read`,
-  `guard` and `ms` as on a page. `viewport` is the size the window is
+  `drag`, `expect`, with `id`, `caption`, `zoom`, `frame`, `payoff`,
+  `read`, `guard` and `ms` as on a page (`frame` is a selector in this
+  dialect: the pane a button fills, `group[name='Preview']`). `viewport` is the size the window is
   given first, in points; `x`/`y` are the window's points.
 - **Refused, in words, before anything runs**: `url`, `ready`, `peers`,
   a `mask` with `as: "text"` or a `color` (a desktop cover is always one

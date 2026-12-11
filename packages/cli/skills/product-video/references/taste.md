@@ -59,7 +59,13 @@ The rubric for judging a take before its render ships. Judge stills
    thing the beat is about, with breathing room (the subject inside the
    middle ~60% of the crop). `vos zoom take --step <id>` aims a span at a
    step's element and says where it lands, which beats nudging a centre
-   against stills.
+   against stills. When the subject is NOT the control the step presses
+   (the video a Play button starts, the chart a filter redraws, the
+   preview a field fills in), say so in the script: `"frame": "<selector>"`
+   on that step (`@vosjs/cli` 0.114 and later). The recorder measures the
+   subject once the step has settled, and the planned zoom holds the whole
+   of it, without following the cursor down to the button. A subject that
+   already fills the frame gets no zoom, which is the right answer.
 10. **Camera style is a sentence, not a spice rack.** Default `glide` for
     marketing calm; `snappy` only for dense click-through demos; never mix
     intents within one short clip. A new take is planned with motion blur
