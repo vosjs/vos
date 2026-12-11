@@ -282,11 +282,12 @@ export const BACKGROUND_HELP = `  --background <name|url|none>  what stands behi
                        title (any case), a URL or a file (an image extension is a still, anything else a
                        loop every 10 s), or none: the loop is removed and the frame keeps its own colour
                        (frame.background). A name the library does not hold is refused, never fetched.
-                       create, record, ingest and plan write it into the take's frame; absent, a NEW take
-                       opens on the library's first loop (a flat ground offline) and a take that has a
-                       doc.json keeps its frame. render, frames and deliver use it for that run only and
-                       leave doc.json alone. To keep one on a take that is already cut, changing nothing
-                       else: vos backdrops <name> --apply <take>`
+                       create, record, ingest and plan write it into the take's frame; absent, a NEW plan
+                       opens on the library's first loop (a flat ground offline): a first record, a record
+                       over a take without --reuse, and plan --fresh. A plan over a doc.json, and a record
+                       with --reuse, keep the frame the take has. render, frames and deliver use it for
+                       that run only and leave doc.json alone. To keep one on a take that is already cut,
+                       changing nothing else: vos backdrops <name> --apply <take>`
 
 export const HELP = `vos — record a browser flow, plan effects, render a product video; sync with vos.so
 

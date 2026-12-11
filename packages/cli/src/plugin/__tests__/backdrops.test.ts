@@ -161,10 +161,15 @@ describe('backdropFromKey', () => {
 })
 
 describe('readBackgroundAsk', () => {
-  it('none in any case, and an empty value, are none', () => {
+  it('none in any case is none', () => {
     expect(readBackgroundAsk('none')).toEqual({ kind: 'none' })
     expect(readBackgroundAsk('NONE')).toEqual({ kind: 'none' })
-    expect(readBackgroundAsk('')).toEqual({ kind: 'none' })
+  })
+
+  it('an empty value is refused, never read as none', () => {
+    // What an unset shell variable leaves: it must not take the loop away.
+    expect(() => readBackgroundAsk('')).toThrow(/--background is empty/)
+    expect(() => readBackgroundAsk('   ')).toThrow(/--background is empty/)
   })
 
   it('a value with a scheme is a URL', () => {
@@ -236,6 +241,8 @@ describe('findBackdropRow', () => {
       'linen-mint',
     ])
     expect(nearestBackdrops(SET, 'bogus-slug')).toEqual([])
+    // A colour's name is shared across designs.
+    expect(nearestBackdrops(SET, 'sky-blue')).toContain('linen-sky')
     const many: BackdropRow[] = Array.from({ length: 9 }, (_, i) => ({
       slug: `arcs-${i}`,
       duration: 12,

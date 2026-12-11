@@ -219,9 +219,13 @@ export function backdropTable(
     `  ${c.map((v, i) => (i === c.length - 1 ? v : v.padEnd(widths[i]))).join('  ')}`.trimEnd()
   const first = rows[0]
   const designs = new Set(rows.map(designOf))
+  // A design shown in part says how much of it this is: one row of Linen
+  // is not a design of one colour.
+  const whole = all.filter((r) => designOf(r) === designOf(first)).length
+  const colours = `colour${whole === 1 ? '' : 's'}`
   const title =
     designs.size === 1
-      ? `${designTitleOf(first)}, ${rows.length} colour${rows.length === 1 ? '' : 's'} (${collectionOf(first)})`
+      ? `${designTitleOf(first)}, ${rows.length < whole ? `${rows.length} of its ${whole} ${colours}` : `${whole} ${colours}`} (${collectionOf(first)})`
       : `${rows.length} backdrops`
   return [
     title,
@@ -430,7 +434,7 @@ async function applyToTake(
   const media = doc.frame.backgroundMedia
   const fields = media
     ? `frame.backgroundMedia is its ${media.kind === 'image' ? 'picture' : `${media.duration ?? '?'} s loop`}${media.dim ? `, the dim kept at ${media.dim}` : ''}; frame.background is ${doc.frame.background}`
-    : `frame.backgroundMedia is removed; frame.background stays ${doc.frame.background}`
+    : `frame.backgroundMedia is null (no loop); frame.background stays ${doc.frame.background}`
   r.done(
     {
       take: resolve(dir),
@@ -440,7 +444,7 @@ async function applyToTake(
       background: doc.frame.background,
       was,
     },
-    `Backdrop of ${take.paths.doc}: ${now} (was ${was})\n  ${fields}\n  Nothing else in the document changed. See it: vos frames ${dir} --frame <t>`,
+    `Backdrop of ${take.paths.doc}: ${now}\n  before: ${was}\n  ${fields}\n  Nothing else in the document changed. See it: vos frames ${dir} --frame <t>`,
   )
   return EXIT_OK
 }

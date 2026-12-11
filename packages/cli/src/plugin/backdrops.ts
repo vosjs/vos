@@ -152,14 +152,20 @@ const isFile = (path: string): boolean => {
  * Sorts a value into `none`, a URL or file, or a library name. A URL has a
  * scheme; a file starts with `/` or `.`, or exists in the take directory.
  * Everything else is a NAME, so a mistyped one is looked up and refused, never
- * requested as an address.
+ * requested as an address. An EMPTY value is refused: it is what an unset
+ * shell variable leaves (`--background "$BG"`), and reading it as `none`
+ * would take a take's loop away without a word.
  */
 export function readBackgroundAsk(
   value: string,
   takeDir?: string,
 ): BackgroundAsk {
   const v = value.trim()
-  if (v === '' || v.toLowerCase() === 'none') return { kind: 'none' }
+  if (v === '')
+    throw new UsageError(
+      "--background is empty: give a backdrop's name (vos backdrops lists them), a URL, a file, or none to remove the loop",
+    )
+  if (v.toLowerCase() === 'none') return { kind: 'none' }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || /^(data|blob):/i.test(v))
     return { kind: 'media', key: v }
   if (v.startsWith('/') || v.startsWith('.') || /^[a-z]:[\\/]/i.test(v))
@@ -197,6 +203,12 @@ const sharedPrefix = (a: string, b: string): number => {
   return i
 }
 
+/** Whether two slugs hold one whole word (three letters or more) in common. */
+const sharesWord = (a: string, b: string): boolean => {
+  const words = new Set(b.split('-').filter((w) => w.length >= 3))
+  return a.split('-').some((w) => w.length >= 3 && words.has(w))
+}
+
 /** Up to `most` of `names` that a name which matched none most likely meant, nearest first. */
 export function nearestNames(
   names: readonly string[],
@@ -217,6 +229,9 @@ export function nearestNames(
         // One design's colours share its name: `orchid-blue` is near every
         // `orchid-…`.
         sharedPrefix(want, slug) >= 4 ? limit : Infinity,
+        // A colour's name is shared across designs: `sky-blue` is near every
+        // `…-sky`.
+        sharesWord(want, slug) ? limit : Infinity,
       )
       return { given, d, i }
     })
