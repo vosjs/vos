@@ -204,7 +204,7 @@ import {
 import type { PerBeatReport } from './beats'
 import { cmdScore } from './score'
 import { cmdAudio } from './audio'
-import { cmdMusic } from './musicCmd'
+import { cmdMusic, MUSIC_VERBS } from './musicCmd'
 import { PlatformBehindError } from './platformEngine'
 import {
   bareCaptionsFlag,
@@ -335,12 +335,16 @@ Take pipeline
             the library as an agent reads it, one line per track: slug, genre, length, tempo (a ? on an uncertain beat), vocals, loops, the sentence a person wrote. The facts are GET /api/music's
   vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top 3] [--json]
             the beds that fit THIS film, best first, each with its reasons and the vos score line that places it: the film's length, its cuts (captions, joins, page changes, zoom marks), its payoff (--at, else the step marked "payoff": true, else the last step marked "zoom": true, else the last cut before the end card) and its voice are read from the document and every track is scored (a swell on the payoff, cuts on the beat, the asked mood or words, calm under a voice, an ending that meets the film's) after the hard rules (covers the film or loops, no quiet intro under frame one, no sung lead under a voice). --json carries every track, the refused with their reason. Ties fall to the take, so two films asking the same thing get different beds
+  vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]
+            the brief for music WRITTEN for this film, as code an agent composes (the vos-compose skill) and vos music render plays: the film's length, payoff (as vos music pick reads it), cuts and voice, and the tempo in --bpm (96-128) at which the payoff is a bar line, with the bar and beat every cut falls on at that tempo. A piece keeps one tempo and starts with the film, so the tempo is what puts its entries on the film's moments. Writes BRIEF.md (the page to compose from: the setcpm line, the payoff bar, the last bar line with room to ring, the render, check and score commands) and brief.json beside it, in <take>/music/ (--out moves them). --prefer leans towards a tempo among those that fit alike; --genre and --mood are carried into the brief as asked; --cc-by lets the piece use credited sounds (the default holds its render to CC0). Make it again when the cut changes: the tempo is fitted to these seconds
+  vos music render|check|tempo|cards|reference|sounds|notes-check|arrangement-check|clarity-check …
+            the music engine's own commands (@vosjs/music), under this name with the arguments its vos-music command takes; vos music <command> --help prints each one's. render <piece.js> <seconds> <out.wav> plays a piece to a WAV and writes its provenance (every sound, with its licence) and its facts (tempo, bar length, the bar lines where parts come in) beside it; check prints the gate; tempo fits a tempo to moments in seconds; sounds fetch <dir> downloads the sound files a render needs (VOS_MUSIC_SOUNDS or --sounds names the directory)
   vos backdrops [--tone dark|mid|light] [--collection <name>] [--design <slug>] [--sheet <out.png>] [--json]
             the backdrop library (GET /api/backdrops, no account): each collection a heading, each design a line of its colours' slugs with their tones, and the one a new take opens on marked *. --tone and --collection filter; --design <slug> lists one design's colours in full (slug, title, tone, ground, loop length, poster); --sheet <out.png> writes ONE contact sheet of the posters the filters leave, each captioned with its slug and tone (24 at most: past that it takes a colour of each design in turn until it is full, and says how to narrow); --json answers the rows, with their poster and 1080p addresses
   vos backdrops <name|url|none> [--apply <take>] [--json]
             one backdrop in full; with --apply <take> it is KEPT on a take that is already cut: frame.background (the loop's ground) and frame.backgroundMedia (the loop, its length and poster; the dim the frame had stays) are written into doc.json and nothing else changes. <name> is a slug or a title in any case; a URL or a file is taken as given; none removes the loop and the frame keeps its own colour. Preview first: vos frames <take> --frame <t> --background <name>
   vos score <take> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]
-            the film's music as one audio clip (id score): reads the track's loudness, finds its strongest swell and offsets the track so the swell lands at --at (a step, resolved through the cut, or output seconds; in a joined take a later input's step is m1:<step id>, and a name that matches nothing is answered with the steps there are); without --at it starts where the track first rises above its median level. --track best runs vos music pick and places its first pick, its payoff as --at unless one is given. The clip carries its measured loudness and a target, --normalize (default -16 LUFS), with --gain (default 0.5) a trim on it; --normalize off plays it at --gain alone
+            the film's music as one audio clip (id score): reads the track's loudness, finds its strongest swell and offsets the track so the swell lands at --at (a step, resolved through the cut, or output seconds; in a joined take a later input's step is m1:<step id>, and a name that matches nothing is answered with the steps there are); without --at it starts where the track first rises above its median level. --track best runs vos music pick and places its first pick, its payoff as --at unless one is given. The clip carries its measured loudness and a target, --normalize (default -16 LUFS), with --gain (default 0.5) a trim on it; --normalize off plays it at --gain alone. A piece made for this film (vos music make, then vos music render: its <file>.facts.json and brief.json beside it) is placed as what it is: it starts when the film does, the answer says which bar the payoff and each cut fall on, and a payoff that has moved since the brief is said, with the piece entered later when that still lands it
   vos audio measure <take> [--json]
             every audio clip's loudness (BS.1770 integrated LUFS and sample peak, the meter check-video reads a render with), written beside it in doc.json as loudness { lufs, peakDb, at, src }; a clip's normalize (a target in LUFS, -30..-6) plays it at the gain that reaches it, past 1 if need be, capped so its peak stays under -1 dBFS, and only once it is measured for its own key
   vos port inventory <page.html|project dir> [--render <their render.mp4>] [--out port] [--json]
@@ -3459,7 +3463,13 @@ export async function run(argv: string[]): Promise<number> {
     // `vos <verb> --help` is a question, never a usage error: an agent that
     // asks a verb for its flags used to get one line and exit 2, and went
     // grepping the package for the answer.
-    if (rest.includes('--help') || rest.includes('-h')) {
+    // A music engine command answers --help itself, with its own usage.
+    const engineHelp =
+      cmd === 'music' &&
+      rest[0] !== undefined &&
+      !rest[0].startsWith('-') &&
+      !MUSIC_VERBS.includes(rest[0])
+    if (!engineHelp && (rest.includes('--help') || rest.includes('-h'))) {
       process.stdout.write(verbHelp(cmd === 'backdrop' ? 'backdrops' : cmd))
       return EXIT_OK
     }

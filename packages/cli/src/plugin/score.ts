@@ -13,6 +13,13 @@
  * level, past any near-silent count-in. The clip covers the film (`out` =
  * `in` + the film's length, clamped to the track, said when it cannot).
  *
+ * A piece written for THIS film (`vos music make`, then `vos music render`)
+ * is placed by what it is, not by what it measures as: it has its facts
+ * beside it (`<piece.wav>.facts.json`) and its brief (`brief.json`), so it
+ * starts when the film does, and the answer says which bar the payoff and
+ * each cut fall on. The swell is still measured and printed, as the check
+ * that the audio opens up where the bars say it does.
+ *
  * The clip is ONE audio clip with id `score`, written or replaced in
  * doc.json; `--dry-run` prints the plan and the envelope instead.
  *
@@ -46,6 +53,7 @@ import {
   resolveAnchor,
 } from '@vosjs/studio-core'
 import { launchBrowser } from '../browser'
+import { gridWords, onGrid, planMade, readMade } from './madeMusic'
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
@@ -839,6 +847,8 @@ export async function cmdScore(argv: string[]): Promise<number> {
   }
 
   const track = await resolveTrack(dir, chosen, flags, dryRun)
+  // A piece rendered by the music engine says what it is beside itself.
+  const made = readMade(track.path)
   let measured: Measured
   try {
     r.log(`measuring ${track.name}…`)
@@ -849,13 +859,80 @@ export async function cmdScore(argv: string[]): Promise<number> {
   const curve = levelCurve(measured.blocks, measured.unit)
   const swell = findSwell(curve)
   const film = docOutputDuration(doc)
-  const plan = planScore({
-    trackDuration: measured.duration,
-    film,
-    curve,
-    swell,
-    at: at ? at.at : null,
-  })
+  // The film as a brief reads it: its payoff and its cuts, for a made piece.
+  const summary = made
+    ? filmSummaryOf(doc, {
+        seed: readSyncState(dir)?.vosId ?? basename(resolve(dir)),
+        ...(at ? { payoff: at.at } : {}),
+      })
+    : null
+  const briefCue = made?.brief?.tempo.cues.find((c) => c.main)
+  /** Track seconds of the piece's own payoff line: the bar line the brief put the payoff on. */
+  const cue = briefCue ? r3(briefCue.at - briefCue.off) : null
+  const madePlan =
+    made?.brief && summary
+      ? planMade({
+          trackDuration: measured.duration,
+          film,
+          cue,
+          at: at ? at.at : (summary.payoff ?? null),
+        })
+      : null
+  const plan: ScorePlan = madePlan
+    ? {
+        in: madePlan.in,
+        out: madePlan.out,
+        swellAt:
+          swell && swell.at >= madePlan.in && swell.at <= madePlan.out
+            ? r3(swell.at - madePlan.in)
+            : null,
+        notes: madePlan.notes,
+      }
+    : planScore({
+        trackDuration: measured.duration,
+        film,
+        curve,
+        swell,
+        at: at ? at.at : null,
+      })
+  if (made?.note) plan.notes.push(made.note)
+  // The bars say where the piece opens up; the audio is asked too.
+  if (
+    madePlan &&
+    madePlan.cueAt !== null &&
+    plan.swellAt !== null &&
+    Math.abs(plan.swellAt - madePlan.cueAt) > made!.facts.bar + WINDOW_SECONDS
+  )
+    plan.notes.push(
+      `the audio's strongest rise arrives at ${plan.swellAt.toFixed(1)}s and the payoff line is at ${madePlan.cueAt.toFixed(1)}s: the entry on the payoff bar is not the biggest change in the piece as it measures`,
+    )
+  if (
+    made?.brief &&
+    Math.abs(made.brief.film.duration - film) > 0.05 &&
+    !plan.notes.some((n) => n.includes('shorter than the film'))
+  )
+    plan.notes.push(
+      `the film is ${film.toFixed(2)}s now and the brief was written for ${made.brief.film.duration.toFixed(2)}s: its cuts may have moved, so read the lines below`,
+    )
+  const grid =
+    made && summary
+      ? onGrid(
+          [
+            ...(summary.payoff !== undefined
+              ? [{ name: 'payoff', at: summary.payoff }]
+              : []),
+            ...summary.cuts
+              .filter(
+                (c) =>
+                  summary.payoff === undefined ||
+                  Math.abs(c - summary.payoff) > 0.04,
+              )
+              .map((c, i) => ({ name: `cut${i + 1}`, at: c })),
+          ],
+          made.facts,
+          plan.in,
+        )
+      : null
   const clip: AudioClip = {
     id: SCORE_ID,
     key: track.key,
@@ -929,10 +1006,14 @@ export async function cmdScore(argv: string[]): Promise<number> {
   const swellLine = swell
     ? `swell: +${swell.rise.toFixed(1)} dB from ${swell.from.toFixed(1)}s, arriving ${swell.at.toFixed(1)}s into the track (peak ${swell.peakLevel.toFixed(1)} ${measured.unit} at ${swell.peak.toFixed(1)}s)`
     : 'swell: none (no sustained rise of 3 dB or more)'
-  const placeLine =
-    at && plan.swellAt !== null
+  const placeLine = madePlan
+    ? `the piece was written to this film (${made!.facts.bpm} bpm, a bar is ${made!.facts.bar.toFixed(3)}s): it starts at ${plan.in.toFixed(2)}s${plan.in === 0 ? ', with the film' : ''}${madePlan.cueAt !== null ? `, and its payoff line plays at ${madePlan.cueAt.toFixed(2)}s of film` : ''}${plan.swellAt !== null ? `; the measured swell arrives at ${plan.swellAt.toFixed(2)}s` : ''}`
+    : at && plan.swellAt !== null
       ? `the track starts at ${plan.in.toFixed(2)}s, so the swell lands at ${plan.swellAt.toFixed(2)}s of film (asked: ${at.via})`
       : `the track starts at ${plan.in.toFixed(2)}s${at ? ` (asked: ${at.via})` : ', its first rise above its median level'}`
+  const gridLines = grid?.length
+    ? `\n  on its bars: ${gridWords(grid).join('\n  on its bars: ')}`
+    : ''
   r.done(
     {
       take: resolve(dir),
@@ -944,9 +1025,20 @@ export async function cmdScore(argv: string[]): Promise<number> {
       clip,
       playsAt,
       notes: plan.notes,
+      ...(made
+        ? {
+            made: {
+              bpm: made.facts.bpm,
+              bar: made.facts.bar,
+              brief: made.brief !== null,
+              payoffLine: madePlan?.cueAt ?? null,
+              grid,
+            },
+          }
+        : {}),
       envelope,
     },
-    `${dryRun ? 'Would score' : 'Scored'} ${dir} with ${track.name} (${measured.duration.toFixed(1)}s, ${label})\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json`}`,
+    `${dryRun ? 'Would score' : 'Scored'} ${dir} with ${track.name} (${measured.duration.toFixed(1)}s, ${label})\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${gridLines}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json`}`,
   )
   return EXIT_OK
 }

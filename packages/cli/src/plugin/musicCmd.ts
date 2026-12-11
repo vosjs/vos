@@ -1,12 +1,22 @@
 /**
- * `vos music ls` and `vos music pick`: the library read as a list an
- * agent can filter, and the ranking of every track against THIS film.
+ * `vos music`: the library read as a list an agent can filter, the ranking
+ * of every track against THIS film, and music written for the film as code.
  *
  *   vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops]
  *                [--bpm 90-120] [--min-length <s>] [--q <words>] [--json]
  *   vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>]
  *                [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]...
  *                [--top 3] [--json]
+ *   vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm 96-128]
+ *                [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice]
+ *                [--cc-by] [--out <dir>] [--dry-run] [--json]
+ *   vos music render|check|tempo|cards|reference|sounds|… : the engine's own
+ *                commands (`@vosjs/music`), hosted here under this name
+ *
+ * `make` writes the BRIEF a piece is composed from: the film's length, its
+ * payoff and its cuts, and the tempo at which the payoff is a bar line, with
+ * the bar each cut opens. A piece keeps one tempo and starts with the film,
+ * so that tempo is what puts the music's entries on the film's moments.
  *
  * `pick` builds the film's summary from the take's doc.json (or a
  * program's config.json): its length, its cuts (layers, joins, page
@@ -17,10 +27,19 @@
  * When nothing fits it says so and points to composing a score.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { basename, resolve } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { rankBeds, trackBySlug } from '@vosjs/shared/music'
 import { filmSummaryOf, musicSlugsOfDoc } from '@vosjs/studio-core'
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
+import {
+  BRIEF_BPM,
+  BRIEF_FILE,
+  briefFor,
+  briefMarkdown,
+  cueLine,
+  cuesOf,
+} from './madeMusic'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
 import {
@@ -30,7 +49,7 @@ import {
   readSyncState,
 } from './platform'
 import { resolveAt } from './score'
-import { loadTake } from './take'
+import { loadTake, writeJson } from './take'
 import type { BedTrack, FilmSummary, RankedBed } from '@vosjs/shared/music'
 import type { ProgramAnchorDoc, StudioDoc } from '@vosjs/studio-core'
 
@@ -41,12 +60,30 @@ const BOOLEAN_FLAGS = new Set([
   'voice',
   'no-voice',
   'fade-in',
+  'cc-by',
+  'dry-run',
 ])
 const MULTI_FLAGS = new Set(['like'])
 
 const USAGE =
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
-  'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]'
+  'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]\n' +
+  'vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]\n' +
+  "vos music render|check|tempo|cards|reference|sounds|notes-check|arrangement-check|clarity-check …  (the music engine's commands; vos music <command> --help)"
+
+/** The verbs that are this file's own; any other is the engine's, if it has one by that name. */
+export const MUSIC_VERBS = ['ls', 'pick', 'make']
+
+/** The music engine's command line, hosted under `vos music`. */
+async function engineCli(): Promise<typeof import('@vosjs/music/cli')> {
+  try {
+    return await import('@vosjs/music/cli')
+  } catch (err) {
+    throw new Error(
+      `the music engine (@vosjs/music) could not be loaded: ${(err as Error).message}`,
+    )
+  }
+}
 
 const mmss = (s: number) => {
   const whole = Math.round(s)
@@ -243,16 +280,138 @@ export function pickWords(
   return `${head}\n${lines.join('\n')}${tail}`
 }
 
+/** `--mood "warm, easy"`: the words, trimmed. */
+export function moodWords(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((w) => w.trim())
+    .filter(Boolean)
+}
+
+/** `--bpm 100-124` for a brief: both ends, the lower first. */
+export function briefRange(raw: string | undefined): [number, number] {
+  if (raw === undefined) return BRIEF_BPM
+  const range = bpmRange(raw)
+  if (
+    !range ||
+    !Number.isFinite(range[1]) ||
+    !(range[0] > 0) ||
+    range[1] < range[0]
+  )
+    throw new UsageError(
+      `--bpm expects <lowest>-<highest>, as in 100-124, got "${raw}"`,
+    )
+  return range
+}
+
+async function musicMake(
+  ref: string | undefined,
+  flags: Record<string, string | true>,
+  r: ReturnType<typeof createReporter>,
+): Promise<number> {
+  if (!ref) throw new UsageError(USAGE)
+  const { doc, seed, dir } = await loadFilm(ref)
+  const atRaw = strFlag(flags, 'at')
+  const at = atRaw !== undefined ? resolveAt(doc as never, atRaw) : null
+  if (flags.voice === true && flags['no-voice'] === true)
+    throw new UsageError('--voice and --no-voice together say nothing')
+  const film = filmSummaryOf(doc, {
+    seed,
+    ...(at ? { payoff: at.at } : {}),
+    ...(flags.voice === true
+      ? { voice: true }
+      : flags['no-voice'] === true
+        ? { voice: false }
+        : {}),
+  })
+  const bpm = briefRange(strFlag(flags, 'bpm'))
+  const preferRaw = strFlag(flags, 'prefer')
+  const prefer = preferRaw !== undefined ? numFlag(flags, 'prefer', 0) : null
+  if (prefer !== null && !(prefer >= bpm[0] && prefer <= bpm[1]))
+    throw new UsageError(
+      `--prefer expects a tempo inside ${bpm[0]}-${bpm[1]}, got "${preferRaw}"`,
+    )
+  let engine: typeof import('@vosjs/music')
+  try {
+    engine = await import('@vosjs/music')
+  } catch (err) {
+    throw new Error(
+      `the music engine (@vosjs/music) could not be loaded: ${(err as Error).message}`,
+    )
+  }
+  const fits = engine.fitTempo({
+    cues: cuesOf(film),
+    bpm,
+    ...(prefer !== null ? { prefer } : {}),
+    top: 4,
+  })
+  const here = dir ?? dirname(resolve(ref))
+  const outDir = resolve(strFlag(flags, 'out') ?? join(here, 'music'))
+  const brief = briefFor(film, fits, {
+    id: dir ? basename(resolve(dir)) : basename(ref, '.json'),
+    genre: strFlag(flags, 'genre'),
+    mood: moodWords(strFlag(flags, 'mood')),
+    bpm,
+    set: flags['cc-by'] === true ? 'cc-by' : 'cc0',
+    payoffVia: at
+      ? at.via
+      : film.payoff !== undefined
+        ? "the film's own payoff"
+        : undefined,
+  })
+  const typed = relative(process.cwd(), outDir) || '.'
+  const page = briefMarkdown(brief, { take: dir ? ref : null, dir: typed })
+  const dryRun = flags['dry-run'] === true
+  const files = [join(typed, 'BRIEF.md'), join(typed, BRIEF_FILE)]
+  if (!dryRun) {
+    await mkdir(outDir, { recursive: true })
+    await writeFile(join(outDir, 'BRIEF.md'), page)
+    await writeJson(join(outDir, BRIEF_FILE), brief, true)
+  }
+  const t = brief.tempo
+  const cuts = t.cues.filter((c) => !c.main)
+  const onLine = cuts.filter((c) => c.on !== 'off').length
+  const main = t.cues.find((c) => c.main)
+  const head = `${film.duration.toFixed(1)}s film, ${film.cuts.length} cut${film.cuts.length === 1 ? '' : 's'}${film.payoff !== undefined ? `, payoff at ${film.payoff.toFixed(2)}s` : ', no payoff named (--at names one)'}${film.voice ? ', a voice' : ''}`
+  r.done(
+    { film, brief, files, dryRun },
+    [
+      `${dryRun ? 'Would brief' : 'Briefed'} ${ref}: ${head}`,
+      `  ${t.bpm} bpm (a bar is ${t.bar.toFixed(3)}s), looked for in ${bpm[0]}-${bpm[1]}${brief.others.length ? `; next ${brief.others.map((o) => o.bpm).join(', ')}` : ''}`,
+      ...(main ? [`  ${cueLine(main)}`] : []),
+      ...(cuts.length
+        ? [
+            `  ${onLine} of ${cuts.length} cut${cuts.length === 1 ? '' : 's'} on a bar line or a beat`,
+          ]
+        : []),
+      dryRun
+        ? '  (dry run: nothing written)'
+        : `  wrote ${files.join(' and ')}`,
+      `  next: compose ${join(typed, 'piece.js')} from the brief (the vos-compose skill), then the commands in BRIEF.md`,
+    ].join('\n'),
+  )
+  return EXIT_OK
+}
+
 export async function cmdMusic(argv: string[]): Promise<number> {
+  // A verb that is not this file's own is the engine's: its arguments go
+  // to it as typed, and its usage and help come back in this name.
+  const first = argv[0]
+  if (first && !first.startsWith('--') && !MUSIC_VERBS.includes(first)) {
+    const cli = await engineCli()
+    if (cli.COMMANDS.some((c) => c.name === first))
+      return await cli.main(argv, process.cwd(), 'vos music')
+  }
   const { positionals, flags, multi } = parseArgs(
     argv,
     BOOLEAN_FLAGS,
     MULTI_FLAGS,
   )
   const verb = positionals[0]
-  if (flags.help === true || !verb || !['ls', 'pick'].includes(verb))
+  if (flags.help === true || !verb || !MUSIC_VERBS.includes(verb))
     throw new UsageError(USAGE)
   const r = createReporter(flags.json === true)
+  if (verb === 'make') return await musicMake(positionals[1], flags, r)
   const origin = platformOrigin({
     origin: strFlag(flags, 'origin'),
     api: strFlag(flags, 'api'),
