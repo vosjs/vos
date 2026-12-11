@@ -78,11 +78,47 @@ The rubric for judging a take before its render ships. Judge stills
 
 11. **Footage honesty.** Never export above the recording's capture width —
     `validate` warns; fix the viewport at record time instead of upscaling.
-12. **Background is ambience, not a subject.** A `frame.backgroundMedia`
-    loop should sit _behind_ the work, never compete with it: prefer a calm
-    ambient loop, and set `dim` (≈0.2–0.4) whenever the card carries dense
-    UI or the take runs long enough to loop visibly. A high-contrast or fast
-    background behind a text-heavy screen is a rejection.
+12. **Background is ambience, not a subject, and it is chosen.** A new
+    take opens on the first backdrop of vos.so's library, whatever the
+    product looks like (`record` and `plan` name it and its tone in their
+    last lines, `vos info take` on its second). Look at the first still and
+    ask whether the window stands off its ground. It should differ from the
+    window in front of it: a light interface on a `dark` or `mid` ground, a
+    dark one on a `light` or `mid` ground. Dark on dark and white on white
+    both lose the card's edge, and are a rejection. When the person names
+    a tone, the tone is theirs: inside it, take the ground whose colour
+    stands furthest from the window's, and say what it cost the edge.
+    - **See the choices** (0.115 and later): `vos backdrops` lists every
+      design under its collection with its colours and their tones;
+      `vos backdrops --tone light --sheet bg.png` tiles the posters of the
+      ones a filter leaves, to LOOK at. A design's colours are one
+      animation in other palettes: choose the design by its shapes, then
+      a colour in the product's own hue family or a quiet neutral, never
+      a second strong hue beside its accent.
+    - **Try before keeping**: `vos frames take --frame <t> --background
+      <slug>` draws the take on it and leaves doc.json alone. Read a still
+      at rest, where the ground shows (a zoom apex may show none of it).
+    - **Keep it**: `vos backdrops <slug> --apply take` writes the loop and
+      its ground into doc.json and changes nothing else. (`vos plan take
+      --background <slug>` writes it too, but it is a plan: it proposes
+      the automatic zooms again.) On an earlier CLI, copy the row from
+      `GET https://vos.so/api/backdrops` into `frame.backgroundMedia`
+      (`key` = `urls["1080p"]`, `duration`) and `frame.background`
+      (`ground`).
+    - **It lasts as long as the plan does.** `vos record --reuse` and a
+      plain `vos plan` keep it; a record without `--reuse` and `vos plan
+      --fresh` open on the first backdrop again, so pass `--background
+      <slug>` to those, or apply it again. Known before the first record?
+      `vos record … --background <slug>` opens the take on it.
+    - A brand's own loop or picture is a file in the take or a URL in
+      `frame.backgroundMedia.key`; `--background none` removes the loop and
+      the frame keeps its own colour.
+
+    Whatever it is, the loop sits _behind_ the work and never competes with
+    it: prefer a calm one, and set `dim` (≈0.2–0.4) whenever the card
+    carries dense UI or the take runs long enough to loop visibly. A
+    high-contrast or fast background behind a text-heavy screen is a
+    rejection. Say in the hand-off which backdrop the video is on and why.
 13. **Tilt is punctuation, not texture.** `doc.tilt` spans lean the card for
     a beat and return to rest — at most one pose change per ~5s, in the
     ±5..18° band, paired with the zoom moments (same `in`/`out` chains the

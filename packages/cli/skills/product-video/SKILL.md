@@ -337,9 +337,9 @@ person before recording**; an answer that does neither was not an answer.
    **Recording again into a take you already cut** (a fixed step, a longer
    hold, the product changed): add `--reuse` (`@vosjs/cli` 0.81 and later).
    The new footage replaces the old and your cut (zooms, captions, layers,
-   cover, sound) is re-timed onto it in the same command; the last line
-   names what it kept and what could not follow. Without it the take is
-   planned fresh and the cut waits in `doc.prev.json`.
+   cover, sound, backdrop) is re-timed onto it in the same command; the last
+   line names what it kept and what could not follow. Without it the take is
+   planned fresh, on the first backdrop again; the cut waits in `doc.prev.json`.
    (`vos create --actions actions.json out.webm --strict` is the one-shot
    record+render verb — fine for a quick first pass, but THIS skill's loop
    reviews frames before rendering, so prefer the separate verbs here.)
@@ -357,11 +357,11 @@ person before recording**; an answer that does neither was not an answer.
      pair with zoom moments (same in/out chains the moves), one pose change
      per ~5s beat. `"source": "manual"` on spans you touch;
      `tiltStyle: "subtle"|"medium"|"strong"` records the auto wand.
-   - `frame.backgroundMedia`: a video loop / image behind the card —
-     `{"kind":"video","key":"/bg.webm","duration":10,"dim":0.2}`.
-     `key` = a file dropped in the take dir (`"/bg.webm"`) or a media URL;
-     video needs `duration` (OUTPUT-anchored modulo loop); `dim` 0..1 scrim.
-     Ambience, not a subject — dim it behind dense UI.
+   - `frame.backgroundMedia`: the loop behind the card. A new take opens
+     on the library's FIRST backdrop whatever the product looks like, so
+     look at a still and choose one (taste.md 12): `vos backdrops` lists
+     them, `vos backdrops <slug> --apply take` keeps one (0.115 and later).
+     Your own file or URL works too: `key`, `duration`, `dim` 0..1 scrim.
    - `audio`: OUTPUT-anchored clips; `key` may be a file dropped into the
      take dir (`"/music.mp3"`) or a library track; gain/fades/loop. Muxed
      on full renders (Opus/AAC); `--range` stays silent; forces
@@ -382,7 +382,7 @@ person before recording**; an answer that does neither was not an answer.
      (seconds, half res — never ship drafts) → re-frame the changed region.
    - **Trying a presentation? Use a flag, not a scratch script.** `render`/`frames`
      take doc overrides — `--set <path>=<value>` (repeatable; JSON-or-string),
-     `--frame <macos|windows|minimal|none>` (render), `--background <url>` — that
+     `--frame <macos|windows|minimal|none>` (render), `--background <name|url|none>` — that
      patch the doc in memory (doc.json untouched) and are lint-gated. So
      `vos frames take --frame 2.0 --set frame.browserBar.kind=mac-light --set tilt[0].rx=8`
      previews a framed, tilted card without touching the file.
