@@ -22,7 +22,7 @@ import { renderAnimation } from './renderAnimation'
 import {
   applyAndValidate,
   hasOverrides,
-  resolveBackdropSlug,
+  resolveBackgroundOverride,
 } from './docOverride'
 import type { EnvelopePoint, LoweredAudioClip } from '@vosjs/studio-core'
 import type { DocOverrides } from './docOverride'
@@ -78,7 +78,7 @@ export async function renderTake(
   // Product-surface overrides (--set/--frame/--background): patch the doc in
   // memory + lint before anything renders (doc.json on disk is untouched).
   if (opts.overrides && hasOverrides(opts.overrides)) {
-    await resolveBackdropSlug(opts.overrides)
+    await resolveBackgroundOverride(opts.overrides, dir)
     applyAndValidate(doc, opts.overrides)
   }
 

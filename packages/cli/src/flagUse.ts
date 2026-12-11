@@ -78,7 +78,8 @@ export function helpFlagsFor(help: string, verb: string): string[] {
   return [...out]
 }
 
-function editDistance(a: string, b: string): number {
+/** How many single-letter edits turn `a` into `b`. */
+export function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
     let prev = row[0]

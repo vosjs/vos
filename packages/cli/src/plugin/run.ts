@@ -1,6 +1,6 @@
 import { videoFormat } from '../outputs'
 import { landedLines, waitForLanded } from './landed'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
@@ -138,8 +138,10 @@ import {
   noRecordingLine,
 } from './encode'
 import { planTake } from './plan'
-import type { PlanSummary } from './plan'
+import type { PlanOptions, PlanSummary } from './plan'
 import { openingBackdrop } from './backdrops'
+import type { TakeBackground } from './backdrops'
+import { cmdBackdrops } from './backdropsCmd'
 import { renderTake } from './renderTake'
 import {
   PushRefusedError,
@@ -223,7 +225,7 @@ import {
 } from './machineCmd'
 import { cmdFeedback } from './feedback'
 import { inert } from './inert'
-import type { Backdrop, ProjectDoc } from '@vosjs/studio-core'
+import type { ProjectDoc } from '@vosjs/studio-core'
 import type { ActionsFile } from './actions'
 import type { ParsedArgs } from './args'
 
@@ -272,32 +274,48 @@ export const MULTI_FLAGS = new Set([
   'allow-state',
 ])
 
+/**
+ * `--background`, said ONE way: the lines every verb that takes the flag
+ * prints under its own (`verbHelp`), and the reference at the foot of HELP.
+ */
+export const BACKGROUND_HELP = `  --background <name|url|none>  what stands behind the card: a backdrop from vos backdrops by its slug or
+                       title (any case), a URL or a file (an image extension is a still, anything else a
+                       loop every 10 s), or none: the loop is removed and the frame keeps its own colour
+                       (frame.background). A name the library does not hold is refused, never fetched.
+                       create, record, ingest and plan write it into the take's frame; absent, a NEW plan
+                       opens on the library's first loop (a flat ground offline): a first record, a record
+                       over a take without --reuse, and plan --fresh. A plan over a doc.json, and a record
+                       with --reuse, keep the frame the take has. render, frames and deliver use it for
+                       that run only and leave doc.json alone. To keep one on a take that is already cut,
+                       changing nothing else: vos backdrops <name> --apply <take>`
+
 export const HELP = `vos — record a browser flow, plan effects, render a product video; sync with vos.so
 
 Take pipeline
-  vos create --actions actions.json [--url <url>] [--out take] [--reuse] [out.webm] [--strict] [--allow-wall] [--keep-frames] [--max-duration <s>] [--ready dom|networkidle] [--storage-state <file>|--session <name>] [--header name=value]... [--confirm <id>]... [--browser-arg=<switch>]... [--background <slug|url|none>] [render flags] [--json]
-  vos record --actions actions.json [--url <url>] [--out take] [--reuse] [--strict] [--dry-run] [--allow-wall] [--keep-frames] [--max-duration <s>] [--ready dom|networkidle] [--storage-state <file>|--session <name>] [--header name=value]... [--confirm <id>]... [--browser-arg=<switch>]... [--background <slug|url|none>] [--verbose] [--json]
+  vos create --actions actions.json [--url <url>] [--out take] [--reuse] [out.webm] [--strict] [--allow-wall] [--keep-frames] [--max-duration <s>] [--ready dom|networkidle] [--storage-state <file>|--session <name>] [--header name=value]... [--confirm <id>]... [--browser-arg=<switch>]... [--background <name|url|none>] [render flags] [--json]
+  vos record --actions actions.json [--url <url>] [--out take] [--reuse] [--strict] [--dry-run] [--allow-wall] [--keep-frames] [--max-duration <s>] [--ready dom|networkidle] [--storage-state <file>|--session <name>] [--header name=value]... [--confirm <id>]... [--browser-arg=<switch>]... [--background <name|url|none>] [--verbose] [--json]
             --reuse, recording again into a take that has a cut: the cut (kept as doc.prev.json) goes onto the new footage as vos plan --reuse does; without it the take is planned fresh and its last line says where the cut is
   vos record --hosted --actions actions.json [--url <url>] [--out take] [--title "…"] [--folder <id>] [--header name=value]... [--json]
             the take recorded on vos.so's fleet (no browser here): lands as a private vos with its doc and digest, then fetched into --out with its media
-  vos record --app <name|bundle id> [--out take] [--seconds <n>] [--max-duration <s>] [--background <slug|url|none>] [--json]
+  vos record --app <name|bundle id> [--out take] [--seconds <n>] [--max-duration <s>] [--background <name|url|none>] [--json]
             a desktop app's window (macOS), performed by whoever is at the machine: you or your agent's computer use works the app, and the take has no system pointer in its pixels and the pointer's path beside it, planned like a page take; Ctrl-C ends it, or --seconds; --window <id> names one window, vos record --windows lists what can be recorded; needs Screen Recording for the app this runs from (vos doctor says)
-  vos record --app <name> --app <name> … [--desk menubar,dock,wallpaper] [--out take] [--seconds <n>] [--max-duration <s>] [--background <slug|url|none>] [--json]
+  vos record --app <name> --app <name> … [--desk menubar,dock,wallpaper] [--out take] [--seconds <n>] [--max-duration <s>] [--background <name|url|none>] [--json]
             a STAGE (macOS): several apps in one take. One display with only those apps’ windows in its pixels, each where it is and in its real order; no other app, no wallpaper, no Dock and no menu bar is recorded, and a named window that something else covers on screen is recorded whole, so you can work in another app in front of it. --stage with one --app (or a --pid) is that app’s every window. --desk keeps a part of the desk when the desk is the subject. There is no flag that records the screen as it is. Performed like a take of one window (the pointer counts only while it is over the stage), or SCRIPTED: an actions.json that names "apps" where one app's names "app", whose steps say which app they act on ("app" on a step; one that says none stays with the app of the step before it, the first with the first app named). A drag may end in another app ("to": { "app": "…", "selector": "…" }), and a mask says which app its element is in. vos look --app <A> --app <B> shows the stage and lists each app's controls. The take says where its windows were, and the planner plans each visit to a window as a take of that window, resting on the window between beats. No --play and no viewport on a stage. A film where the apps never share a moment is still one take per app and vos join
-  vos record --app <name|bundle id> --actions actions.json [--out take] [--strict] [--confirm <id>]... [--max-duration <s>] [--background <slug|url|none>] [--json]
+  vos record --app <name|bundle id> --actions actions.json [--out take] [--strict] [--confirm <id>]... [--max-duration <s>] [--background <name|url|none>] [--json]
             the same, SCRIPTED: actions.json drives the app through accessibility (a script that names "app" needs no --app). Selectors are a role and a name or identifier, button[name='Save'], textfield[id='title'], as vos look --app lists them; steps are wait, hover, click, type, press, scroll, move, drag and expect, and a page's fields and steps are refused in words. The app comes forward and the real pointer and keyboard are used: leave the machine alone until it ends. No --dry-run. Needs Accessibility too. It STOPS at the first step that misses (exit 1), so no later key lands where the script did not mean ("onSkip": "continue" goes on); a type refuses to type onto a row or a button, and may leave selector out with focus: false to type where the keyboard is. --pid <n> names one process's window (vos record --windows lists them): film a throwaway instance, never an app someone has open with real work
-  vos record --app <name|bundle id> --play play.mjs [--out take] [--max-duration <s>] [--background <slug|url|none>] [--json]
+  vos record --app <name|bundle id> --play play.mjs [--out take] [--max-duration <s>] [--background <name|url|none>] [--json]
             the same, PLAYED BY A PROGRAM: for what answers back (a game, a chart that moves), which a list of steps cannot play. play.mjs exports default async (play, { window }) => …, and optionally take = { app, viewport, mask, setup, teardown }. play has click, type, press, move, find, gone, sleep, now and send; click and type keep a script's rules (waited for, never onto a disabled control, never typed where keys are commands), and what the program throws ends the take (exit 1). play.step(id, fn, { zoom: false, payoff: true, caption }) names a stretch as a step of the take: zoom: false is play, watched whole, and the planner proposes nothing over it. The module is your own code and runs as you. No --dry-run, no --seconds
   vos encode <take> [--force] [--keep-frames] [--json]
             finishes a take whose recording was never written (an encode that failed or was stopped): the frames the take still holds become recording.webm, and nothing is recorded again. --force encodes over a recording the take already has
-  vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <slug|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
+  vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <name|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
+            --fresh plans from nothing over a doc.json that is there: the file is replaced when the new plan is written and never before, so a plan that is refused (a backdrop the library does not hold, a --style that cannot be read) leaves it as it was. --background on a take that has a doc.json is written into its frame, and the automatic zoom and speed spans are proposed again as on every plan; vos backdrops <name> --apply <take> changes the backdrop alone
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
-  vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <url|slug>] [--set <path=value>]... [--json]
-  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--sheet[=N]] [--size WxH] [--out dir] [--background <url|slug>] [--set <path=value>]... [--strict] [--json]
+  vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <name|url|none>] [--set <path=value>]... [--json]
+  vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--sheet[=N]] [--size WxH] [--out dir] [--background <name|url|none>] [--set <path=value>]... [--strict] [--json]
             --at-zooms stills every zoom span's apex on every media of the take and renders it again with the zooms off: a zoom whose frame matches its zoom-off twin did not render, and says so (exit 2 under --strict)
   vos check-video <file.mp4|webm> [--out dir] [--strict] [--json]
             the rendered file itself, no ffmpeg: duration, size, codecs, resolution, frame rate; full-frame scene changes (a warning when a 5 s window holds more than one); loudness (short-term every 3 s, integrated, sample peak; a warning below -23 or above -9 LUFS); the first and last frames as PNGs (a warning when either is near-uniform). Exit 2 on any warning under --strict
-  vos deliver <take> --to youtube,x,shorts,github (or all) [--look plate|gradient|dark|none] [--brand BRAND.md] [--set path=value] [--release v2.1] [--out dir] [--range a..b] [--parallel N] [--json]
+  vos deliver <take> --to youtube,x,shorts,github (or all) [--look plate|gradient|dark|none] [--brand BRAND.md] [--set path=value] [--background <name|url|none>] [--release v2.1] [--out dir] [--range a..b] [--parallel N] [--json]
   vos digest <take> [--out dir] [--full 960] [--crop 640] [--no-frames] [--transcript <file.json>] [--style <doc.json|vosId>] [--json]
   vos info <take> [--json]
             the take's two clocks, read-only: per media, every step with its id, what it did, its source seconds (meta.json tStart..tEnd), its caption and where it plays; then the output timeline after trims, speed and freezes: each segment, speed span, freeze, zoom and tilt span (or "(cut)"), every layer with its anchor resolved, each sound clip, the still and the film's end
@@ -308,7 +326,7 @@ Take pipeline
             a zoom AIMED at a thing: say when (an existing span to re-aim, the step it plays over, or source seconds of a new one) and what (by default the step's own element; --on another recorded step's element, --press the element pressed at a source second, --rect a rect in fractions of the video or, with --px, in the recording's px), and the level and focus are computed through the functions the render uses. The done line says what the frame will show (how much of it the target fills and where it lands), so a framing is one command and not a render, a look and another try. The level is fitted inside the camera style's range unless --level or --fill says otherwise; --screen x,y lands the target at a place on the frame (stage camera). The span is written source "manual", which a re-plan never touches
   vos validate <actions.json|take|kit.json> [--picture] [--json]
   vos actions from-agent-browser <steps.jsonl> [--out actions.json] [--url <url>] [--viewport WxH] [--json]
-  vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <slug|url|none>] [--json]
+  vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <name|url|none>] [--json]
             a take from a recording someone else made (a cloud agent's PR video, a Playwright run's video, a Loom export): the file becomes recording.<container>, meta.json from its own dimensions and duration, and a trace beside it becomes cursor.json so the planner has clicks to zoom on; without one, nothing is planned and the done event says so. Without a trace the file opens as FINISHED footage (a render from HyperFrames or Remotion, a film): no card, no browser bar, no drawn cursor, its own frame rate; --as take gives a screen demo the card
   vos join <take> <take|file.mp4>... --out <dir> [--keep-edits|--force] [--captions] [--zooms per-beat] [--mute <file>]... [--json]
             several takes (and plain video files) as ONE take, cut in argument order: the first is the primary (its frame, cursor, export and sound), each next one a media m1, m2, … with its footage copied, its spans tagged and renamed, its layers moved to where it now starts, and the sound its page played placed over its footage (m1-page-…; it stops where its footage gives way to the next input; --mute <take> leaves it out; the sound ADDED to a later input stays behind); a file opens full-bleed and its own sound plays as an audio clip (--mute <file> leaves it out). --captions lands every step's caption anchored to its step, starting as the step begins (anchor.at "start"), each ending with its clip. --zooms per-beat keeps a beat's zoom on its steps marked "zoom": true (as vos plan --zooms per-beat). The result must pass vos validate before anything is written
@@ -317,6 +335,10 @@ Take pipeline
             the library as an agent reads it, one line per track: slug, genre, length, tempo (a ? on an uncertain beat), vocals, loops, the sentence a person wrote. The facts are GET /api/music's
   vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top 3] [--json]
             the beds that fit THIS film, best first, each with its reasons and the vos score line that places it: the film's length, its cuts (captions, joins, page changes, zoom marks), its payoff (--at, else the step marked "payoff": true, else the last step marked "zoom": true, else the last cut before the end card) and its voice are read from the document and every track is scored (a swell on the payoff, cuts on the beat, the asked mood or words, calm under a voice, an ending that meets the film's) after the hard rules (covers the film or loops, no quiet intro under frame one, no sung lead under a voice). --json carries every track, the refused with their reason. Ties fall to the take, so two films asking the same thing get different beds
+  vos backdrops [--tone dark|mid|light] [--collection <name>] [--design <slug>] [--sheet <out.png>] [--json]
+            the backdrop library (GET /api/backdrops, no account): each collection a heading, each design a line of its colours' slugs with their tones, and the one a new take opens on marked *. --tone and --collection filter; --design <slug> lists one design's colours in full (slug, title, tone, ground, loop length, poster); --sheet <out.png> writes ONE contact sheet of the posters the filters leave, each captioned with its slug and tone (24 at most: past that it takes a colour of each design in turn until it is full, and says how to narrow); --json answers the rows, with their poster and 1080p addresses
+  vos backdrops <name|url|none> [--apply <take>] [--json]
+            one backdrop in full; with --apply <take> it is KEPT on a take that is already cut: frame.background (the loop's ground) and frame.backgroundMedia (the loop, its length and poster; the dim the frame had stays) are written into doc.json and nothing else changes. <name> is a slug or a title in any case; a URL or a file is taken as given; none removes the loop and the frame keeps its own colour. Preview first: vos frames <take> --frame <t> --background <name>
   vos score <take> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]
             the film's music as one audio clip (id score): reads the track's loudness, finds its strongest swell and offsets the track so the swell lands at --at (a step, resolved through the cut, or output seconds; in a joined take a later input's step is m1:<step id>, and a name that matches nothing is answered with the steps there are); without --at it starts where the track first rises above its median level. --track best runs vos music pick and places its first pick, its payoff as --at unless one is given. The clip carries its measured loudness and a target, --normalize (default -16 LUFS), with --gain (default 0.5) a trim on it; --normalize off plays it at --gain alone
   vos audio measure <take> [--json]
@@ -744,10 +766,7 @@ lint-gated, so a bad override fails like a bad doc.json):
                        parses else a string (e.g. --set tilt[0].rx=8
                        --set frame.padding=120 --set frame.browserBar.kind=mac-light)
   --frame <kind>       (render) browser frame: macos|mac-dark|windows|windows-dark|minimal|none
-  --background <url|slug>  background media: a URL (kind inferred), or a backdrop slug from GET /api/backdrops
-                       (.webm/.mp4 = video @10s loop, image otherwise); "none" clears.
-                       On create/record/plan it is the frame a FRESH take opens on; absent, the set's
-                       first ready loop (the house backdrop the studio opens on), or a flat ground offline
+${BACKGROUND_HELP}
 `
 
 export async function loadActions(
@@ -1048,7 +1067,7 @@ function skippedLine(s: SkippedStep): string {
 }
 
 /**
- * The backdrop a FRESH take opens on: `--background <slug|url|none>`, or
+ * The backdrop a FRESH take opens on: `--background <name|url|none>`, or
  * absent, the set's house pick from `GET /api/backdrops`. Read once per
  * command; a set out of reach is said in words and the take opens on a
  * flat ground rather than failing.
@@ -1155,7 +1174,7 @@ export function reRecord(
   r: { log: (line: string) => void },
 ): {
   prepare: () => Promise<void>
-  plan: (backdrop: Backdrop | null) => Promise<PlanSummary>
+  plan: (bg: TakeBackground) => Promise<PlanSummary>
   previousCut: () => string | null
 } {
   const wantsReuse = flags.reuse === true
@@ -1181,10 +1200,10 @@ export function reRecord(
       await mkdir(outDir, { recursive: true })
       await ensureTakeDir(outDir)
     },
-    plan: async (backdrop) => {
+    plan: async (bg) => {
       const from = wantsReuse ? previousCut : null
       const plan = await planTake(outDir, {
-        backdrop,
+        ...planBackdrop(bg),
         ...(from
           ? {
               reuse: {
@@ -1233,16 +1252,43 @@ export function previousCutReport(
 export async function takeBackdrop(
   flags: ParsedArgs['flags'],
   r: { log: (line: string) => void },
-): Promise<Backdrop | null> {
-  const { backdrop, note } = await openingBackdrop(
+  takeDir?: string,
+): Promise<TakeBackground> {
+  const bg = await openingBackdrop(
     strFlag(flags, 'background'),
     platformOrigin({
       origin: strFlag(flags, 'origin'),
       api: strFlag(flags, 'api'),
     }),
+    takeDir,
   )
-  if (note) r.log(`note: ${note}`)
-  return backdrop
+  if (bg.note) r.log(`note: ${bg.note}`)
+  return bg
+}
+
+/** A take's background as `planTake` reads it. */
+export function planBackdrop(
+  bg: TakeBackground,
+): Pick<PlanOptions, 'backdrop' | 'background'> {
+  return {
+    backdrop: bg.backdrop,
+    ...(bg.background ? { background: bg.background } : {}),
+  }
+}
+
+/** The same for a done event: the loop's address (or `none`) and the line. */
+export function backdropFields(
+  plan: Pick<PlanSummary, 'backdrop' | 'backdropSaid'>,
+): Record<string, unknown> {
+  return {
+    ...(plan.backdrop !== undefined ? { backdrop: plan.backdrop } : {}),
+    ...(plan.backdropSaid ? { backdropSaid: plan.backdropSaid } : {}),
+  }
+}
+
+/** The line a take's result ends its backdrop on, when its plan decided one. */
+export function backdropNote(plan: Pick<PlanSummary, 'backdropSaid'>): string {
+  return plan.backdropSaid ? `\n  ${plan.backdropSaid}` : ''
 }
 
 /**
@@ -1522,7 +1568,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
     )
     return EXIT_OK
   }
-  const backdrop = await takeBackdrop(flags, r)
+  const backdrop = await takeBackdrop(flags, r, outDir)
   const maxDurationSeconds = await maxDuration(flags, r)
 
   // A REHEARSAL: run the script against the real page and say which
@@ -1752,6 +1798,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
         clicks,
         recordingBytes: enc.bytes,
         zoomSpans: plan.doc.zoom.length,
+        ...backdropFields(plan),
         skipped: rec.skipped,
         navTimeout: rec.navTimeout,
         ready: rec.ready,
@@ -1779,7 +1826,7 @@ async function cmdRecord(argv: string[]): Promise<number> {
       },
       strictFail
         ? `STRICT: take recorded but incomplete — ${strictReason(rec)}; fix the flow and re-record.${skippedNote}${stepNote}${navTimeoutNote(rec)}${kept.line}${exposureNote(rec)}${noticeNote(rec)}`
-        : `Take ready: ${outDir}\n  ${(rec.meta.durationMs / 1000).toFixed(1)}s · ${rec.frames.length} frames · ${rec.events.length} cursor events · ${clicks} clicks · ${plan.doc.zoom.length} zoom spans planned · ${rec.freezePct}% frozen · ${rec.dead.pct}% dead${deadWarns(rec.dead) ? ' ⚠ ' + deadLine(rec.dead) : ''}${skippedNote}${stepNote}${navTimeoutNote(rec)}${pageSoundNote(rec)}${kept.line}\n  Next: ${kept.next ? `${kept.next}, then` : `edit ${join(outDir, 'doc.json')} (optional), then:`} vos render ${outDir}${exposureNote(rec)}${noticeNote(rec)}${teardownNote(rec)}`,
+        : `Take ready: ${outDir}\n  ${(rec.meta.durationMs / 1000).toFixed(1)}s · ${rec.frames.length} frames · ${rec.events.length} cursor events · ${clicks} clicks · ${plan.doc.zoom.length} zoom spans planned · ${rec.freezePct}% frozen · ${rec.dead.pct}% dead${deadWarns(rec.dead) ? ' ⚠ ' + deadLine(rec.dead) : ''}${skippedNote}${stepNote}${navTimeoutNote(rec)}${pageSoundNote(rec)}${kept.line}${backdropNote(plan)}\n  Next: ${kept.next ? `${kept.next}, then` : `edit ${join(outDir, 'doc.json')} (optional), then:`} vos render ${outDir}${exposureNote(rec)}${noticeNote(rec)}${teardownNote(rec)}`,
     )
     return strictFail ? EXIT_USAGE : EXIT_OK
   } finally {
@@ -1823,7 +1870,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
   if (!Number.isInteger(parallel) || parallel < 1 || parallel > 16) {
     throw new UsageError('--parallel expects an integer between 1 and 16')
   }
-  const backdrop = await takeBackdrop(flags, r)
+  const backdrop = await takeBackdrop(flags, r, outDir)
   const maxDurationSeconds = await maxDuration(flags, r)
   const storageState = takeStorageState(flags)
   const sessionName = takeSessionName(flags, storageState)
@@ -1932,6 +1979,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
       {
         take: outDir,
         ...result,
+        ...backdropFields(plan),
         skipped: rec.skipped,
         navTimeout: rec.navTimeout,
         ready: rec.ready,
@@ -1953,7 +2001,7 @@ async function cmdCreate(argv: string[]): Promise<number> {
         ...(flags.draft === true ? { draft: true } : {}),
         ...kept.fields,
       },
-      `Created ${result.out} (${(result.bytes / 1024).toFixed(0)} KB, ${result.width}x${result.height}@${result.fps}, ${result.duration.toFixed(1)}s, ${result.zoomSpans} zoom spans, ${result.clicks} click effects${result.audio ? ', audio' : ''}${flags.draft === true ? ', DRAFT' : ''})\n  take: ${outDir} — inspect with: vos frames ${outDir} --at-zooms; edit doc.json and re-render with: vos render ${outDir}${stepReportNote(rec)}${navTimeoutNote(rec)}${kept.line}${exposureNote(rec)}${noticeNote(rec)}${teardownNote(rec)}`,
+      `Created ${result.out} (${(result.bytes / 1024).toFixed(0)} KB, ${result.width}x${result.height}@${result.fps}, ${result.duration.toFixed(1)}s, ${result.zoomSpans} zoom spans, ${result.clicks} click effects${result.audio ? ', audio' : ''}${flags.draft === true ? ', DRAFT' : ''})\n  take: ${outDir} — inspect with: vos frames ${outDir} --at-zooms; edit doc.json and re-render with: vos render ${outDir}${stepReportNote(rec)}${navTimeoutNote(rec)}${kept.line}${backdropNote(plan)}${exposureNote(rec)}${noticeNote(rec)}${teardownNote(rec)}`,
     )
     return EXIT_OK
   } finally {
@@ -1972,13 +2020,16 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
   const dir = positionals[0]
   if (!dir)
     throw new UsageError(
-      'vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<seconds>]]... [--motion] [--headline "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--zooms per-beat]',
+      'vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<seconds>]]... [--background <name|url|none>] [--motion] [--headline "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--zooms per-beat]',
     )
   const r = createReporter(flags.json === true)
-  if (flags.fresh === true) {
-    await rm(join(dir, 'doc.json'), { force: true })
-    r.log('note: --fresh discarded the existing doc.json')
-  }
+  // `--fresh` plans from nothing, and the doc.json that is there is replaced
+  // only when the new one is written: everything below that can refuse (a
+  // backdrop the library does not hold, a --style or --with that cannot be
+  // read, a --reuse with nothing to reuse, a bad --zooms or --still) does so
+  // with the old document still in place.
+  const fresh = flags.fresh === true
+  const docThere = existsSync(join(dir, 'doc.json'))
   // The re-render loop: --reuse applies a previous cut of the same
   // script to this take's new footage. Default source is the doc a
   // re-record preserved (doc.prev.json); --from names another.
@@ -1996,10 +2047,14 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
     }
   }
   const style = await resolveStyleRef(flags)
-  // A refresh keeps the doc's own frame; only a FRESH doc opens on the
-  // house backdrop, so the set is read only when there is no doc.json.
-  const hasDoc = existsSync(join(dir, 'doc.json'))
-  const backdrop = hasDoc ? null : await takeBackdrop(flags, r)
+  // A refresh keeps the doc's own frame unless --background names another:
+  // only a FRESH doc opens on the library's first loop, so with no
+  // --background the library is read only when there is no doc.json to keep.
+  const hasDoc = docThere && !fresh
+  const backdrop =
+    hasDoc && strFlag(flags, 'background') === undefined
+      ? null
+      : await takeBackdrop(flags, r, dir)
   // The release's words and roles (LAUNCH.md and BRAND.md beside the take,
   // flags over them): the words patch a layout's stage clips and name the
   // end card; the roles decide the motion proposals; the brand's mark is
@@ -2023,7 +2078,8 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
   const s = await planTake(dir, {
     ...(style ? { style } : {}),
     ...(reuse ? { reuse } : {}),
-    backdrop,
+    ...(backdrop ? planBackdrop(backdrop) : {}),
+    ...(fresh ? { fresh: true } : {}),
     words: release.words,
     mark: release.mark,
     ...(still !== null ? { still } : {}),
@@ -2042,6 +2098,8 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
         }
       : {}),
   })
+  if (fresh && docThere)
+    r.log('note: --fresh replaced the existing doc.json with a new plan')
   let captions: StepCaptionReport | null = null
   if (stepCaptions) {
     const take = await loadTake(dir)
@@ -2119,6 +2177,7 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
       zoomManual,
       duration: s.doc.source.meta.durationMs / 1000,
       ...(s.backdrop !== undefined ? { backdrop: s.backdrop } : {}),
+      ...(s.backdropSaid ? { backdropSaid: s.backdropSaid } : {}),
       ...(s.styleFrom
         ? { styleFrom: s.styleFrom, styleFields: s.styleFields }
         : {}),
@@ -2128,7 +2187,7 @@ async function cmdPlan(argvIn: string[]): Promise<number> {
       ...(captions ? { captions } : {}),
       ...(perBeat ? { perBeat } : {}),
     },
-    `${s.reuse ? 'Reused' : s.fresh ? 'Planned' : 'Refreshed'} ${join(dir, 'doc.json')}: ${zoomAuto} auto + ${zoomManual} manual zoom spans${s.cursorKept ? '' : ' (cursor track dropped)'}${layoutLines}${motionLines}${reuseLines}${captionLines}${marksLine ? `\n  ${marksLine}` : ''}${perBeat ? `\n  ${perBeatLine(perBeat)}` : ''}`,
+    `${s.reuse ? 'Reused' : s.fresh ? 'Planned' : 'Refreshed'} ${join(dir, 'doc.json')}: ${zoomAuto} auto + ${zoomManual} manual zoom spans${s.cursorKept ? '' : ' (cursor track dropped)'}${backdropNote(s)}${layoutLines}${motionLines}${reuseLines}${captionLines}${marksLine ? `\n  ${marksLine}` : ''}${perBeat ? `\n  ${perBeatLine(perBeat)}` : ''}`,
   )
   return EXIT_OK
 }
@@ -3381,6 +3440,9 @@ export function verbHelp(verb: string): string {
     if (taking) out.push(line)
   }
   if (out.length === 0) return `vos ${verb}: no such verb here. Run: vos help\n`
+  // A verb that takes --background says what it means in the same words.
+  if (verb !== 'backdrops' && out.some((l) => l.includes('--background')))
+    out.push('', BACKGROUND_HELP)
   return `${out.join('\n')}\n\nThe whole reference, with every flag explained: https://vos.so/llms-full.txt\nExit codes: 0 ok, 1 error, 2 usage or --strict failure, 3 no browser, 4 the recorder met a sign-in instead of the page.\n`
 }
 
@@ -3398,7 +3460,7 @@ export async function run(argv: string[]): Promise<number> {
     // asks a verb for its flags used to get one line and exit 2, and went
     // grepping the package for the answer.
     if (rest.includes('--help') || rest.includes('-h')) {
-      process.stdout.write(verbHelp(cmd))
+      process.stdout.write(verbHelp(cmd === 'backdrop' ? 'backdrops' : cmd))
       return EXIT_OK
     }
     switch (cmd) {
@@ -3509,6 +3571,9 @@ export async function run(argv: string[]): Promise<number> {
         return await cmdAudio(rest)
       case 'music':
         return await cmdMusic(rest)
+      case 'backdrops':
+      case 'backdrop':
+        return await cmdBackdrops(rest)
       case 'look':
         return await cmdLook(rest)
       default:

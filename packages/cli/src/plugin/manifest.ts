@@ -110,6 +110,11 @@ export const manifest: PluginManifest = {
         'ls: the library one line per track (tempo, vocals, loops, the sentence); pick: the beds that fit this film, best first, with reasons and the vos score line that places each',
     },
     {
+      name: 'backdrops',
+      summary:
+        'the backdrop library: every design and its colours with their tones (--tone, --collection, --design, --sheet for a contact sheet of posters); <name> --apply <take> keeps one on a take that is already cut',
+    },
+    {
       name: 'port',
       summary:
         'bring a page, a HyperFrames or a Remotion piece: inventory (its words, colours, faces, media, scenes) then scaffold (a data-first program.mjs to translate the motion into)',

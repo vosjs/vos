@@ -15,15 +15,16 @@
 import { lintDoc } from './validateDoc'
 import { UsageError } from './args'
 import {
-  BACKGROUND_DEFAULT_DURATION,
-  backdropBySlug,
-  fetchBackdropSet,
-  inferBackgroundKind,
-  isBackdropSlug,
+  applyBackground,
+  backgroundWithoutLibrary,
+  frameBackdropWords,
+  readBackgroundAsk,
+  resolveBackground,
 } from './backdrops'
+import type { ResolvedBackground } from './backdrops'
 import type { ProjectDoc } from '@vosjs/studio-core'
 
-export { BACKGROUND_DEFAULT_DURATION, isBackdropSlug } from './backdrops'
+export { BACKGROUND_DEFAULT_DURATION } from './backdrops'
 
 export interface DocOverrides {
   /** raw `path=value` expressions from repeated --set. */
@@ -32,41 +33,33 @@ export interface DocOverrides {
   unset?: string[]
   /** --frame alias → frame.browserBar.kind. */
   frame?: string
-  /** --background alias → frame.backgroundMedia (kind inferred from the URL,
-   *  or a backdrop SLUG from GET /api/backdrops, resolved by
-   *  resolveBackdropSlug before the sync apply). */
+  /**
+   * --background alias: `none`, a URL or a file, or a backdrop's name from
+   * the library (`vos backdrops`), resolved by `resolveBackgroundOverride`
+   * before the sync apply.
+   */
   background?: string
-  /** The loop length a resolved backdrop slug brought with it. */
-  backgroundDuration?: number
-  /** Platform origin for slug resolution (platformOrigin(flags)). */
+  /** What `background` resolved to (a library name needs the network). */
+  resolved?: ResolvedBackground
+  /** Platform origin for the library lookup (platformOrigin(flags)). */
   origin?: string
 }
 
 /**
- * `--background <slug>` names a backdrop from the set. The set is
- * public (`GET /api/backdrops`), so this needs no credential; it rewrites
- * the override IN PLACE to the loop's 1080p URL and its own period, and
- * refuses in words when the slug is not in the set. URLs pass untouched.
+ * `--background <name|url|none>` through the one resolver (backdrops.ts):
+ * the library is public (`GET /api/backdrops`), so a name needs no
+ * credential; a name it does not hold is refused in words, and a URL or a
+ * file (one in `takeDir` included) passes as given.
  */
-export async function resolveBackdropSlug(o: DocOverrides): Promise<void> {
-  if (!o.background || !isBackdropSlug(o.background)) return
-  const origin = (o.origin ?? 'https://vos.so').replace(/\/+$/, '')
-  let list: Awaited<ReturnType<typeof fetchBackdropSet>>
-  try {
-    list = await fetchBackdropSet(origin)
-  } catch {
-    throw new UsageError(
-      `--background "${o.background}" — could not read the backdrop set from ${origin}/api/backdrops; pass a URL instead`,
-    )
-  }
-  const hit = backdropBySlug(list, o.background)
-  if (!hit) {
-    throw new UsageError(
-      `--background "${o.background}" is not in the set (${list.map((b) => b.slug).join(' | ') || 'empty'}); GET ${origin}/api/backdrops lists it, or pass a URL`,
-    )
-  }
-  o.background = hit.key
-  o.backgroundDuration = hit.duration
+export async function resolveBackgroundOverride(
+  o: DocOverrides,
+  takeDir?: string,
+): Promise<void> {
+  if (o.background === undefined) return
+  o.resolved = await resolveBackground(o.background, {
+    origin: o.origin ?? 'https://vos.so',
+    takeDir,
+  })
 }
 
 export function hasOverrides(o: DocOverrides): boolean {
@@ -195,17 +188,20 @@ export function applyDocOverrides(doc: ProjectDoc, o: DocOverrides): string[] {
   }
 
   if (o.background !== undefined) {
-    if (o.background === 'none' || o.background === '') {
-      setPath(d, 'frame.backgroundMedia', null)
-      applied.push('frame.backgroundMedia = null')
-    } else {
-      const kind = inferBackgroundKind(o.background)
-      const media: Record<string, unknown> = { kind, key: o.background, dim: 0 }
-      if (kind === 'video')
-        media.duration = o.backgroundDuration ?? BACKGROUND_DEFAULT_DURATION
-      setPath(d, 'frame.backgroundMedia', media)
-      applied.push(`frame.backgroundMedia = ${kind} ${o.background}`)
-    }
+    // A name is resolved before this (it reads the library); `none`, a URL
+    // and a file are read here, so the sync apply stands on its own.
+    const bg =
+      o.resolved ?? backgroundWithoutLibrary(readBackgroundAsk(o.background))
+    if (!bg)
+      throw new UsageError(
+        `--background "${o.background}" names a backdrop, and this run did not look it up in the library`,
+      )
+    applyBackground(doc, bg)
+    applied.push(
+      bg.kind === 'none'
+        ? 'frame.backgroundMedia = null'
+        : `frame.backgroundMedia = ${frameBackdropWords(doc.frame, bg.backdrop)}`,
+    )
   }
 
   for (const expr of o.set ?? []) {

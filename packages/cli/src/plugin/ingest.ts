@@ -40,7 +40,7 @@ import {
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import { EXIT_OK, createReporter } from './output'
 import { planTake } from './plan'
-import { MULTI_FLAGS, takeBackdrop } from './run'
+import { MULTI_FLAGS, backdropNote, planBackdrop, takeBackdrop } from './run'
 import { ensureTakeDir, prepareReRecord, writeJson } from './take'
 import type { RecordingMeta, TraceResult } from '@vosjs/studio-core'
 
@@ -194,7 +194,7 @@ export async function cmdIngest(argv: string[]): Promise<number> {
   const source = positionals[0]
   if (!source)
     throw new UsageError(
-      'vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <slug|url|none>] [--json]',
+      'vos ingest <video.webm|mp4> [--cursor <trace.zip|steps.jsonl|cursor.csv>] [--as footage|take] [--out take] [--offset <ms>] [--viewport WxH] [--background <name|url|none>] [--json]',
     )
   const videoPath = resolve(source)
   if (!existsSync(videoPath)) throw new UsageError(`${source}: no such file`)
@@ -215,7 +215,7 @@ export async function cmdIngest(argv: string[]): Promise<number> {
     r.log(
       'note: finished footage opens bare, so --background is not used (pass --as take for the screen-recording card and its ground)',
     )
-  const backdrop = footage ? null : await takeBackdrop(flags, r)
+  const backdrop = footage ? null : await takeBackdrop(flags, r, outDir)
 
   r.log(`probing ${basename(videoPath)}…`)
   const probed = await probeVideoFile(videoPath)
@@ -273,7 +273,10 @@ export async function cmdIngest(argv: string[]): Promise<number> {
   await writeJson(paths.meta, meta, true)
   if (events.length) await writeJson(paths.cursor, events)
 
-  const plan = await planTake(outDir, { backdrop, footage })
+  const plan = await planTake(outDir, {
+    ...(backdrop ? planBackdrop(backdrop) : {}),
+    footage,
+  })
   const clicks = events.filter((e) => e.type === 'down').length
   const seconds = (probed.durationMs / 1000).toFixed(1)
   const facts = `${seconds}s, ${probed.width}×${probed.height} @ ${meta.fps} fps${probed.hasAudio ? ', audio' : ', no audio'}${remuxed ? '' : ', copied as is'}`
@@ -313,9 +316,10 @@ export async function cmdIngest(argv: string[]): Promise<number> {
         : null,
       zooms: plan.zoomAuto,
       backdrop: plan.backdrop ?? null,
+      ...(plan.backdropSaid ? { backdropSaid: plan.backdropSaid } : {}),
       as: footage ? 'footage' : 'take',
     },
-    `Ingested ${basename(videoPath)} → ${outDir}/${basename(recording)} (${facts})\n  ${opened}\n  ${cursorLine}\n  ${next}`,
+    `Ingested ${basename(videoPath)} → ${outDir}/${basename(recording)} (${facts})\n  ${opened}${backdropNote(plan)}\n  ${cursorLine}\n  ${next}`,
   )
   return EXIT_OK
 }

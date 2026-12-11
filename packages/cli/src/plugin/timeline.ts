@@ -36,6 +36,8 @@ import {
 } from '@vosjs/studio-core'
 import { totalDuration } from '@vosjs/timeline'
 import { UsageError, parseArgs } from './args'
+import { frameBackdrop, keyTail } from './backdrops'
+import type { FrameBackdrop } from './backdrops'
 import { EXIT_OK, createReporter } from './output'
 import { captionOf } from './stepCaptions'
 import { loadTake } from './take'
@@ -170,6 +172,12 @@ export interface TakeTimeline {
   end: number
   /** The cover moment, output seconds. */
   still: number
+  /**
+   * What stands behind the card: a loop of the library (named by the slug
+   * its address carries, so nothing is read from the network), a loop or
+   * image of the maker's own, or nothing, with the colour the frame is on.
+   */
+  backdrop: FrameBackdrop
 }
 
 /** The rated pieces without freezes: what a freeze is placed into. */
@@ -407,6 +415,7 @@ export function takeTimeline(
     footage: r3(footage),
     end: r3(outputEnd),
     still: docStillTime(doc),
+    backdrop: frameBackdrop(doc.frame),
   }
 }
 
@@ -452,6 +461,14 @@ const outText = (e: Extent, also?: Also, rests?: Also): string =>
   `${e ? range(e.start, e.end) : rests?.length ? '(camera at rest)' : '(cut)'}${also?.length ? `, also ${ranges(also)}` : ''}${rests?.length ? `${e ? ',' : ''} at rest in ${ranges(rests)}` : ''}`
 const mediaName = (m: string): string => m || 'primary'
 
+/** The backdrop line of `vos info`. */
+const backdropWords = (b: FrameBackdrop): string =>
+  b.kind === 'none'
+    ? `none (the frame is on ${b.ground ?? 'its own colour'})`
+    : b.kind === 'library'
+      ? `${b.slug} (a loop from the library; vos backdrops ${b.slug} says more)`
+      : `a custom ${b.kind} (${keyTail(b.key ?? '')})`
+
 /** The timeline in words, one thing a line. */
 export function formatTimeline(t: TakeTimeline, label: string): string {
   const lines: string[] = []
@@ -459,6 +476,7 @@ export function formatTimeline(t: TakeTimeline, label: string): string {
   lines.push(
     `${label}: output ${f2(t.end)} s (footage ${f2(t.footage)} s), ${t.media.length} media`,
   )
+  lines.push(`backdrop: ${backdropWords(t.backdrop)}`)
   for (const m of t.media) {
     lines.push('')
     lines.push(

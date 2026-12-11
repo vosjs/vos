@@ -40,6 +40,8 @@ import {
   withPageSound,
 } from '@vosjs/render-core/record'
 import { loadTake, writeJson } from './take'
+import { applyBackground, frameBackdropWords } from './backdrops'
+import type { ResolvedBackground } from './backdrops'
 import { footageOutputEnd, retimeCut, retimeOverlays } from './reuse'
 import { proposeMotion } from './motionPlan'
 import type { MotionProposalInput, ReleaseWords } from './motionPlan'
@@ -59,8 +61,14 @@ export interface PlanSummary {
   zoomManual: number
   cursorKept: boolean
   fresh: boolean
-  /** The loop the fresh doc opened on when one was handed in (`none` if a reference's frame won without one). */
+  /** The loop the fresh doc opened on when one was handed in (`none` if a reference's frame won without one), or what `--background` left on the frame. */
   backdrop?: string
+  /**
+   * What stands behind the card, in one line, when this plan decided it (a
+   * fresh document, or `--background`): the backdrop by name, or `none` and
+   * the colour the frame is on.
+   */
+  backdropSaid?: string
   /** The style fields copied from `--style`'s reference, when given. */
   styleFrom?: string
   styleFields?: readonly string[]
@@ -98,11 +106,26 @@ export interface PlanOptions {
    */
   reuse?: { from: string; doc: ProjectDoc }
   /**
-   * The backdrop a FRESH doc opens on (the set's house pick, or what
+   * The backdrop a FRESH doc opens on (the library's first loop, or what
    * `--background` named), written under a `--style`/`--reuse` reference's
-   * frame, which still wins. Null or absent: the bare frame.
+   * frame, which wins over a backdrop nobody asked for. Null or absent: the
+   * bare frame.
    */
   backdrop?: Backdrop | null
+  /**
+   * What `--background` ASKED for, when it was given: written into the
+   * frame last, on a fresh document, a refresh and a `--reuse` alike, over a
+   * reference's frame too. `none` removes the loop and leaves
+   * `frame.background`, so the frame keeps its own colour. Absent: an
+   * existing document's frame is left exactly as it is.
+   */
+  background?: ResolvedBackground
+  /**
+   * Plan from nothing though a doc.json is there (`--fresh`). The file is
+   * never removed first: the new document is written over it at the end, so
+   * a plan that fails leaves the old one in place.
+   */
+  fresh?: boolean
   /**
    * The take is FINISHED footage (a render from another tool): a fresh doc
    * opens bare, with no drawn cursor or webcam, at the footage's own rate.
@@ -233,12 +256,47 @@ function planOtherMedia(
   return { zoom, speed }
 }
 
+/**
+ * What stands behind the card once a plan has decided it, in one line: the
+ * backdrop by name (and that it is the one every new take opens on, when
+ * nobody asked for another), or `none` and the colour the frame is on.
+ */
+function backdropSaid(
+  doc: ProjectDoc,
+  opts: PlanOptions,
+  fresh: boolean,
+  keptGround = false,
+): string {
+  const picked =
+    opts.background && opts.background.kind !== 'none'
+      ? opts.background.backdrop
+      : (opts.backdrop ?? null)
+  const words = frameBackdropWords(doc.frame, picked)
+  const media = doc.frame.backgroundMedia
+  if (!media) {
+    const why = keptGround
+      ? ', the colour the previous doc.json had'
+      : fresh && !opts.style && !opts.reuse
+        ? ", the bare frame's own colour"
+        : ''
+    return `backdrop: ${words}${why}; frame.background in doc.json changes it`
+  }
+  if (opts.background) return `backdrop: ${words}`
+  // Nobody asked: the library's first loop, unless a reference's frame won.
+  return picked && picked.key === media.key
+    ? `backdrop: ${words}, the one a new take opens on; vos backdrops lists the others`
+    : `backdrop: ${words}, from the ${opts.reuse ? '--reuse' : '--style'} reference's frame`
+}
+
 export async function planTake(
   dir: string,
   opts: PlanOptions = {},
 ): Promise<PlanSummary> {
   const take = await loadTake(dir)
   const { meta, cursor } = take
+  // `--fresh` plans as if no document were there; the one on disk is only
+  // replaced when the new one is written.
+  const existing = opts.fresh ? null : take.doc
   // A digest's activity bins, when one exists: the speed planner then tells
   // playback from idle (the studio's ingest has no such witness).
   const activity = await readDigestActivity(dir)
@@ -254,6 +312,7 @@ export async function planTake(
   let doc: ProjectDoc
   let fresh: boolean
   let layout: PlanSummary['layout']
+  let keptGround = false
   if (opts.reuse) {
     // The re-render loop: fresh ingest of the NEW footage, the
     // previous cut's style + human work re-timed onto it, autos re-planned.
@@ -352,6 +411,7 @@ export async function planTake(
         ),
       }
     }
+    if (opts.background) applyBackground(doc, opts.background)
     await writeJson(take.paths.doc, doc, true)
     return {
       doc,
@@ -359,16 +419,22 @@ export async function planTake(
       zoomManual: doc.zoom.filter((z) => z.source === 'manual').length,
       cursorKept: doc.source.cursor.length > 0,
       fresh: false,
+      ...(opts.background
+        ? {
+            backdrop: doc.frame.backgroundMedia?.key ?? 'none',
+            backdropSaid: backdropSaid(doc, opts, false),
+          }
+        : {}),
       reuse: { ...rt.report, from: opts.reuse.from },
     }
   }
-  if (take.doc) {
+  if (existing) {
     if (opts.style) {
-      const applied = applyStyle(opts.style.doc, take.doc, opts)
+      const applied = applyStyle(opts.style.doc, existing, opts)
       doc = applied.doc
       layout = applied.layout
     } else {
-      doc = take.doc
+      doc = existing
     }
     fresh = false
     // The other media's proposals are read off the document as it stands:
@@ -449,8 +515,26 @@ export async function planTake(
     // The footage decides the export a fresh doc opens on; a --style
     // reference's export is the series' choice and stays.
     if (!opts.style) withFittingExport(doc)
+    // `--fresh --background none` over a document that had a colour of its
+    // own: the frame keeps that colour rather than falling back to the bare
+    // frame's. A reference's frame, when there is one, is the series' choice.
+    const priorGround = take.doc?.frame?.background
+    if (
+      opts.background?.kind === 'none' &&
+      !opts.style &&
+      !opts.footage &&
+      typeof priorGround === 'string' &&
+      priorGround
+    ) {
+      doc.frame = { ...doc.frame, background: priorGround }
+      keptGround = true
+    }
     fresh = true
   }
+
+  // What `--background` asked for goes on last, whatever the path: over a
+  // reference's frame, and onto a document that already had a frame.
+  if (opts.background) applyBackground(doc, opts.background)
 
   // The sound the page played, placed under the footage it was heard over;
   // a re-plan replaces only those clips.
@@ -485,8 +569,11 @@ export async function planTake(
     zoomManual: doc.zoom.filter((z) => z.source === 'manual').length,
     cursorKept: doc.source.cursor.length > 0,
     fresh,
-    ...(opts.backdrop
+    ...(opts.backdrop || opts.background
       ? { backdrop: doc.frame.backgroundMedia?.key ?? 'none' }
+      : {}),
+    ...((fresh && !opts.footage) || opts.background
+      ? { backdropSaid: backdropSaid(doc, opts, fresh, keptGround) }
       : {}),
     ...(opts.style
       ? {
