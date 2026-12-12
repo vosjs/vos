@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fitTempo } from '@vosjs/music'
 import {
   BRIEF_FILE,
+  barLineTempos,
   briefFilm,
   briefFor,
   briefMarkdown,
@@ -149,6 +150,33 @@ describe('the brief a film gives a piece', () => {
       'With no payoff, where the arrangement opens up is yours to choose',
     )
     expect(page).not.toContain('No bar line falls on the payoff')
+  })
+
+  it('names the tempos just outside the range that would put the payoff on a bar line', () => {
+    // 16.63 s is 8 bars at 115.45 bpm and 9 at 129.89: neither is in 116 to 128
+    expect(barLineTempos(16.63, [116, 128])).toEqual([
+      { bpm: 115.45, bar: 9 },
+      { bpm: 129.89, bar: 10 },
+    ])
+    // out of reach of an edge, a tempo is not named
+    expect(barLineTempos(4, [100, 104])).toEqual([])
+    const f = film({ duration: 28.73, payoff: 16.63, cuts: [9.79, 16.63] })
+    const b = briefFor(
+      f,
+      fitTempo({ cues: cuesOf(f), bpm: [116, 128], top: 4 }),
+      { id: 'film', bpm: [116, 128], set: 'cc0' },
+    )
+    expect(b.bars.payoff).toBeNull()
+    expect(b.tempo.cues[0].on).toBe('beat')
+    expect(b.nearby).toEqual([
+      { bpm: 115.45, bar: 9 },
+      { bpm: 129.89, bar: 10 },
+    ])
+    expect(briefMarkdown(b, { take: 'film', dir: 'film/music' })).toContain(
+      'No bar line falls on the payoff at any tempo in 116 to 128 bpm. 115.45 bpm would make it the downbeat of bar 9, and 129.89 bpm would make it the downbeat of bar 10',
+    )
+    // on a bar line, nothing is named
+    expect(briefOf().nearby).toBeUndefined()
   })
 
   it('a cue as a line', () => {

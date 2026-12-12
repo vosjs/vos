@@ -38,7 +38,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { rankBeds } from '@vosjs/shared/music'
+import { rankBeds, type FilmSummary } from '@vosjs/shared/music'
 import {
   NORMALIZE_MAX_LUFS,
   NORMALIZE_MIN_LUFS,
@@ -860,12 +860,25 @@ export async function cmdScore(argv: string[]): Promise<number> {
   const swell = findSwell(curve)
   const film = docOutputDuration(doc)
   // The film as a brief reads it: its payoff and its cuts, for a made piece.
-  const summary = made
+  // The payoff a made piece is held to: the one asked for here, else the one
+  // its brief was written to while the film is the length it was then (a
+  // person named it once, to vos music make, and need not name it again).
+  // A brief that used no payoff has none here either.
+  const briefPayoff =
+    made?.brief && Math.abs(made.brief.film.duration - film) <= 0.05
+      ? made.brief.film.payoff
+      : undefined
+  const wanted = at ? at.at : (briefPayoff ?? null)
+  const read = made
     ? filmSummaryOf(doc, {
         seed: readSyncState(dir)?.vosId ?? basename(resolve(dir)),
-        ...(at ? { payoff: at.at } : {}),
+        ...(wanted !== null ? { payoff: wanted } : {}),
       })
     : null
+  const summary: FilmSummary | null =
+    read && wanted === null && briefPayoff === null
+      ? { ...read, payoff: undefined }
+      : read
   const briefCue = made?.brief?.tempo.cues.find((c) => c.main)
   /** Track seconds of the piece's own payoff line: the bar line the brief put the payoff on. */
   const cue = briefCue ? r3(briefCue.at - briefCue.off) : null
@@ -875,7 +888,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
           trackDuration: measured.duration,
           film,
           cue,
-          at: at ? at.at : (summary.payoff ?? null),
+          at: wanted ?? summary.payoff ?? null,
         })
       : null
   const plan: ScorePlan = madePlan

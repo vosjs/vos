@@ -383,6 +383,11 @@ async function musicMake(
       `${dryRun ? 'Would brief' : 'Briefed'} ${ref}: ${head}`,
       `  ${t.bpm} bpm (a bar is ${t.bar.toFixed(3)}s), looked for in ${bpm[0]}-${bpm[1]}${brief.others.length ? `; next ${brief.others.map((o) => o.bpm).join(', ')}` : ''}`,
       ...(main ? [`  ${cueLine(main)}`] : []),
+      ...(brief.nearby?.length
+        ? [
+            `  no tempo in ${bpm[0]}-${bpm[1]} puts the payoff on a bar line; ${brief.nearby.map((n) => `${n.bpm} bpm would (bar ${n.bar})`).join(', ')}`,
+          ]
+        : []),
       ...(cuts.length
         ? [
             `  ${onLine} of ${cuts.length} cut${cuts.length === 1 ? '' : 's'} on a bar line or a beat`,
