@@ -41,6 +41,7 @@ import {
   cookieWatch,
   enterPressed,
   helpersGone,
+  quitWithProcess,
   readChromeTree,
   runSessionWindow,
 } from './sessionWindow'
@@ -177,6 +178,11 @@ export async function openSessionWindow(opts: {
     `a Chrome window opened on ${opts.label}: sign in to ${host}, and set the account up the way the takes should find it (a workspace, demo data). When you are done, close the window${tty ? ' or press Enter here' : ''}; the session saves either way`,
   )
   const child = spawn(exe, args, { stdio: 'ignore' })
+  // A vos that stops while the window is open takes the window with it.
+  const letGo =
+    child.pid === undefined
+      ? () => {}
+      : quitWithProcess(child.pid, (p, s) => process.kill(p, s))
   let failed: Error | null = null
   let code: number | null = null
   const exited = new Promise<void>((resolve) => {
@@ -218,6 +224,7 @@ export async function openSessionWindow(opts: {
     if (failed) throw failed
     return { finish, forced, code }
   } finally {
+    letGo()
     enter.close()
   }
 }

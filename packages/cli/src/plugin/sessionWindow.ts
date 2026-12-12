@@ -233,6 +233,60 @@ export async function quitOwnChrome(d: {
   return { forced: true }
 }
 
+/** The part of the running process `quitWithProcess` listens on: `process` itself, outside tests. */
+export interface ProcessHost {
+  pid: number
+  once(event: string, listener: () => void): unknown
+  removeListener(event: string, listener: () => void): unknown
+  listenerCount(event: string): number
+  kill(pid: number, signal?: NodeJS.Signals): unknown
+}
+
+const STOP_SIGNALS: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP']
+
+/**
+ * Tie the session's Chrome to the vos that opened it: if vos exits, or is
+ * told to stop (Ctrl-C, a closed terminal, a harness ending the command),
+ * while the window is open, the window goes too. Otherwise that Chrome runs
+ * on, on its own profile, and on a Mac the system can hand it the links the
+ * person opens from other apps, each in a new window there. Returns the
+ * function that lets go once the window is finished.
+ *
+ * A signal that only this listens for is raised again once Chrome is told
+ * to quit, so vos still stops the way the signal asked; where something
+ * else listens too, that listener decides.
+ */
+export function quitWithProcess(
+  pid: number,
+  kill: (pid: number, signal: NodeJS.Signals) => void,
+  host: ProcessHost = process,
+): () => void {
+  const quit = () => {
+    try {
+      kill(pid, 'SIGTERM')
+    } catch {
+      // already gone
+    }
+  }
+  const onSignal = new Map<NodeJS.Signals, () => void>()
+  const letGo = () => {
+    host.removeListener('exit', quit)
+    for (const [signal, listener] of onSignal)
+      host.removeListener(signal, listener)
+  }
+  host.once('exit', quit)
+  for (const signal of STOP_SIGNALS) {
+    const listener = () => {
+      quit()
+      letGo()
+      if (host.listenerCount(signal) === 0) host.kill(host.pid, signal)
+    }
+    onSignal.set(signal, listener)
+    host.once(signal, listener)
+  }
+  return letGo
+}
+
 /**
  * The whole finish: wait for the person, quit this Chrome when the person
  * left it running (a closed window, Enter), then save, which is reading the
