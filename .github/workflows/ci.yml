@@ -42,4 +42,16 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
+      # The tests are four of this job's six minutes, most of it the recorder
+      # driving a real browser. They do not run on the Version Packages pull
+      # request: it changes versions, changelogs and the changeset files, and
+      # the code under them is what main's own run of this workflow tests when
+      # the change lands. Everything above still runs there, so the checks the
+      # main ruleset requires are reported. The branch must be this
+      # repository's own, so a fork cannot skip the tests by naming its branch
+      # the same.
       - run: pnpm test
+        if: >-
+          ${{ !(github.event_name == 'pull_request'
+                && github.head_ref == 'changeset-release/main'
+                && github.event.pull_request.head.repo.full_name == github.repository) }}
