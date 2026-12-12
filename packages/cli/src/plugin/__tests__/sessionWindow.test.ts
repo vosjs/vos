@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,10 +11,11 @@ import {
   readCookieRows,
   chromeTree,
   parseProcessTable,
+  quitWithProcess,
   runSessionWindow,
   waitForFinish,
 } from '../sessionWindow'
-import type { SessionWatch } from '../sessionWindow'
+import type { ProcessHost, SessionWatch } from '../sessionWindow'
 
 const PS = `
   100     1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=/x
@@ -405,5 +407,78 @@ describe('the cookie store, as Chrome writes it', () => {
     await tick()
     expect(log).toHaveLength(1)
     expect(log[0]).toMatch(/^app\.example\.com set 2 cookies/)
+  })
+})
+
+/** A stand-in for the running process: listeners on an emitter, and a record of what it was told. */
+function fakeHost() {
+  const emitter = new EventEmitter()
+  const raised: [number, NodeJS.Signals | undefined][] = []
+  const host: ProcessHost = {
+    pid: 4242,
+    once: (event, listener) => emitter.once(event, listener),
+    removeListener: (event, listener) =>
+      emitter.removeListener(event, listener),
+    listenerCount: (event) => emitter.listenerCount(event),
+    kill: (pid, signal) => raised.push([pid, signal]),
+  }
+  return { emitter, host, raised }
+}
+
+describe('quitWithProcess', () => {
+  it('quits the window when vos exits while it is open', () => {
+    const { emitter, host } = fakeHost()
+    const kill = vi.fn()
+    quitWithProcess(100, kill, host)
+    emitter.emit('exit')
+    expect(kill).toHaveBeenCalledWith(100, 'SIGTERM')
+  })
+
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'on %s quits the window, then stops vos the way the signal asked',
+    (signal) => {
+      const { emitter, host, raised } = fakeHost()
+      const kill = vi.fn()
+      quitWithProcess(100, kill, host)
+      emitter.emit(signal)
+      expect(kill).toHaveBeenCalledWith(100, 'SIGTERM')
+      // every listener is gone, so the signal raised again ends the process
+      expect(emitter.listenerCount('exit')).toBe(0)
+      expect(emitter.listenerCount(signal)).toBe(0)
+      expect(raised).toEqual([[4242, signal]])
+    },
+  )
+
+  it('leaves the stop to another listener of the same signal', () => {
+    const { emitter, host, raised } = fakeHost()
+    const theirs = vi.fn()
+    emitter.on('SIGINT', theirs)
+    quitWithProcess(100, vi.fn(), host)
+    emitter.emit('SIGINT')
+    expect(theirs).toHaveBeenCalledTimes(1)
+    expect(raised).toEqual([])
+  })
+
+  it('lets go once the window is finished: a later exit touches nothing', () => {
+    const { emitter, host } = fakeHost()
+    const kill = vi.fn()
+    const letGo = quitWithProcess(100, kill, host)
+    letGo()
+    for (const event of ['exit', 'SIGINT', 'SIGTERM', 'SIGHUP'])
+      expect(emitter.listenerCount(event)).toBe(0)
+    emitter.emit('exit')
+    expect(kill).not.toHaveBeenCalled()
+  })
+
+  it('says nothing when the window is already gone', () => {
+    const { emitter, host } = fakeHost()
+    quitWithProcess(
+      100,
+      () => {
+        throw Object.assign(new Error('no such process'), { code: 'ESRCH' })
+      },
+      host,
+    )
+    expect(() => emitter.emit('exit')).not.toThrow()
   })
 })

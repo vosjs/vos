@@ -18,6 +18,8 @@ pnpm test
 
 The CLI's tests and verbs need a Chromium-family browser. A system Chrome is used when present; otherwise run `npx playwright install chromium` once, or point `VOS_BROWSER_PATH` at a binary.
 
+One test opens a real Chrome window on your screen (`vos session open`, in `packages/cli/src/plugin/__tests__/sessionOpen.test.ts`) and runs only with `VOS_TEST_SESSION_WINDOW=1`. Run it when you change how a session window opens, is watched or is closed.
+
 ## Layout
 
 ```
