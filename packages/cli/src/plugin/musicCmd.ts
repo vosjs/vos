@@ -35,6 +35,7 @@ import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import {
   BRIEF_BPM,
   BRIEF_FILE,
+  briefFilm,
   briefFor,
   briefMarkdown,
   cueLine,
@@ -315,7 +316,7 @@ async function musicMake(
   const at = atRaw !== undefined ? resolveAt(doc as never, atRaw) : null
   if (flags.voice === true && flags['no-voice'] === true)
     throw new UsageError('--voice and --no-voice together say nothing')
-  const film = filmSummaryOf(doc, {
+  const read = filmSummaryOf(doc, {
     seed,
     ...(at ? { payoff: at.at } : {}),
     ...(flags.voice === true
@@ -324,6 +325,8 @@ async function musicMake(
         ? { voice: false }
         : {}),
   })
+  // A payoff the film worked out for itself needs room after it.
+  const { film, late } = briefFilm(read, at !== null)
   const bpm = briefRange(strFlag(flags, 'bpm'))
   const preferRaw = strFlag(flags, 'prefer')
   const prefer = preferRaw !== undefined ? numFlag(flags, 'prefer', 0) : null
@@ -358,6 +361,7 @@ async function musicMake(
       : film.payoff !== undefined
         ? "the film's own payoff"
         : undefined,
+    payoffLate: late,
   })
   const typed = relative(process.cwd(), outDir) || '.'
   const page = briefMarkdown(brief, { take: dir ? ref : null, dir: typed })
@@ -372,13 +376,18 @@ async function musicMake(
   const cuts = t.cues.filter((c) => !c.main)
   const onLine = cuts.filter((c) => c.on !== 'off').length
   const main = t.cues.find((c) => c.main)
-  const head = `${film.duration.toFixed(1)}s film, ${film.cuts.length} cut${film.cuts.length === 1 ? '' : 's'}${film.payoff !== undefined ? `, payoff at ${film.payoff.toFixed(2)}s` : ', no payoff named (--at names one)'}${film.voice ? ', a voice' : ''}`
+  const head = `${film.duration.toFixed(1)}s film, ${film.cuts.length} cut${film.cuts.length === 1 ? '' : 's'}${film.payoff !== undefined ? `, payoff at ${film.payoff.toFixed(2)}s` : late !== undefined ? `, no payoff used (the film's own is its last cut, ${late.toFixed(2)}s, with ${(film.duration - late).toFixed(2)}s after it; --at names one)` : ', no payoff named (--at names one)'}${film.voice ? ', a voice' : ''}`
   r.done(
     { film, brief, files, dryRun },
     [
       `${dryRun ? 'Would brief' : 'Briefed'} ${ref}: ${head}`,
       `  ${t.bpm} bpm (a bar is ${t.bar.toFixed(3)}s), looked for in ${bpm[0]}-${bpm[1]}${brief.others.length ? `; next ${brief.others.map((o) => o.bpm).join(', ')}` : ''}`,
       ...(main ? [`  ${cueLine(main)}`] : []),
+      ...(brief.nearby?.length
+        ? [
+            `  no tempo in ${bpm[0]}-${bpm[1]} puts the payoff on a bar line; ${brief.nearby.map((n) => `${n.bpm} bpm would (bar ${n.bar})`).join(', ')}`,
+          ]
+        : []),
       ...(cuts.length
         ? [
             `  ${onLine} of ${cuts.length} cut${cuts.length === 1 ? '' : 's'} on a bar line or a beat`,

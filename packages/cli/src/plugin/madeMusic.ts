@@ -22,6 +22,12 @@ import type { CueFit, TempoFit } from '@vosjs/music'
 export const BRIEF_BPM: [number, number] = [96, 128]
 /** The room the last hit is left to ring in, seconds. */
 export const RING_SECONDS = 2
+/**
+ * The film a payoff must leave after it, seconds, for the music to open up on
+ * it and be heard: a payoff the film worked out for itself with less than
+ * this left is its last cut, and a brief does not fit a tempo to that.
+ */
+export const PAYOFF_ROOM = 4
 /** A cut this near a line of the piece is on it, seconds (the tempo fit's own width). */
 export const ON_LINE = 0.04
 /** The brief's file, beside the piece. */
@@ -40,6 +46,8 @@ export interface BriefAsk {
   set: 'cc0' | 'cc-by'
   /** What the payoff was read from, in words: a step, seconds, the film's own. */
   payoffVia?: string
+  /** The film's own payoff, when it was left out for want of room after it. */
+  payoffLate?: number
 }
 
 /** The brief as a file: the producer skill's fields, then the film and the tempo. */
@@ -58,6 +66,8 @@ export interface MadeBrief {
     duration: number
     payoff: number | null
     payoffVia: string | null
+    /** The film's own payoff, left out because too little film follows it. */
+    payoffLate?: number
     cuts: number[]
     voice: boolean
   }
@@ -73,6 +83,55 @@ export interface MadeBrief {
     /** The bar the payoff opens, when the payoff is a bar line. */
     payoff: number | null
   }
+  /**
+   * When no tempo in the range puts the payoff on a bar line: the nearest
+   * tempos outside it that would, with the bar the payoff would open.
+   */
+  nearby?: { bpm: number; bar: number }[]
+}
+
+/** How far outside the asked range a tempo is still worth naming, as a share of the range's edge. */
+const NEARBY = 0.15
+
+/**
+ * The tempos just outside a range at which a moment is a bar line: the
+ * nearest below and the nearest above, each within reach of its edge.
+ */
+export function barLineTempos(
+  at: number,
+  [lo, hi]: [number, number],
+  beatsPerBar = 4,
+): { bpm: number; bar: number }[] {
+  if (!(at > 0)) return []
+  const bpmOf = (bars: number) => (60 * beatsPerBar * bars) / at
+  const below = Math.floor((lo * at) / (60 * beatsPerBar) - 1e-9)
+  const above = Math.ceil((hi * at) / (60 * beatsPerBar) + 1e-9)
+  const out: { bpm: number; bar: number }[] = []
+  if (below >= 1 && bpmOf(below) >= lo * (1 - NEARBY))
+    out.push({ bpm: r2(bpmOf(below)), bar: below + 1 })
+  if (bpmOf(above) <= hi * (1 + NEARBY))
+    out.push({ bpm: r2(bpmOf(above)), bar: above + 1 })
+  return out
+}
+
+/**
+ * The film a brief is written for. A payoff the person named is kept as
+ * said. One the film worked out for itself is kept only with room after it:
+ * with none named and none marked, a film's payoff is its last cut, and an
+ * entry on the film's last second is heard by nobody.
+ */
+export function briefFilm(
+  film: FilmSummary,
+  asked: boolean,
+): { film: FilmSummary; late?: number } {
+  if (
+    asked ||
+    film.payoff === undefined ||
+    film.duration - film.payoff >= PAYOFF_ROOM
+  )
+    return { film }
+  const { payoff, ...rest } = film
+  return { film: rest, late: payoff }
 }
 
 /** The cues a film gives a tempo fit: its payoff as the main one, then its cuts. */
@@ -107,6 +166,11 @@ export function briefFor(
   )
   const payoff = tempo.cues.find((c) => c.main)
   const words = [ask.genre, ...(ask.mood ?? [])].filter(Boolean).join(', ')
+  const onBar = !!payoff && payoff.beat === 1 && payoff.on !== 'off'
+  const nearby =
+    film.payoff !== undefined && !onBar
+      ? barLineTempos(film.payoff, ask.bpm)
+      : []
   return {
     id: ask.id,
     title: `Music for ${ask.id}${words ? `: ${words}` : ''}`,
@@ -120,6 +184,9 @@ export function briefFor(
       duration,
       payoff: film.payoff !== undefined ? r3(film.payoff) : null,
       payoffVia: film.payoff !== undefined ? (ask.payoffVia ?? null) : null,
+      ...(ask.payoffLate !== undefined
+        ? { payoffLate: r3(ask.payoffLate) }
+        : {}),
       cuts: film.cuts.map(r3),
       voice: film.voice,
     },
@@ -128,11 +195,9 @@ export function briefFor(
     bars: {
       whole,
       lastHit: { bar: lastLine + 1, at: r3(lastLine * tempo.bar) },
-      payoff:
-        payoff && payoff.beat === 1 && payoff.on !== 'off'
-          ? payoff.bars + 1
-          : null,
+      payoff: payoff && onBar ? payoff.bars + 1 : null,
     },
+    ...(nearby.length ? { nearby } : {}),
   }
 }
 
@@ -180,7 +245,9 @@ export function briefMarkdown(b: MadeBrief, at: BriefPaths): string {
     `- Length: ${secs.toFixed(2)} s. The music is rendered at this length and ends inside it.`,
     b.film.payoff !== null
       ? `- Payoff: ${b.film.payoff.toFixed(2)} s${b.film.payoffVia ? ` (${b.film.payoffVia})` : ''}. The film opens up here, and so does the music: its biggest entry starts on this second.`
-      : '- Payoff: none named. Run this again with `--at <step id|seconds>` to name the moment the music should open up on.',
+      : b.film.payoffLate !== undefined
+        ? `- Payoff: none used. The film's own is its last cut, ${b.film.payoffLate.toFixed(2)} s, with ${(secs - b.film.payoffLate).toFixed(2)} s of film after it: no room for the music to open up. Run this again with \`--at <step id|seconds>\` to name the moment it should open up on.`
+        : '- Payoff: none named. Run this again with `--at <step id|seconds>` to name the moment the music should open up on.',
     b.film.cuts.length
       ? `- Cuts: ${b.film.cuts.map((c) => c.toFixed(2)).join(', ')} s.`
       : '- Cuts: none.',
@@ -206,7 +273,9 @@ export function briefMarkdown(b: MadeBrief, at: BriefPaths): string {
     `- ${b.bars.whole} whole bars fit inside the film.`,
     b.bars.payoff !== null
       ? `- Bars 1 to ${b.bars.payoff - 1} lead to the payoff. Bar ${b.bars.payoff} is the payoff: the biggest entry of the arrangement starts on its downbeat.`
-      : '- No bar line falls on the payoff at any tempo in the range. Start the biggest entry on the beat named above.',
+      : b.film.payoff !== null
+        ? `- No bar line falls on the payoff at any tempo in ${b.bpmRange[0]} to ${b.bpmRange[1]} bpm.${b.nearby?.length ? ` ${b.nearby.map((n) => `${n.bpm} bpm would make it the downbeat of bar ${n.bar}`).join(', and ')}: ask for a range that holds one (\`--bpm\`) if the music can take that tempo.` : ''} Otherwise start the biggest entry on the beat named above.`
+        : '- With no payoff, where the arrangement opens up is yours to choose: put its biggest entry on a cut that is a bar line, past the middle of the film.',
     `- The last bar line with ${RING_SECONDS} s or more left to ring is the downbeat of bar ${b.bars.lastHit.bar}, at ${b.bars.lastHit.at.toFixed(2)} s. Put the final hit there and let it ring. Nothing fades the end for you.`,
     '- A cut that is a bar line or a beat is a place for a smaller change: a part in, a part out, a fill before it.',
   ]
