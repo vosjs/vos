@@ -300,8 +300,12 @@ beside "what the cut shows".
 ## 5. Push
 
 ```bash
-vos push <take> --label "<what, imperative, ≤60 chars>" --note "<the ask you cut to; the beats with source seconds; what you dropped and added>" [--folder <slug>]
+VOS_MODEL=<your model id> vos push <take> --label "<what, imperative, ≤60 chars>" --note "<the ask you cut to; the beats with source seconds; what you dropped and added>" [--folder <slug>]
 ```
+
+`VOS_MODEL` is the model you are running, exactly as your own instructions
+name it (`claude-opus-5-5`, `gpt-5.1-codex`); the version shows it beside
+your name. Leave it off when you do not know it, never guess one.
 
 Before pushing, set `still` in `doc.json` to the payoff, in OUTPUT seconds
 (`vos plan <take> --still <t>` writes it, `vos frames <take> --at-still`

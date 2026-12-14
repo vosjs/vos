@@ -196,7 +196,7 @@ derived near the start, usually a zoom on a navigation control under the
 first caption. Then push the take labelled for the release:
 
 ```
-vos push take --folder <project-slug> --label "v2.1 launch" --note "<what shipped, one line>" \
+VOS_MODEL=<your model id> vos push take --folder <project-slug> --label "v2.1 launch" --note "<what shipped, one line>" \
   --prompt "<the person's prompt, as they wrote it>"
 ```
 

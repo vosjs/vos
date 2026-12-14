@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   apiError,
   clientId,
+  modelId,
   parseVosId,
   platformOrigin,
   readSyncState,
@@ -100,10 +101,99 @@ describe('clientId', () => {
     )
   })
 
-  it('names the host agent it was spawned by', () => {
+  it('names the host agent it was spawned by, with its version when known', () => {
     expect(clientId({ CLAUDECODE: '1' }, none)).toBe('claude-code vos-cli')
     expect(clientId({ AI_AGENT: 'claude-code_2-1-284_agent' }, none)).toBe(
-      'claude-code vos-cli',
+      'claude-code/2.1.284 vos-cli',
+    )
+    expect(clientId({ AI_AGENT: 'github-copilot' }, none)).toBe(
+      'github-copilot vos-cli',
+    )
+  })
+
+  it('takes a version only from the agent it names', () => {
+    // AI_AGENT names one tool, a stronger marker another: no borrowed version.
+    expect(
+      clientId({ AI_AGENT: 'nonsense!_1-2', CODEX_THREAD_ID: 't' }, none),
+    ).toBe('codex vos-cli')
+  })
+
+  it('adds the model the agent states in VOS_MODEL', () => {
+    expect(
+      clientId(
+        {
+          AI_AGENT: 'claude-code_2-1-346_agent',
+          VOS_MODEL: 'claude-opus-5-5',
+        },
+        none,
+      ),
+    ).toBe('claude-code/2.1.346 vos-cli (claude-opus-5-5)')
+    expect(
+      clientId({ CODEX_THREAD_ID: 't', VOS_MODEL: 'gpt-5.1-codex' }, none),
+    ).toBe('codex vos-cli (gpt-5.1-codex)')
+    expect(clientId({ VOS_MODEL: 'anthropic/claude-sonnet-4.5' }, none)).toBe(
+      'vos-cli (anthropic/claude-sonnet-4.5)',
+    )
+  })
+
+  it("reads Copilot's own COPILOT_MODEL, VOS_MODEL first", () => {
+    expect(clientId({ COPILOT_MODEL: 'gpt-5' }, none)).toBe(
+      'github-copilot vos-cli (gpt-5)',
+    )
+    expect(
+      clientId({ COPILOT_MODEL: 'gpt-5', VOS_MODEL: 'claude-opus-5-5' }, none),
+    ).toBe('github-copilot vos-cli (claude-opus-5-5)')
+  })
+
+  it('adds the model to an explicit VOS_CLIENT unless it names one', () => {
+    expect(
+      clientId({ VOS_CLIENT: 'my-bot/1.0', VOS_MODEL: 'gpt-5' }, none),
+    ).toBe('my-bot/1.0 (gpt-5)')
+    expect(
+      clientId({ VOS_CLIENT: 'my-bot (o3)', VOS_MODEL: 'gpt-5' }, none),
+    ).toBe('my-bot (o3)')
+  })
+
+  it('ignores a model that is not a plain id', () => {
+    for (const VOS_MODEL of ['', '  ', 'two words', 'a)b', 'x'.repeat(41)])
+      expect(clientId({ VOS_MODEL, CLAUDECODE: '1' }, none)).toBe(
+        'claude-code vos-cli',
+      )
+  })
+
+  it('stays within 60 characters: the version gives way, then the model', () => {
+    // `claude-code vos-cli (…)` with 38 characters of model is exactly 60.
+    const model = 'm'.repeat(38)
+    expect(
+      clientId(
+        { AI_AGENT: 'claude-code_2-1-346_agent', VOS_MODEL: model },
+        none,
+      ),
+    ).toBe(`claude-code vos-cli (${model})`)
+    expect(
+      clientId(
+        { AI_AGENT: 'claude-cowork_2-1-346_agent', VOS_MODEL: model },
+        none,
+      ),
+    ).toBe('claude-cowork/2.1.346 vos-cli')
+    for (const env of [
+      { AI_AGENT: 'claude-cowork_2-1-346_agent', VOS_MODEL: model },
+      { VOS_CLIENT: 'x'.repeat(60), VOS_MODEL: 'gpt-5' },
+    ])
+      expect(clientId(env, none).length).toBeLessThanOrEqual(60)
+  })
+})
+
+describe('modelId', () => {
+  it('is null when nothing states a model', () => {
+    expect(modelId({})).toBeNull()
+    expect(modelId({ CLAUDECODE: '1' })).toBeNull()
+  })
+
+  it('trims, and keeps the id as written', () => {
+    expect(modelId({ VOS_MODEL: '  Claude-Opus-5-5 ' })).toBe('Claude-Opus-5-5')
+    expect(modelId({ VOS_MODEL: 'claude-opus-4-5[1m]' })).toBe(
+      'claude-opus-4-5[1m]',
     )
   })
 })

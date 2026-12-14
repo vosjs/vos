@@ -73,7 +73,7 @@ the footage shows, never the opening: without one the cover is derived
 near the start, usually a zoom on a navigation control.
 
 ```bash
-vos push take --label "footage handoff" --note "<what it shows; which composition it feeds>" \
+VOS_MODEL=<your model id> vos push take --label "footage handoff" --note "<what it shows; which composition it feeds>" \
   --prompt "<the person's prompt, as they wrote it>"
 ```
 

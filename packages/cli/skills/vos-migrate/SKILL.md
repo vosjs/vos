@@ -86,7 +86,7 @@ the demo is about, never the opening: without one the cover is derived near
 the start, which on an old demo is usually its title or a navigation click.
 
 ```bash
-vos push take --folder <project> --label "migrated from <source>" \
+VOS_MODEL=<your model id> vos push take --folder <project> --label "migrated from <source>" \
     --note "<what it shows; that old edits are baked; what you re-cut>"
 ```
 

@@ -213,7 +213,7 @@ credits music says `music: <title>, composed for this film`. Never an
 artist's name, never "by" anyone who did not write it.
 
 ```bash
-vos push config.json --label "score: <title>" \
+VOS_MODEL=<your model id> vos push config.json --label "score: <title>" \
   --note "an original score at <bpm> BPM, <bars> bars, <genre>, written to the sections: <one line>" --wait
 ```
 

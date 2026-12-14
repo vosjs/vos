@@ -33,7 +33,7 @@ Two shapes, both used as `Authorization: Bearer`:
    Humans mint keys at https://vos.so/app/api.
 3. **No credential at all** — the claimable push (programs only):
    ```bash
-   vos push my-remix.json --claimable --title "My remix" \
+   VOS_MODEL=<your model id> vos push my-remix.json --claimable --title "My remix" \
      --prompt "<the person's prompt, as they wrote it>"
    # → claim: https://vos.so/claim/…   expires: <72h from now>
 
@@ -89,7 +89,7 @@ vos.so.
 5. **Push** as a private vos with lineage (the CLI reads `vos.json` beside
    the config for the `remixOfId` credit):
    ```bash
-   vos push <slug>/config.json --title "Aurora Ribbons — dusk" \
+   VOS_MODEL=<your model id> vos push <slug>/config.json --title "Aurora Ribbons — dusk" \
      --prompt "<the person's prompt, as they wrote it>"
    # → Created private vos <id>
    #   watch:  https://vos.so/vos/<id>
@@ -99,7 +99,7 @@ vos.so.
 
 6. **Iterate** — further edits become versions of the same vos:
    ```bash
-   vos push <slug>/config.json --vos <id> --note "cooler palette, slower drift"
+   VOS_MODEL=<your model id> vos push <slug>/config.json --vos <id> --note "cooler palette, slower drift"
    ```
    The directory TRACKS its vos through `vos.json`, so the base version is
    carried automatically: if the human edited in the studio since your last
