@@ -193,7 +193,7 @@ approximation.
    element. Without the 0.54 CLI, the same loop is `ffmpeg -ss <t>` for the
    source frame, `vos still` for yours, and ffmpeg's `ssim` and `hstack`.
 6. **Knob honesty**: one `--set data.<key>=<value>` still per param.
-7. **Push** with the score: `vos push config.json --folder <slug> --label
+7. **Push** with the score: `VOS_MODEL=<your model id> vos push config.json --folder <slug> --label
    "port of <source>" --note "<what was substituted, what is a painter>"
    --prompt "<the person's prompt, as they wrote it>" --wait`, and hand over
    the watch and studio links. `--prompt` shows the person's prompt on the watch page by default: their words as they wrote them, never yours, with no file path, key or email they did not mean to publish. Say it is shown, and that they can take it off from the watch page.

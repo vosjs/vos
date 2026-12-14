@@ -395,11 +395,11 @@ person before recording**; an answer that does neither was not an answer.
    serves the take into the studio — your doc.json edits arrive intact and
    every zoom span is draggable.
 
-6c. **Pushing it to vos.so** (`vos push take`)? Set `still` in `doc.json`
-   (OUTPUT seconds) to the payoff BEFORE the first push, the result the
-   video is about, never the opening: without one the cover is derived near
-   the start, usually a zoom on a navigation control or an empty field
-   under the first caption, and moving it after costs a second version.
+6c. **Pushing it to vos.so** (`VOS_MODEL=<your model id> vos push take`)? Set
+   `still` in `doc.json` (OUTPUT seconds) to the payoff BEFORE the first push,
+   the result the video is about, never the opening: without one the cover is
+   derived near the start, usually a zoom on a navigation control or an empty
+   field under the first caption, and moving it after costs a second version.
    `vos plan take --still <t>` writes it and `vos frames take --at-still`
    shows it: look before the push. The push writes
    `take/vos.json`: its `vosId` is the link (`https://vos.so/vos/<vosId>`).

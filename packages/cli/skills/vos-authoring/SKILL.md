@@ -56,7 +56,7 @@ Find a credential in this order, without printing it: `VOS_API_KEY`, then
 the first line of `~/.config/vos/credentials`. With one, push:
 
 ```bash
-vos push my-config.json --title "…" --desc "one line" \
+VOS_MODEL=<your model id> vos push my-config.json --title "…" --desc "one line" \
   --prompt "<the person's prompt, as they wrote it>" --still <t> --wait
 # --wait stays until the cover has rendered, then prints the links
 ```
@@ -82,7 +82,7 @@ iterate with `vos push my-config.json --vos <id>`.
 No credential at all? Use the claimable push instead of stopping:
 
 ```bash
-vos push my-config.json --claimable --title "…" \
+VOS_MODEL=<your model id> vos push my-config.json --claimable --title "…" \
   --prompt "<the person's prompt, as they wrote it>"
 # → claim: https://vos.so/claim/…   expires: <72h from now>
 

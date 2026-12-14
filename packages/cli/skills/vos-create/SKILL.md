@@ -168,7 +168,7 @@ from what it produced.
 ### 5. Push INTO the folder, iterate as versions
 
 ```bash
-vos push <file>.json --title "…" --desc "one line" --tags a,b \
+VOS_MODEL=<your model id> vos push <file>.json --title "…" --desc "one line" --tags a,b \
   --folder <folderId|slug> --label "what you did" --note "why: the ask" \
   --prompt "<the person's prompt, as they wrote it>"
 ```
