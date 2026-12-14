@@ -16,7 +16,11 @@ import { readFileSync } from 'node:fs'
 import { writeFileSafeSync } from './safeWrite'
 import { join } from 'node:path'
 import { UsageError } from './args'
-import { detectHostAgent } from './hostAgent'
+import {
+  detectHostAgent,
+  slugFromAiAgent,
+  versionFromAiAgent,
+} from './hostAgent'
 import type { Env } from './hostAgent'
 
 /**
@@ -430,23 +434,67 @@ export function storeLogin(
   })
 }
 
+/** The longest client string the platform stores. */
+const CLIENT_MAX = 60
+
+/** A model id as agents name them: `claude-opus-5-5`, `gpt-5.1-codex`, `anthropic/claude-sonnet-4.5`. */
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@+[\]-]{0,39}$/
+
+/**
+ * The model the agent says it runs, from VOS_MODEL, else the one GitHub
+ * Copilot exports (COPILOT_MODEL). No other agent puts its model in the
+ * environment, so the agent states it: `VOS_MODEL=<its model id> vos push …`.
+ * A value that is not a plain model id is ignored, never cleaned up.
+ */
+export function modelId(env: Env = process.env): string | null {
+  for (const raw of [env.VOS_MODEL, env.COPILOT_MODEL]) {
+    const value = raw?.trim()
+    if (value && MODEL.test(value)) return value
+  }
+  return null
+}
+
 /**
  * The self-reported client string stamped onto pushed versions (User-Agent
- * grammar). Display-only on the platform — attribution trust
- * stays with the credential. The ladder: an explicit VOS_CLIENT (e.g.
- * VOS_CLIENT=claude-code/2.1), else the coding agent this CLI was spawned by
- * (`claude-code vos-cli`, read from the environment by `detectHostAgent`),
- * else the transport alone, so history rows name the tool that pushed.
+ * grammar: `claude-code/2.1.346 vos-cli (claude-opus-5-5)`). Display-only on
+ * the platform — attribution trust stays with the credential. The tool: an
+ * explicit VOS_CLIENT (e.g. VOS_CLIENT=claude-code/2.1), else the coding
+ * agent this CLI was spawned by (read from the environment by
+ * `detectHostAgent`, with its version when `AI_AGENT` carries one), else the
+ * transport alone. The model (`modelId`) follows in parentheses. The whole
+ * string stays within what the platform stores: the agent's version gives
+ * way first, then the model.
  */
 export function clientId(
   env: Env = process.env,
   exists?: (path: string) => boolean,
 ): string {
+  const model = modelId(env)
   const explicit = env.VOS_CLIENT?.trim()
-  if (explicit && explicit.length <= 60 && !/[\r\n]/.test(explicit))
-    return explicit
+  const tools =
+    explicit && explicit.length <= CLIENT_MAX && !/[\r\n]/.test(explicit)
+      ? [explicit]
+      : hostTools(env, exists)
+  const withModel =
+    model && !tools[0]?.includes('(')
+      ? tools.map((tool) => `${tool} (${model})`)
+      : []
+  return (
+    [...withModel, ...tools].find((s) => s.length <= CLIENT_MAX) ??
+    tools.at(-1) ??
+    'vos-cli'
+  )
+}
+
+/** The tool as detected, most detailed first: with its version, then bare. */
+function hostTools(env: Env, exists?: (path: string) => boolean): string[] {
   const host = detectHostAgent(env, exists)
-  return host ? `${host} vos-cli` : 'vos-cli'
+  if (!host) return ['vos-cli']
+  const version =
+    env.AI_AGENT && slugFromAiAgent(env.AI_AGENT) === host
+      ? versionFromAiAgent(env.AI_AGENT)
+      : null
+  return [...(version ? [`${host}/${version} vos-cli`] : []), `${host} vos-cli`]
 }
 
 /** A request that never got an answer, in words that name where it went. */

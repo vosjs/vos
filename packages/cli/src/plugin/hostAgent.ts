@@ -44,13 +44,26 @@ const DEVIN_LOCAL_PATH = '/opt/.devin'
 /**
  * `AI_AGENT` is free text by convention (`claude-code_2-1-284_agent`,
  * `github-copilot`, `v0`): the tool's name is its leading run of
- * `[a-z0-9.-]`, lowercased, so a version or a role suffix never reaches the
- * label and nothing but a short slug ever leaves the machine.
+ * `[a-z0-9.-]`, lowercased, so a role suffix never reaches the label and
+ * nothing but a short slug leaves the machine. The version, when the value
+ * carries one, is read separately by `versionFromAiAgent`.
  */
 export function slugFromAiAgent(value: string): string | null {
   const head = value.trim().toLowerCase().split('_')[0] ?? ''
   if (head === 'github-copilot-cli') return 'github-copilot'
   return SLUG.test(head) ? head : null
+}
+
+/**
+ * The tool's version from an `AI_AGENT` value that carries one in its second
+ * field (`claude-code_2-1-284_agent` → `2.1.284`), or null. Only a run of
+ * digits joined by dashes is taken, so nothing but a dotted number leaves.
+ */
+export function versionFromAiAgent(value: string): string | null {
+  const field = value.trim().split('_')[1] ?? ''
+  return /^\d{1,6}(?:-\d{1,6}){0,3}$/.test(field)
+    ? field.replaceAll('-', '.')
+    : null
 }
 
 export function detectHostAgent(
