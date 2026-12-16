@@ -41,6 +41,7 @@ import {
   cueLine,
   cuesOf,
 } from './madeMusic'
+import { privateMusicVerbs, workspaceMusic } from './musicWorkspace'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
 import {
@@ -67,13 +68,15 @@ const BOOLEAN_FLAGS = new Set([
 const MULTI_FLAGS = new Set(['like'])
 
 const USAGE =
+  'vos music ls --mine | push <dir> | pull <id> | versions <id> | diff <id|dir> (vos music --help for options)\n' +
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
   'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]\n' +
   'vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]\n' +
   "vos music render|check|tempo|cards|reference|sounds|notes-check|arrangement-check|clarity-check …  (the music engine's commands; vos music <command> --help)"
 
 /** The verbs that are this file's own; any other is the engine's, if it has one by that name. */
-export const MUSIC_VERBS = ['ls', 'pick', 'make']
+const localVerbs = ['ls', 'pick', 'make']
+export const MUSIC_VERBS = [...localVerbs, ...privateMusicVerbs]
 
 /** The music engine's command line, hosted under `vos music`. */
 async function engineCli(): Promise<typeof import('@vosjs/music/cli')> {
@@ -406,6 +409,12 @@ export async function cmdMusic(argv: string[]): Promise<number> {
   // A verb that is not this file's own is the engine's: its arguments go
   // to it as typed, and its usage and help come back in this name.
   const first = argv[0]
+  if (
+    privateMusicVerbs.includes(first) ||
+    (first === 'ls' &&
+      argv.some((a) => a === '--mine' || a.startsWith('--mine=')))
+  )
+    return workspaceMusic(argv)
   if (first && !first.startsWith('--') && !MUSIC_VERBS.includes(first)) {
     const cli = await engineCli()
     if (cli.COMMANDS.some((c) => c.name === first))
@@ -417,7 +426,12 @@ export async function cmdMusic(argv: string[]): Promise<number> {
     MULTI_FLAGS,
   )
   const verb = positionals[0]
-  if (flags.help === true || !verb || !MUSIC_VERBS.includes(verb))
+  if (
+    flags.help === true ||
+    !verb ||
+    !localVerbs.includes(verb) ||
+    flags.mine !== undefined
+  )
     throw new UsageError(USAGE)
   const r = createReporter(flags.json === true)
   if (verb === 'make') return await musicMake(positionals[1], flags, r)

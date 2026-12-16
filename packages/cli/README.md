@@ -185,6 +185,34 @@ vos music check film/music/piece.js 46.46 --set cc0                             
 vos score film --track film/music/piece.wav                                     # starts with the film; says where the payoff and the cuts fall on its bars
 ```
 
+**Saving music in your workspace.** On a host with music saves enabled, use a durable content key for your account (`vos login`, `--account` or `VOS_API_KEY`). Check the active account with `vos whoami`. A remix or project grant cannot sync music. Use `--json` for line-delimited events.
+
+```bash
+vos music push song --title "Night Shift" --dry-run
+vos music push song --title "Night Shift" --note "First sketch"
+vos music ls --mine                                      # your saved pieces and their IDs
+vos music versions <id> --all                            # newest first, with version IDs
+vos music pull <id> --version v1 --out alternate          # a fresh directory
+vos music diff alternate --local                         # edits since the pull
+vos music diff alternate                                 # remote changes since the pull
+vos music diff <id> --base v1 --to v3                    # compare two saves
+vos music push alternate --base <reviewed-version-id>    # append after reconciling
+```
+
+A push reads UTF-8 `piece.js` and optional `brief.json` in the named directory. It never runs the piece or walks the project. A first push creates a private piece. Keep the local `.vos-music.json` beside it. It records the host, account ID, piece ID, version and metadata needed by later pushes, without credentials. A dry run lists inputs without writing files or contacting the host. A normal push uses the linked version as its base. Pass `--title`, `--desc`, `--label` or `--note` to describe the save. An unchanged snapshot keeps the existing version and annotations.
+
+**Audio is explicit.** For a playable save, render a full mix and pass `--mix`. Use `--provenance <path>` if the matching sidecar is elsewhere. The CLI checks its source hash. The service checks the recording and seals it to that version. Metadata edits can retain audio. A changed source saved without a mix can have no audio.
+
+```bash
+vos music render song/piece.js 45 song/take.wav
+vos music push song --mix song/take.wav
+vos music pull <id> --out listen --media
+```
+
+Use `--new-recording` with `--mix` to replace a mix in a new version. A media pull verifies files before installing the directory. Review pulled code before running it. A personal key cannot change visibility or promote a recording. An owner's existing auto-publish setting still applies.
+
+**Recovery.** For an interrupted push, keep the link file and retry with the same inputs, flags and credential. If the CLI confirms that the source was saved but the recording failed, retry with `--mix` and omit `--base` and `--new-recording`. After a stale-base error, compare with `vos music diff song`, pull the new version separately and reconcile the changes. Pass the reviewed version to `--base`. To intentionally replace a protected human edit, also pass `--override <field>` for each affected field. The fields are `source`, `brief`, `title`, `description` and `render`. To page through results, pass `nextCursor` to `ls --mine --cursor` or `nextBefore` to `versions --before`.
+
 **Choosing the backdrop.** An agent cannot watch a loop, so the library says what each one is. `GET /api/backdrops` (no account) answers `{ backdrops: [...] }`, one row per COLOUR of a DESIGN (`orchid`, `orchid-coral`, …; `design` and `designTitle` name the design, `colour` the colour), filed under a `collection` (House Light, Print, Gradients, Washes, Forms), each with its `slug` and `title`, its `tone` (`dark`, `mid` or `light`), its `ground` (the loop's average colour, a hex), its `duration` and its `urls` (`1080p`, `2k`, `poster`). The first row is the one a new take opens on. `vos backdrops` prints it grouped: a collection a heading, a design a line of its colours' slugs with their tones, the default marked `*`. `--tone dark|mid|light` and `--collection <name>` filter, `--design <slug>` lists one design's colours in full (slug, title, tone, ground, loop length, poster), `vos backdrops <name>` one backdrop, `--json` answers the rows, and `--sheet <out.png>` writes ONE contact sheet of the posters the filters leave, each captioned with its slug and tone, so the choice is made by looking (a sheet holds 24; past that it takes a colour of each design in turn until it is full, and says how to narrow). A library that does not say tones yet lists bare slugs, and `--tone` then says it has nothing to filter on.
 
 ```bash
