@@ -107,7 +107,7 @@ export const manifest: PluginManifest = {
     {
       name: 'music',
       summary:
-        'ls: the library one line per track (tempo, vocals, loops, the sentence); pick: the beds that fit this film, best first, with reasons and the vos score line that places each',
+        'pick a soundtrack, make a brief and render music. Sync your own pieces with ls --mine, push, pull, versions and diff',
     },
     {
       name: 'backdrops',

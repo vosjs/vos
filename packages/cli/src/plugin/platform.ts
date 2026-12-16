@@ -578,6 +578,8 @@ export async function apiJson(
     method?: string
     key?: string | null
     body?: unknown
+    /** Private source must never be forwarded to another endpoint. */
+    redirect?: RequestRedirect
     /** Raw request body (uploads) — used verbatim, with `headers`. */
     raw?: Uint8Array
     headers?: Record<string, string>
@@ -602,6 +604,7 @@ export async function apiJson(
       method: init.method ?? 'GET',
       headers,
       body: reqBody,
+      ...(init.redirect ? { redirect: init.redirect } : {}),
     })
   } catch (e) {
     throw new Error(unreachable(origin, e))
