@@ -663,6 +663,60 @@ describe('planAutoZoom — typing sessions (TZ)', () => {
     rect,
   })
 
+  it('ignores a burst of scripted shortcuts at the parked cursor (Flowboard)', () => {
+    const track: CursorTrack = [32382, 32563, 33136].map((t) => ({
+      t,
+      x: 650,
+      y: 470,
+      type: 'key',
+    }))
+    const steps = [
+      { step: 0, do: 'press', tStart: 32.382, tEnd: 33.13 },
+      { step: 1, do: 'press', tStart: 33.136, tEnd: 34.124 },
+    ]
+    const opts = { width: W, height: H, steps }
+    expect(planAutoZoom(track, opts)).toEqual([])
+    expect(planAutoZoom(track, { ...opts, steps: null })).toHaveLength(1)
+    for (const change of [
+      { do: 'type' },
+      { skipped: true },
+      { frame: FIELD },
+    ]) {
+      expect(
+        planAutoZoom(track, {
+          ...opts,
+          steps: [{ ...steps[0], ...change }, steps[1]],
+        }),
+      ).toHaveLength(1)
+    }
+    expect(
+      planAutoZoom(
+        track.map((e) => ping(e.t)),
+        opts,
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('keeps a short scripted label on the field, away from the Escape keys', () => {
+    const track: CursorTrack = [ping(12520), ping(12872), ping(12957)]
+    const opts = { width: W, height: H }
+    const label = { step: 11, do: 'type', tStart: 12.476, tEnd: 13.427 }
+    expect(planAutoZoom(track, opts)).toEqual([])
+    expect(planAutoZoom(track, { ...opts, steps: [label] })).toHaveLength(1)
+    for (const change of [
+      { do: 'press' },
+      { skipped: true },
+      { tEnd: 12.96 },
+    ]) {
+      expect(
+        planAutoZoom(track, {
+          ...opts,
+          steps: [{ ...label, ...change }],
+        }),
+      ).toEqual([])
+    }
+  })
+
   it('click into a field then type = ONE span entering at the click (glide)', () => {
     // glide's ≥2-click rule would drop this lone click, and the keystrokes
     // emit no cursor motion — the exact moment that used to get no camera.

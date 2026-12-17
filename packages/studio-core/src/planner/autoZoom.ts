@@ -382,7 +382,7 @@ export function groupTrack(
   ).map((e) => ({ t: e.t / 1000, rect: e.rect, x: e.x, y: e.y }))
 
   const sessions = typingZoom
-    ? typingSessions(track, width, height, typingGap)
+    ? typingSessions(track, width, height, typingGap, opts.steps)
     : []
   const absorbed = new Set<Click>()
   for (const s of sessions) {
@@ -955,6 +955,7 @@ export function typingSessions(
   width: number,
   height: number,
   typingGap: number,
+  steps?: readonly StepSpan[] | null,
 ): TypingSession[] {
   const pings: Click[] = track
     .filter((e) => e.type === 'key')
@@ -975,10 +976,35 @@ export function typingSessions(
       all.push(cur)
     }
   }
-  return all.filter(
-    (s) =>
-      s.events.length >= TYPING_MIN_PINGS && s.last - s.first >= TYPING_MIN_DUR,
+  // Scripted shortcuts also send anonymous key pings. When every ping
+  // came from a press at a parked pointer, there is no field to frame.
+  // Keep mixed typing/Enter sessions, explicit subjects and older takes
+  // without step evidence. Leave the source events intact for the digest.
+  const shortcuts = steps?.filter(
+    (st) => st.do === 'press' && !st.skipped && !st.frame,
   )
+  return all.filter((s) => {
+    if (s.events.length < TYPING_MIN_PINGS) return false
+    // A short label can finish between pings. Use the scripted field
+    // gesture as evidence for it, without relying on a later Escape burst
+    // at a different point to stand in for the missing typing zoom.
+    if (s.last - s.first < TYPING_MIN_DUR)
+      return (
+        !!s.events[0].rect &&
+        steps?.some(
+          (st) =>
+            st.do === 'type' &&
+            !st.skipped &&
+            st.tStart <= s.first &&
+            s.last <= st.tEnd &&
+            st.tEnd - st.tStart >= TYPING_MIN_DUR,
+        )
+      )
+    return !s.events.every(
+      (p) =>
+        !p.rect && shortcuts?.some((st) => st.tStart <= p.t && p.t <= st.tEnd),
+    )
+  })
 }
 
 /** Normalized center of the event's element rect (or its point). */

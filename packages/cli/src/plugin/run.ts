@@ -8,7 +8,14 @@ import {
   docOutputDuration,
   migrateHostedDoc,
 } from '@vosjs/studio-core'
-import { UsageError, hasFlag, numFlag, parseArgs, strFlag } from './args'
+import {
+  UsageError,
+  hasFlag,
+  numFlag,
+  parseArgs,
+  strFlag,
+  takeBitrate,
+} from './args'
 import {
   EXIT_ERROR,
   EXIT_NO_BROWSER,
@@ -310,7 +317,7 @@ Take pipeline
   vos plan <take> [--fresh] [--reuse [--from <doc.json>]] [--style <doc.json|vosId>] [--with <doc.json|vosId>[@end|@start|@step:<id>|@<s>]]... [--background <name|url|none>] [--motion] [--headline "…"] [--kicker "…"] [--launch LAUNCH.md] [--brand BRAND.md] [--music <slug|mood|none>] [--entrance tilt-in|pull-out|rise|fade|slide|none] [--transitions slide|fade|scale|none] [--end-card on|none|<doc.json|vosId>] [--captions|--captions none] [--clicks none] [--still <t>] [--release v2.1] [--zooms per-beat] [--json]
             --fresh plans from nothing over a doc.json that is there: the file is replaced when the new plan is written and never before, so a plan that is refused (a backdrop the library does not hold, a --style that cannot be read) leaves it as it was. --background on a take that has a doc.json is written into its frame, and the automatic zoom and speed spans are proposed again as on every plan; vos backdrops <name> --apply <take> changes the backdrop alone
             --zooms per-beat keeps at most one zoom per beat: the beats are the captioned steps of actions.json (each runs until the next one starts, plus the opening before the first); a step marked "zoom": true in actions.json is its beat's payoff, and the beat keeps the proposal that overlaps it most (one per marked step, never two overlapping), promoted to manual; a beat with no marked step keeps no zoom; when no step of the take is marked, each beat's last click, drag, type or paste stands in (the opening keeps none) and the done line says so; a step marked "zoom": false is never zoomed on; the rest go into doc.rejected like a person deleting them, and a beat with a manual zoom keeps only its manual ones. A media with no captioned step keeps its zooms as planned, and the done line says so
-  vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--range a..b] [--draft] [--frame <kind>] [--background <name|url|none>] [--set <path=value>]... [--json]
+  vos render <take> [out.webm] [--width] [--height] [--fps] [--format webm|mp4] [--parallel N] [--bitrate bps] [--range a..b] [--draft] [--frame <kind>] [--background <name|url|none>] [--set <path=value>]... [--json]
   vos frames <take> [--times 0,25%,50%,75%,100%] [--frame <t>] [--at-zooms] [--at-moments] [--at-still] [--sheet[=N]] [--size WxH] [--out dir] [--background <name|url|none>] [--set <path=value>]... [--strict] [--json]
             --at-zooms stills every zoom span's apex on every media of the take and renders it again with the zooms off: a zoom whose frame matches its zoom-off twin did not render, and says so (exit 2 under --strict)
   vos check-video <file.mp4|webm> [--out dir] [--strict] [--json]
@@ -671,6 +678,8 @@ frames evenly across the cut (--sheet=24 for more); with --times,
 --at-zooms or --at-moments it tiles those. render
 --range a..b --draft spot-checks a doc edit in seconds (half res, low
 bitrate; range in OUTPUT seconds); a --range render keeps its audio.
+For a take, --bitrate 4000000 targets 4 Mbps video at the requested
+size. Audio and container overhead are extra.
 deliver renders the take to a release's video destinations in one pass —
 the channel specs (schema/channel-specs.json, verified sizes for a YouTube
 demo, an X feed cut, a 9:16 cut for Shorts and LinkedIn, a GitHub README
@@ -2375,7 +2384,7 @@ async function cmdRender(argv: string[]): Promise<number> {
   const dir = positionals[0]
   if (!dir)
     throw new UsageError(
-      'vos render <take> [out] [--width] [--height] [--fps] [--format] [--parallel]',
+      'vos render <take> [out] [--width] [--height] [--fps] [--format] [--parallel] [--bitrate bps]',
     )
   const r = createReporter(flags.json === true)
   const format = videoFormat(strFlag(flags, 'format'), positionals[1])
@@ -2384,6 +2393,7 @@ async function cmdRender(argv: string[]): Promise<number> {
   if (!Number.isInteger(parallel) || parallel < 1 || parallel > 16) {
     throw new UsageError('--parallel expects an integer between 1 and 16')
   }
+  const bitrate = takeBitrate(flags)
   let range: [number, number] | undefined
   const rangeRaw = strFlag(flags, 'range')
   if (rangeRaw !== undefined) {
@@ -2407,6 +2417,7 @@ async function cmdRender(argv: string[]): Promise<number> {
       fps: hasFlag(flags, 'fps') ? numFlag(flags, 'fps', 30) : undefined,
       format,
       parallel,
+      bitrate,
       range,
       draft: flags.draft === true,
       overrides: {
@@ -3332,9 +3343,7 @@ async function cmdPush(argv: string[]): Promise<number> {
   const result = await pushTake(
     resolve(dir),
     {
-      key: strFlag(flags, 'key'),
-      api: strFlag(flags, 'api'),
-      origin: strFlag(flags, 'origin'),
+      ...credentialFlags(flags),
       yes: flags.yes === true,
       vos: strFlag(flags, 'vos'),
       title: strFlag(flags, 'title'),
@@ -3359,7 +3368,10 @@ async function cmdPush(argv: string[]): Promise<number> {
     flags.wait === true
       ? await waitForLanded({
           origin: pushedTo,
-          key: requireCredential(credentialFlags(flags)),
+          key: requireCredential({
+            ...credentialFlags(flags),
+            dir: resolve(dir),
+          }),
           vosId: result.vosId,
           versionId: result.versionId ?? null,
           log: (l) => r.log(l),
@@ -3403,9 +3415,7 @@ async function cmdPull(argv: string[]): Promise<number> {
   const result = await pullTake(
     resolve(dir),
     {
-      key: strFlag(flags, 'key'),
-      api: strFlag(flags, 'api'),
-      origin: strFlag(flags, 'origin'),
+      ...credentialFlags(flags),
       vos: strFlag(flags, 'vos'),
       media: flags.media === true,
       since: strFlag(flags, 'since'),

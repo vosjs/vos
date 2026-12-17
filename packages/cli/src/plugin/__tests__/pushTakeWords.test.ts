@@ -8,13 +8,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CAM_STYLE,
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
 } from '@vosjs/studio-core'
 import { pushTake } from '../sync'
+import { run } from '../run'
 import { uploadDoor } from './uploadDoor'
 import type { Server } from 'node:http'
 import type { ProjectDoc } from '@vosjs/studio-core'
@@ -81,15 +82,15 @@ function serve(seen: Seen[]): Promise<string> {
   })
 }
 
-function take(tracked: boolean): string {
+function take(tracked: boolean, width = 1280, height = 720): string {
   const dir = mkdtempSync(join(tmpdir(), 'vos-push-words-'))
   const meta = {
     dpr: 1,
     zoom: 1,
     t0: 0,
     durationMs: 4000,
-    width: 1280,
-    height: 720,
+    width,
+    height,
     fps: 30,
   }
   const doc: ProjectDoc = {
@@ -123,6 +124,58 @@ const quiet: Reporter = {
 }
 
 const DESC = 'Create a key, copy it once, revoke it.'
+
+describe('the account selected for a recording', () => {
+  it.each(['push', 'pull'])(
+    '%s refuses an unknown --account before using a fallback credential',
+    async (verb) => {
+      const seen: Seen[] = []
+      const origin = await serve(seen)
+      const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      vi.stubEnv('VOS_API_KEY', 'vos_sk_fallback')
+      try {
+        const code = await run([
+          verb,
+          take(verb === 'pull'),
+          '--account',
+          'missing-team',
+          '--origin',
+          origin,
+          ...(verb === 'push' ? ['--yes'] : ['--check']),
+        ])
+        expect(code).toBe(1)
+        expect(err).toHaveBeenCalledWith(
+          expect.stringContaining('--account names @missing-team'),
+        )
+        expect(seen).toEqual([])
+      } finally {
+        err.mockRestore()
+        vi.unstubAllEnvs()
+      }
+    },
+  )
+})
+
+describe('the canvas a take publishes', () => {
+  it.each([
+    [false, 1200, 900, 960, 720],
+    [true, 360, 640, 720, 1280],
+  ] as const)(
+    'declares native %s %i × %i on the stored config',
+    async (tracked, w, h, width, height) => {
+      const seen: Seen[] = []
+      const origin = await serve(seen)
+      await pushTake(
+        take(tracked, w, h),
+        { origin, key: 'vos_sk_test', yes: true },
+        quiet,
+      )
+      const path = tracked ? '/api/vos/v-1/versions' : '/api/vos'
+      const request = seen.find((s) => s.url === path && s.method === 'POST')
+      expect(request?.body?.config).toMatchObject({ size: { width, height } })
+    },
+  )
+})
 
 describe('vos push <take> --desc', () => {
   it('creates the vos with its description', async () => {

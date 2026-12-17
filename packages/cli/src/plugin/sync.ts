@@ -22,7 +22,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
 import { basename, join } from 'node:path'
-import { lowerToComposition, migrateHostedDoc } from '@vosjs/studio-core'
+import { programSize } from '@vosjs/core'
+import {
+  lowerToComposition,
+  migrateHostedDoc,
+  resolveExportSize,
+} from '@vosjs/studio-core'
 import { RECORDING_NAME, loadTake, takeMediaFile, writeJson } from './take'
 import { noRecordingLine } from './encode'
 import { lintDoc } from './validateDoc'
@@ -260,6 +265,7 @@ export async function pushTake(
   dir: string,
   flags: {
     key?: string
+    account?: string
     api?: string
     origin?: string
     yes?: boolean
@@ -457,7 +463,13 @@ export async function pushTake(
   // same content-addressed door, and the hosted document keys the asset.
   await uploadDocRefs(docMediaRefs(docForPush), dir, ctx, (l) => r.log(l))
   const lowered = lowerToComposition(docForPush)
-  const config = { ...lowered.config, data: lowered.data }
+  // The hosted MP4 reads config.size. Without it a portrait or square
+  // take gets a 16:9 stage even though its poster follows the document.
+  // A custom canvas may exceed the program size limit at export quality.
+  const size =
+    programSize({ size: resolveExportSize(docForPush) }) ??
+    programSize({ size: resolveExportSize(docForPush, '720p') })
+  const config = { ...lowered.config, data: lowered.data, size }
 
   // 3. Create or iterate — always against the recorded base.
   if (!state) {
@@ -578,6 +590,7 @@ export async function pullTake(
   dir: string,
   flags: {
     key?: string
+    account?: string
     api?: string
     origin?: string
     vos?: string

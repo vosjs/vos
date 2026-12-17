@@ -130,6 +130,12 @@ column, and its one speed span can run over a terminal command that is
 the payoff's setup. Replace them with one held zoom per beat framed on the
 text, 2× over typing and 1× over what runs.
 
+Keep a linked sequence at the same scale while the subject stays the same.
+Check the pointer on approach, press and release at normal speed, then
+check the result where it appears. A shortcut burst at a parked cursor
+may look like typing in an old plan. Keep the text field, drop the false
+zoom and inspect the gap for a needless pullback.
+
 If a folder is involved, read EVERY `.md` in it (own and inherited) before
 you decide anything.
 

@@ -78,6 +78,17 @@ export function strFlag(
   return typeof v === 'string' ? v : undefined
 }
 
+/** Video encoder target in bits per second. Omitted keeps the renderer default. */
+export function takeBitrate(flags: ParsedArgs['flags']): number | undefined {
+  if (!hasFlag(flags, 'bitrate')) return undefined
+  const value = numFlag(flags, 'bitrate', 0)
+  if (!Number.isSafeInteger(value) || value <= 0)
+    throw new UsageError(
+      '--bitrate expects a positive integer in bits per second',
+    )
+  return value
+}
+
 export function hasFlag(flags: ParsedArgs['flags'], name: string): boolean {
   return Object.prototype.hasOwnProperty.call(flags, name)
 }

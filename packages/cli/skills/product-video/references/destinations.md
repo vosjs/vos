@@ -1,7 +1,7 @@
 # Destination packaging
 
 What to produce, at what size, for each place a product video lands.
-Every cut comes from ONE take: render presets plus `--range`.
+Reuse the take when the subject fits. Recompose or recapture if it does not.
 
 **Producing a release's full set of cuts?** Use the `launch-kit` skill
 from this repo: it drives the whole per-channel loop against the
@@ -11,20 +11,24 @@ reference for one-off cuts.
 
 ## Landing-page embed (your site's hero or feature section)
 
-- Record at 2560×1440 so a 2K render is footage-native; render webm.
-- Re-encode for the page: a hero clip should be ≲2MB.
-  ```bash
-  ffmpeg -i in.webm -c:v libvpx-vp9 -crf 42 -b:v 0 -row-mt 1 -cpu-used 4 -an out.webm
-  ffmpeg -ss 0.4 -i out.webm -frames:v 1 -q:v 4 poster.jpg
-  ```
-- Embed as a silent autoplay loop: `<video autoplay muted loop playsinline
-  poster=…>`. **React gotcha**: React does not serialize the `muted`
-  attribute into SSR HTML, so browsers deny autoplay — set `muted` on the
-  element imperatively (a ref) or verify the attribute survives to the
-  served HTML.
-- Verify with a headless browser: `paused === false` and the expected
-  `videoWidth`. Keep media out of git; posters and clips belong on a CDN or
-  asset bucket.
+- Name the placement, actual CSS width and aspect on desktop and phone.
+  Work backwards from the visible change. Stage realistic content, capture
+  enough source pixels for the tightest crop, and keep the cause and result
+  readable. Compare with a larger in-app view before adding more zoom.
+- For a silent loop, make the change apparent on the first play. Keep a
+  walkthrough and a recording session on separate links, each starting at
+  zero. A continuation timestamp only belongs to the very same timeline.
+- For files you host, use `vos render` for each candidate and `vos frames`
+  for a separate poster. Measure actual bytes, dimensions, cadence, time
+  to first frame and edge detail on the intended connection. Smaller
+  dimensions alone do not guarantee a smaller transfer.
+- For a vos.so link, verify the anonymous poster and served rendition after
+  an authorized push. Compare its sharpest text and fastest movement with
+  the master. Keep a working fallback while the new file is unavailable.
+- Load the poster first. Start inline video muted once enough of it is
+  visible to follow the action. Check reduced motion, hover versus touch,
+  pause and return, and keyboard access. Verify the real crop, three
+  loops, and every destination. Report untested placements explicitly.
 
 ## GitHub README
 

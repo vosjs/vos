@@ -40,6 +40,30 @@ function makeDoc(over: Partial<ProjectDoc> = {}): ProjectDoc {
   } as unknown as ProjectDoc
 }
 
+describe('lintDoc on click effects', () => {
+  function problems(clickFx: unknown) {
+    const doc = makeDoc()
+    Object.assign(doc.cursor, { clickFx })
+    return lintDoc(doc).problems
+  }
+
+  it('reports unsupported intensity before a preview tries to lower it', () => {
+    for (const intensity of ['low', 'constructor', null, 1, undefined]) {
+      expect(problems({ intensity }).join(' ')).toMatch(
+        /cursor\.clickFx\.intensity.*subtle.*medium.*strong/,
+      )
+    }
+    expect(problems(null)).toContain('cursor.clickFx must be an object')
+  })
+
+  it('accepts the three supported levels and legacy takes with no effect', () => {
+    for (const intensity of ['subtle', 'medium', 'strong']) {
+      expect(problems({ intensity })).toEqual([])
+    }
+    expect(problems(undefined)).toEqual([])
+  })
+})
+
 describe('lintDoc on a joined take', () => {
   // The first input is 20 s; the second, m1, is 35 s.
   const joined = (over: Partial<ProjectDoc> = {}) => {
