@@ -1,5 +1,11 @@
 # @vosjs/studio-core
 
+## 0.63.1
+
+### Patch Changes
+
+- e859d9e: Keep the camera steady during scripted keyboard shortcuts at a parked pointer and recognize short labels typed into a real field.
+
 ## 0.63.0
 
 ### Minor Changes
