@@ -151,6 +151,13 @@ function serve(seen: Seen[]): Promise<string> {
               currentVersionId: 'v2',
               hasDoc: true,
             },
+            {
+              id: 'vos-3',
+              title: 'Film',
+              slug: 'film',
+              currentVersionId: 'v3',
+              hasDoc: true,
+            },
           ],
           assets: [
             {
@@ -161,10 +168,15 @@ function serve(seen: Seen[]): Promise<string> {
             },
           ],
         })
-      if (/^\/api\/vos\/vos-[12]\/config$/.test(url) && req.method === 'GET')
+      if (/^\/api\/vos\/vos-[123]\/config$/.test(url) && req.method === 'GET')
         return send(200, { config: { version: 2, duration: 10 } })
       if (url === '/api/vos/vos-2/versions/v2/doc' && req.method === 'GET')
         return send(200, { version: 1, segments: [] })
+      if (url === '/api/vos/vos-3/versions/v3/doc')
+        return send(200, {
+          program: { config: { version: 2, duration: 7 } },
+          still: 1,
+        })
       send(404, { error: 'not found' })
     })
   })
@@ -266,6 +278,7 @@ describe('vos folder', () => {
       const code = await cmdFolder([
         'pull',
         'velour',
+        '--media',
         '--out',
         out,
         '--origin',
@@ -295,10 +308,23 @@ describe('vos folder', () => {
       expect(existsSync(join(out, 'members', 'demo-take', 'doc.json'))).toBe(
         true,
       )
-      // the doc was fetched only for the take
+      // A program's editable config must survive a mixed folder pull.
+      expect(
+        JSON.parse(
+          readFileSync(join(out, 'members', 'film', 'config.json'), 'utf8'),
+        ).duration,
+      ).toBe(7)
+      expect(
+        JSON.parse(
+          readFileSync(join(out, 'members', 'film', 'doc.json'), 'utf8'),
+        ).program,
+      ).toEqual({})
       expect(
         seen.filter((s) => s.url.endsWith('/doc')).map((s) => s.url),
-      ).toEqual(['/api/vos/vos-2/versions/v2/doc'])
+      ).toEqual([
+        '/api/vos/vos-2/versions/v2/doc',
+        '/api/vos/vos-3/versions/v3/doc',
+      ])
     } finally {
       rmSync(out, { recursive: true, force: true })
     }

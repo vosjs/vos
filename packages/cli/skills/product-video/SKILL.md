@@ -8,10 +8,10 @@ license: MIT
 
 You are producing a shippable product video from a live web page, with
 the `vos` CLI.
-Everything is data: you write a flow script, the CLI records and plans, you
-tune JSON, you re-render. **Never re-record to fix pacing or zooms — edit
-`doc.json` and render again.** Quality bar: `references/taste.md` — follow
-its quality loop and judge stills multimodally.
+**Before scouting or cutting**, if a project, folder or example is named, resolve it with
+`references/project.md`. Say what to borrow and what must stay visible before capture.
+Write a flow script, record and plan. Fix pacing or zooms in `doc.json` and render again.
+Follow the quality loop in `references/taste.md` and judge the stills visually.
 
 ## Setup
 

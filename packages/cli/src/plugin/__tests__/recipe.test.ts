@@ -69,7 +69,10 @@ function serve(seen: Seen[]): Promise<string> {
       }
       const upload = door(req.method ?? '', url, json)
       if (upload) return send(upload.status, upload.payload)
-      if (url === '/api/assets/asset-1/file' && req.method === 'PUT') {
+      if (
+        url.split('?')[0] === '/api/assets/asset-1/file' &&
+        req.method === 'PUT'
+      ) {
         return send(200, { id: 'asset-1', filename: 'design.md' })
       }
       if (url === '/api/assets/asset-img/file' && req.method === 'PUT') {
@@ -133,6 +136,25 @@ describe('vos recipe push', () => {
     })
     // The part is the file itself, byte for byte.
     expect(seen[2].body).toBe(MD)
+  })
+
+  it('guards replacements with the version the editor read', async () => {
+    const seen: Seen[] = []
+    const origin = await serve(seen)
+    const args = [
+      'push',
+      tmpFile('design.md'),
+      '--asset',
+      'asset-1',
+      '--origin',
+      origin,
+      ...KEY,
+      '--base-version',
+    ]
+    await cmdRecipe([...args, '4'])
+    expect(seen[0].url).toBe('/api/assets/asset-1/file?baseVersion=4')
+    await expect(cmdRecipe([...args, '0'])).rejects.toThrow(UsageError)
+    expect(seen).toHaveLength(1)
   })
 
   it('--asset PUTs the raw markdown to the file route', async () => {

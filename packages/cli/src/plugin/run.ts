@@ -585,7 +585,7 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             every program that uses a file, and how (in what plays now,
             in history, in a draft): why it is kept
   vos recipe push <file.md> --folder <folderId|slug>
-  vos recipe push <file.md> --asset <assetId>
+  vos recipe push <file.md> --asset <assetId> [--base-version <n>]
             put a recipe (a plain .md) on the shelf: --folder creates it
             filed into that folder, --asset replaces one in place (same
             id, the displaced body kept as the prior version). Reading is

@@ -47,6 +47,7 @@ import { recipeHints } from '@vosjs/shared/frontmatter'
 import { migrateHostedDoc } from '@vosjs/studio-core'
 import { UsageError, parseArgs, strFlag } from './args'
 import { pullMedia } from './media'
+import { writeProgramDoc } from './writeProgramDoc'
 import { EXIT_ERROR, EXIT_OK, createReporter } from './output'
 import { createInterface } from 'node:readline/promises'
 import {
@@ -492,11 +493,12 @@ async function cmdMove(argv: string[]): Promise<number> {
 interface PullPayload {
   folder: { id: string; name: string; slug: string; description?: string }
   subfolders: { id: string; name: string; slug: string }[]
-  recipes: { id: string; filename: string; body?: string }[]
+  recipes: { id: string; filename: string; body?: string; version?: number }[]
   inheritedRecipes: {
     id: string
     filename: string
     body?: string
+    version?: number
     folderSlug?: string
     folderName?: string
   }[]
@@ -551,7 +553,13 @@ async function cmdPull(argv: string[]): Promise<number> {
   await mkdir(join(out, 'recipes'), { recursive: true })
 
   const lines: string[] = []
-  const recipes: { path: string; line: string }[] = []
+  const recipes: {
+    path: string
+    line: string
+    id: string
+    version: number | null
+    inheritedFrom?: string
+  }[] = []
   // A recipe is words: only a `.md` file is written, whatever the server
   // names, so a pull never lays down something this machine would run.
   const skipped: string[] = []
@@ -563,7 +571,12 @@ async function cmdPull(argv: string[]): Promise<number> {
     }
     const path = join(out, 'recipes', safeName(rec.filename, rec.id))
     await writeFileSafe(path, rec.body ?? '')
-    recipes.push({ path, line: recipeLine(rec.filename, rec.body ?? '') })
+    recipes.push({
+      path,
+      id: rec.id,
+      version: rec.version ?? null,
+      line: recipeLine(rec.filename, rec.body ?? ''),
+    })
   }
   for (const rec of payload.inheritedRecipes) {
     if (!isRecipeName(rec.filename)) {
@@ -582,6 +595,9 @@ async function cmdPull(argv: string[]): Promise<number> {
     await writeFileSafe(path, rec.body ?? '')
     recipes.push({
       path,
+      id: rec.id,
+      version: rec.version ?? null,
+      inheritedFrom: from,
       line: `${recipeLine(rec.filename, rec.body ?? '')}  [inherited from ${rec.folderName ?? from}]`,
     })
   }
@@ -607,14 +623,28 @@ async function cmdPull(argv: string[]): Promise<number> {
         `/api/vos/${v.id}/versions/${v.currentVersionId}/doc`,
         { key },
       )
-      if (doc.status === 200) {
+      if (
+        doc.status === 200 &&
+        'program' in doc.body &&
+        !('source' in doc.body)
+      ) {
+        const { config } = await writeProgramDoc(
+          dir,
+          migrateHostedDoc(doc.body),
+        )
+        if (config)
+          await writeFileSafe(
+            join(dir, 'config.json'),
+            JSON.stringify(config, null, 2),
+          )
+      } else if (doc.status === 200) {
         await writeFileSafe(
           join(dir, 'doc.json'),
           JSON.stringify(doc.body, null, 2),
         )
-        take = true
+        take = !!doc.body.source && typeof doc.body.source === 'object'
         // --media: the footage comes home beside the doc.
-        if (flags.media === true) {
+        if (take && flags.media === true) {
           const hosted = migrateHostedDoc(doc.body) as unknown as ProjectDoc
           await pullMedia({ origin, key }, dir, hosted, r.log)
         }
@@ -667,6 +697,7 @@ async function cmdPull(argv: string[]): Promise<number> {
       out,
       folder: payload.folder,
       recipes: recipes.map((x) => x.path),
+      recipeRefs: recipes.map(({ line: _line, ...ref }) => ref),
       members,
       assets,
       subfolders: payload.subfolders,
