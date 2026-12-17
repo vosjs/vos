@@ -47,11 +47,11 @@ failure / 3 no browser / 4 the recorder met a sign-in instead of the page
 
 | Destination | Viewport | Output | Extras |
 |---|---|---|---|
-| **Landing-page clip** (hero/section embed) | 2560×1440 (footage-native 2K) | webm → VP9 re-encode + poster | silent loop; see `references/destinations.md` |
+| **Landing-page clip** (hero/section embed) | compose at the slot's aspect | VOS render and separate poster | first silent result, opt-in walkthrough |
 | **Launch video** (PH, social, store promo) | 2560×1440 or 1280×720 | mp4 (`--format mp4`, needs system Chrome) | music bed via `doc.audio` |
 | **Quick demo** (issue, PR, chat) | 1280×720 | webm, defaults | speed over polish; drafts acceptable here ONLY |
 
-Per-channel dimensions and byte budgets: `references/destinations.md`.
+Write what one silent play must show (before, gesture, result), the slot size and where a press opens. See `references/destinations.md`.
 A **how-to** (one flow in a product, from a door to its result, for a docs
 page or a changelog) takes the quick demo's viewport or the launch video's,
 and its own grammar: `references/how-to.md`.
@@ -388,8 +388,8 @@ person before recording**; an answer that does neither was not an answer.
      previews a framed, tilted card without touching the file.
 
 6. **Final render**: `vos render take out.webm --json` (or `--format mp4`).
-   Re-frame the final (`frames --at-zooms`) against taste.md before declaring
-   done. Renders are deterministic — only your edits change the output.
+   Check `vos frames take --at-zooms` and `vos check-video out.webm --strict` (use the actual file).
+   Watch at 1× in the slot. Inspect the fastest handoff, press, result and loop per `references/taste.md`.
 
 6b. **Human review round** (when the ask involves one): `vos open take`
    serves the take into the studio — your doc.json edits arrive intact and
@@ -458,7 +458,7 @@ when the ask is a release, not one video.
 - A `type` verb's field click as a zoom target: the field's centre is empty;
   frame the text, and open the span after the click.
 - Routing the cursor through a hover-triggered menu between beats.
-- A first frame or a last frame that cannot stand alone as a poster.
+- A cover the opening cannot explain, or a loop that jumps at the seam.
 - A push with no `still`: the shelf, the watch page and the share card
   show a frame near the start instead of the result.
 - A frozen opening: a static landing page records as freeze-then-bang;

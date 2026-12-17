@@ -12,6 +12,11 @@ channel, kept as an editable document so the NEXT release is a re-render,
 not a re-shoot. Everything is data; the preview is the render; export is
 free at every resolution up to 4K, no watermark; the engine is MIT.
 
+Review every placement at its actual dimensions. Reuse the actions, then
+recompose the subject, caption and poster when the aspect changes. If the
+gesture and result no longer fit, capture a new layout. For a website loop
+check the seam, hover and touch behavior, and the destination of a press.
+
 The kit is RENDERED in one verb, `vos deliver`, from a document that
 carries the taste: every cut plays the motion `vos plan` proposed into it
 (an entrance, an end card, captions, a bed), and `vos validate` says what

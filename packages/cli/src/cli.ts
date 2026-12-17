@@ -141,6 +141,8 @@ async function cmdRender(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
   const source = positionals[0]
   if (!source) throw new UsageError('vos render <config.json|url|take> [out]')
+  if (flags.bitrate !== undefined)
+    throw new UsageError('--bitrate is available for recording takes only')
   const r = createReporter(flags.json === true)
   const format = videoFormat(
     flags.format === undefined ? undefined : String(flags.format),

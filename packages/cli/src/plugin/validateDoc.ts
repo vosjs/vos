@@ -19,6 +19,7 @@ import {
   CAM_SIZE_MIN,
   CAM_SPAN_MIN,
   CARD_ENTER_KINDS,
+  CLICK_FX_INTENSITY,
   SEGMENT_ENTER_KINDS,
   SEGMENT_EXIT_KINDS,
   enterOf,
@@ -720,9 +721,24 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
           )
       }
     }
+    const cursorStyle = isObj(doc.cursor) ? doc.cursor : {}
+    // Lowering looks up the ring strength before drawing the first frame.
+    // A guessed level such as "low" would otherwise crash preview.
+    if (recording && cursorStyle.clickFx !== undefined) {
+      const fx = cursorStyle.clickFx
+      if (!isObj(fx) || Array.isArray(fx)) {
+        problems.push('cursor.clickFx must be an object')
+      } else if (
+        typeof fx.intensity !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(CLICK_FX_INTENSITY, fx.intensity)
+      ) {
+        problems.push(
+          `cursor.clickFx.intensity must be one of ${Object.keys(CLICK_FX_INTENSITY).join(' | ')}`,
+        )
+      }
+    }
     // --- cursor-off ranges: OUTPUT seconds, an absent out runs to the end;
     // overlapping ranges read as their union, so overlap is no finding ---
-    const cursorStyle = isObj(doc.cursor) ? doc.cursor : {}
     if (recording && cursorStyle.off !== undefined) {
       const off = cursorStyle.off
       if (!Array.isArray(off)) {

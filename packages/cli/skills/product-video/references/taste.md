@@ -50,10 +50,10 @@ The rubric for judging a take before its render ships. Judge stills
 
 7. **Levels 1.4–2.8 read well**; above 3× is for genuine detail (a number, a
    toggle), and must be brief. Below 1.3× reads as drift, not intent.
-8. **One zoom per beat.** Zooms that chain across unrelated UI read as a lost
-   camera. If the planner over-suggested, mark the payoff steps and plan
-   `--zooms per-beat` (SKILL.md, step 2) rather than deleting spans by
-   hand — an un-zoomed second is better than an unmotivated one.
+8. **Follow one subject.** Hold scale through linked actions. Pan only when
+   the cause and its result cannot share a frame. Let the pointer lead.
+   Pull back when the viewer needs a new map. Try `--zooms per-beat` for
+   unrelated auto zooms. Inspect each landing and each gap in motion.
 9. **Focus on the subject, not the cursor resting spot.** `cx/cy` are
    normalized [0..1] fractions of the video; check the apex still shows the
    thing the beat is about, with breathing room (the subject inside the
@@ -168,5 +168,17 @@ The two enemies, both measurable:
   never floating in dead space; click effects land under it.
 - **Text legibility** — body text in the footage readable at the render size;
   if not, the zoom level or viewport was wrong.
-- **First/last frame** — both must stand alone as posters (the first frame IS
-  the poster; the last frame is what loops into the first).
+- **Cover and opening** — inspect the chosen poster and first movie frame
+  separately. Can the viewer recognize the same promise in both?
+- **Motion** — watch the delivered file at 1× muted at its placement width.
+  At the fastest handoff, use `vos frames take --times <comma-separated-seconds>`
+  for samples before departure, during travel, on press and release and
+  after the visible change. Check the cursor tip against the real control,
+  distinguish the app's response delay from pointer error and confirm
+  that the result survives long enough to read. Check shortcuts for false
+  typing zooms. Preserve a real reading hold.
+- **Exit** — play a loop three times. Look for pointer resets, a camera jump,
+  black frames or a flash of unrelated art. For a longer film with sound,
+  check the first audible action, an event near the end and the tail.
+  Report what you viewed, any manual repairs and any playback you could
+  not verify.

@@ -107,6 +107,7 @@ vos zoom take --step play --on video                    # AIM a zoom: the span o
 vos frames take --at-zooms --at-moments                 # PNG stills: every zoom apex on every media (each checked against its zoom-off twin), every moment
 vos render take check.webm --range 4..8 --draft         # spot-check an edit in seconds (half res, low bitrate)
 vos render take out.webm                                # the polished render
+vos render take demo.mp4 --bitrate 4200000              # target 4.2 Mbps of video, plus audio and container overhead
 vos check-video take/out.webm                           # the file itself: facts, scene changes, loudness, first and last frames
 vos frames take --frame 2.5 --size 1280x800             # one frame at an exact size, to check a moment
 vos frames take --sheet                                 # the cut at a glance: 12 frames in one picture, each with its output time under it
