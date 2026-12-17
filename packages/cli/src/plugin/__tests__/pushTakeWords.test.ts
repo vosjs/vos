@@ -8,13 +8,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CAM_STYLE,
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
 } from '@vosjs/studio-core'
 import { pushTake } from '../sync'
+import { run } from '../run'
 import { uploadDoor } from './uploadDoor'
 import type { Server } from 'node:http'
 import type { ProjectDoc } from '@vosjs/studio-core'
@@ -123,6 +124,37 @@ const quiet: Reporter = {
 }
 
 const DESC = 'Create a key, copy it once, revoke it.'
+
+describe('the account selected for a recording', () => {
+  it.each(['push', 'pull'])(
+    '%s refuses an unknown --account before using a fallback credential',
+    async (verb) => {
+      const seen: Seen[] = []
+      const origin = await serve(seen)
+      const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      vi.stubEnv('VOS_API_KEY', 'vos_sk_fallback')
+      try {
+        const code = await run([
+          verb,
+          take(verb === 'pull'),
+          '--account',
+          'missing-team',
+          '--origin',
+          origin,
+          ...(verb === 'push' ? ['--yes'] : ['--check']),
+        ])
+        expect(code).toBe(1)
+        expect(err).toHaveBeenCalledWith(
+          expect.stringContaining('--account names @missing-team'),
+        )
+        expect(seen).toEqual([])
+      } finally {
+        err.mockRestore()
+        vi.unstubAllEnvs()
+      }
+    },
+  )
+})
 
 describe('vos push <take> --desc', () => {
   it('creates the vos with its description', async () => {

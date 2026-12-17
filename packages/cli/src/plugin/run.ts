@@ -3343,9 +3343,7 @@ async function cmdPush(argv: string[]): Promise<number> {
   const result = await pushTake(
     resolve(dir),
     {
-      key: strFlag(flags, 'key'),
-      api: strFlag(flags, 'api'),
-      origin: strFlag(flags, 'origin'),
+      ...credentialFlags(flags),
       yes: flags.yes === true,
       vos: strFlag(flags, 'vos'),
       title: strFlag(flags, 'title'),
@@ -3370,7 +3368,10 @@ async function cmdPush(argv: string[]): Promise<number> {
     flags.wait === true
       ? await waitForLanded({
           origin: pushedTo,
-          key: requireCredential(credentialFlags(flags)),
+          key: requireCredential({
+            ...credentialFlags(flags),
+            dir: resolve(dir),
+          }),
           vosId: result.vosId,
           versionId: result.versionId ?? null,
           log: (l) => r.log(l),
@@ -3414,9 +3415,7 @@ async function cmdPull(argv: string[]): Promise<number> {
   const result = await pullTake(
     resolve(dir),
     {
-      key: strFlag(flags, 'key'),
-      api: strFlag(flags, 'api'),
-      origin: strFlag(flags, 'origin'),
+      ...credentialFlags(flags),
       vos: strFlag(flags, 'vos'),
       media: flags.media === true,
       since: strFlag(flags, 'since'),

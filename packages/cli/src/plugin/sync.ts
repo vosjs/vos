@@ -260,6 +260,7 @@ export async function pushTake(
   dir: string,
   flags: {
     key?: string
+    account?: string
     api?: string
     origin?: string
     yes?: boolean
@@ -578,6 +579,7 @@ export async function pullTake(
   dir: string,
   flags: {
     key?: string
+    account?: string
     api?: string
     origin?: string
     vos?: string
