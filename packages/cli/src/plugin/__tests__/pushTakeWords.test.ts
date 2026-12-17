@@ -82,15 +82,15 @@ function serve(seen: Seen[]): Promise<string> {
   })
 }
 
-function take(tracked: boolean): string {
+function take(tracked: boolean, width = 1280, height = 720): string {
   const dir = mkdtempSync(join(tmpdir(), 'vos-push-words-'))
   const meta = {
     dpr: 1,
     zoom: 1,
     t0: 0,
     durationMs: 4000,
-    width: 1280,
-    height: 720,
+    width,
+    height,
     fps: 30,
   }
   const doc: ProjectDoc = {
@@ -152,6 +152,27 @@ describe('the account selected for a recording', () => {
         err.mockRestore()
         vi.unstubAllEnvs()
       }
+    },
+  )
+})
+
+describe('the canvas a take publishes', () => {
+  it.each([
+    [false, 1200, 900, 960, 720],
+    [true, 360, 640, 720, 1280],
+  ] as const)(
+    'declares native %s %i × %i on the stored config',
+    async (tracked, w, h, width, height) => {
+      const seen: Seen[] = []
+      const origin = await serve(seen)
+      await pushTake(
+        take(tracked, w, h),
+        { origin, key: 'vos_sk_test', yes: true },
+        quiet,
+      )
+      const path = tracked ? '/api/vos/v-1/versions' : '/api/vos'
+      const request = seen.find((s) => s.url === path && s.method === 'POST')
+      expect(request?.body?.config).toMatchObject({ size: { width, height } })
     },
   )
 })
