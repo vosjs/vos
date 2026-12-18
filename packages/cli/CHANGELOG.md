@@ -1,5 +1,11 @@
 # @vosjs/cli
 
+## 0.119.1
+
+### Patch Changes
+
+- d4614c4: Refuse a sound clip in `doc.json` that does not state the length of its file (`duration`), or whose `out` runs past it. `vos check` now lints a program directory's document as `vos push` does.
+
 ## 0.119.0
 
 ### Minor Changes
