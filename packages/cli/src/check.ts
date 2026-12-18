@@ -36,6 +36,7 @@ export interface CheckIssue {
     | 'text'
     | 'assets'
     | 'postprocessing'
+    | 'doc'
   message: string
 }
 

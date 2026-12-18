@@ -548,6 +548,21 @@ async function cmdCheck(argv: string[]): Promise<number> {
       result.warnings++
     }
   }
+  // A program directory's document (doc.json: its sound, its layers) is
+  // linted as a push lints it, so what `vos push` would refuse is said here.
+  if (kind === 'program' && result.config) {
+    const { lintProgramDirectory } = await import('./plugin/program')
+    const lint = await lintProgramDirectory(source)
+    for (const message of lint?.problems ?? []) {
+      result.issues.push({ level: 'error', source: 'doc', message })
+      result.errors++
+      result.ok = false
+    }
+    for (const message of lint?.warnings ?? []) {
+      result.issues.push({ level: 'warn', source: 'doc', message })
+      result.warnings++
+    }
+  }
   if (r.json) {
     r.done(
       {

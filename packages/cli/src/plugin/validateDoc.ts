@@ -298,6 +298,8 @@ export interface DocLintResult {
 }
 
 const EPS = 1e-3
+/** A file's length and a span's end, each kept to a millisecond, may part by rounding. */
+const AUDIO_FILE_SLACK = 0.05
 
 type Json = Record<string, unknown>
 
@@ -1225,6 +1227,20 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
     if (!isNum(a.in) || !isNum(a.out) || a.out - a.in <= 0) {
       problems.push(
         `${name}: in/out must be a positive span within the source file`,
+      )
+    }
+    // `duration` is the FILE's length, not the clip's. A clip plays by its
+    // in and out alone, so a document that lacks it renders and plays, and
+    // only an editor finds out: its trim stops at this number and its wave
+    // is a share of it. So the lint is where it is said.
+    if (!isNum(a.duration) || a.duration <= 0) {
+      const lowered = a.len !== undefined || a.env !== undefined
+      problems.push(
+        `${name}: duration must be the full length of the clip's file in seconds (got ${String(a.duration)}); the clip plays without it, and an editor works its trim and its wave out from it${lowered ? '. `len` and `env` belong to the compiled player, never to the document: delete them' : ''}`,
+      )
+    } else if (isNum(a.out) && a.out > a.duration + AUDIO_FILE_SLACK) {
+      problems.push(
+        `${name}: out=${a.out}s is past the end of its file (duration ${a.duration}s); duration is the full length of the file the clip reads, not the length of the clip`,
       )
     }
     if (a.gain !== undefined && (!isNum(a.gain) || a.gain < 0 || a.gain > 1)) {
