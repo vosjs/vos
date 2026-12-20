@@ -140,12 +140,29 @@ export function planAutoSpeed(
   // Resolve overlaps by priority (candidates arrive typing → scroll → idle):
   // a later candidate is clipped to the space the accepted ones left, and a
   // clipped crumb below MIN_SPAN is dropped.
+  // Preserve real approaches, grip and release even inside a typing
+  // session, a still-looking hover, or an idle gap with a button held.
+  // Only automatic suggestions are clipped. Authored rates remain exact.
+  const protect: { in: number; out: number }[] = []
+  let held: number | undefined
+  for (const e of evs) {
+    const t = e.t / 1000
+    if (e.type === 'down') held = t
+    if (e.type === 'move' || e.type === 'down' || e.type === 'up') {
+      const a = (held ?? t) - 0.13,
+        b = t + 0.15
+      const last = protect.at(-1)
+      if (last && last.out >= a) last.out = b
+      else protect.push({ in: a, out: b })
+    }
+    if (e.type === 'up') held = undefined
+  }
   const accepted: Candidate[] = []
   for (const c of cands) {
     let pieces: Candidate[] = [
       { ...c, in: Math.max(0, c.in), out: Math.min(durS, c.out) },
     ]
-    for (const a of accepted) {
+    for (const a of [...protect, ...accepted]) {
       pieces = pieces.flatMap((pc) => {
         if (pc.out <= a.in || pc.in >= a.out) return [pc]
         const kept: Candidate[] = []

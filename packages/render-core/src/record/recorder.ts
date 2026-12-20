@@ -13,6 +13,7 @@
  * a take directory; the fleet's consumer wraps it with R2. Both produce the
  * same events, meta and frame index for the same script.
  */
+import { buttonLanding, ReachHistory, type Landing } from './landing'
 import type {
   FrameSink,
   OutputSink,
@@ -27,7 +28,6 @@ import { realSleep } from './driver'
 import { capReached, cappedLine, clampWait } from './cap'
 import {
   PRESS_HOLD_MS,
-  PRESS_LEAD_MS,
   SCROLL_SETTLE_MS,
   TRAILING_HOLD_MS,
   askedMs,
@@ -40,7 +40,8 @@ import {
   clockTyping,
   paceLine,
   paceReport,
-  pointerTravelMs,
+  planReach,
+  dragProgress,
   scrollTravelMs,
   settleMs,
 } from './pace'
@@ -877,6 +878,7 @@ async function recordTakeSteps(
   if (!dry) await cdp.send('Page.startScreencast', screencast)
 
   const events: CursorEvent[] = []
+  const history = new ReachHistory()
   const cur = { x: 48, y: 48 }
   const now = () => takeClock.footageMs(Date.now())
 
@@ -930,19 +932,29 @@ async function recordTakeSteps(
   // has elapsed, so a page that answers each mouse.move slowly costs
   // samples, never seconds. Every sample the page took is a cursor event
   // at its real time, which is what the smoothing and the follow read.
-  const moveTo = async (tx: number, ty: number) => {
-    const dist = Math.hypot(tx - cur.x, ty - cur.y)
+  const moveTo = async (
+    tx: number,
+    ty: number,
+    box?: { w: number; h: number },
+    grip = false,
+    landing?: Landing,
+  ) => {
     const from = { ...cur }
+    if (landing?.before && !dry) await clock.sleep(landing.before)
+    const reach = landing ?? planReach(tx - from.x, ty - from.y, box, grip)
     await clockMotion(
-      dry ? 0 : pointerTravelMs(dist),
+      dry ? 0 : reach.ms,
       async (u) => {
-        cur.x = from.x + (tx - from.x) * u
-        cur.y = from.y + (ty - from.y) * u
+        const point = landing?.point(u)
+        cur.x = point?.x ?? from.x + (tx - from.x) * u
+        cur.y = point?.y ?? from.y + (ty - from.y) * u
         await page.mouse.move(cur.x, cur.y)
         emit({ x: Math.round(cur.x), y: Math.round(cur.y), type: 'move' })
       },
       clock,
+      reach.progress,
     )
+    return reach.lead
   }
 
   /**
@@ -1090,13 +1102,7 @@ async function recordTakeSteps(
   }
 
   /**
-   * Travel to the rect's centre and press. A double or triple click is that
-   * many presses well inside the platform's double-click interval, each
-   * carrying its click count, so the page reads one gesture; every press is
-   * a down and an up on the cursor track, with its button.
-   */
-  /**
-   * Travel to an element's centre (a rect) or to a viewport point, and
+   * Travel to a verified button aim, the rect centre or a viewport point and
    * press. A double or triple click is that many presses well inside the
    * platform's double-click interval, each carrying its click count, so the
    * page reads one gesture; every press is a down and an up on the cursor
@@ -1111,11 +1117,15 @@ async function recordTakeSteps(
       button?: ClickButton
       modifiers?: readonly DragModifier[]
     } = {},
+    landing?: Landing,
   ) => {
     const rect = 'w' in at ? at : undefined
-    await moveTo(
+    const lead = await moveTo(
       rect ? rect.x + rect.w / 2 : at.x,
       rect ? rect.y + rect.h / 2 : at.y,
+      rect,
+      false,
+      landing,
     )
     const held: string[] = []
     try {
@@ -1124,7 +1134,8 @@ async function recordTakeSteps(
         await page.keyboard.down(key)
         held.push(key)
       }
-      await sleep(PRESS_LEAD_MS)
+      if (lead) await sleep(lead)
+      if (landing && !(await landing.stillOnTarget())) return false
       const count = how.count ?? 1
       const button = buttonNumber(how.button)
       for (let n = 1; n <= count; n++) {
@@ -1158,6 +1169,8 @@ async function recordTakeSteps(
       for (const key of held.reverse())
         await page.keyboard.up(key).catch(() => undefined)
     }
+    landing?.committed()
+    return true
   }
 
   /** A key's typing ping: where the key is about, never which key. */
@@ -1316,7 +1329,9 @@ async function recordTakeSteps(
       if (sel && !rect) skip(sel)
       else {
         if (rect)
-          await gesture(() => moveTo(rect.x + rect.w / 2, rect.y + rect.h / 2))
+          await gesture(() =>
+            moveTo(rect.x + rect.w / 2, rect.y + rect.h / 2, rect),
+          )
         else if (point) await gesture(() => moveTo(point.x, point.y))
         log(
           `${tag}: guarded (${step.guard}), ${rect || point ? 'hovered' : 'left alone'}, not pressed`,
@@ -1378,7 +1393,9 @@ async function recordTakeSteps(
         const rect = await boxOf(step.selector)
         stepRect = rect
         if (rect) {
-          await gesture(() => moveTo(rect.x + rect.w / 2, rect.y + rect.h / 2))
+          await gesture(() =>
+            moveTo(rect.x + rect.w / 2, rect.y + rect.h / 2, rect),
+          )
           log(`hover ${step.selector}`)
           await sleep(step.ms ?? 700) // parked cursor = dwell signal for the planner
         } else
@@ -1424,7 +1441,64 @@ async function recordTakeSteps(
               `   (${tag} click: ${step.selector} is disabled; pressed anyway)`,
             )
           }
-          await gesture(() => clickAt(rect, how))
+          // Hover can expose a menu over the trigger. Check the hit on
+          // the freshly resolved box before committing to a second action.
+          const prior = actions.steps[stepIdx - 1]
+          if (prior?.do === 'hover' && prior.selector === step.selector) {
+            const blocked = await page
+              .locator(step.selector)
+              .first()
+              .evaluate((node) => {
+                const el = node as unknown as Element
+                const r = el.getBoundingClientRect()
+                const root = el.getRootNode()
+                const surface =
+                  root instanceof ShadowRoot ? root : el.ownerDocument
+                const hit = surface.elementFromPoint(
+                  r.left + r.width / 2,
+                  r.top + r.height / 2,
+                )
+                return !hit || !el.contains(hit)
+              })
+              .catch(() => false)
+            if (blocked) {
+              log(
+                '   (' +
+                  tag +
+                  ' click: ' +
+                  step.selector +
+                  ' covered after hover)',
+              )
+              skipped.push({
+                step: stepIdx,
+                do: step.do,
+                selector: step.selector,
+              })
+              break
+            }
+          }
+          const landed = await gesture(async () => {
+            const landing =
+              enabled &&
+              (step.count ?? 1) === 1 &&
+              (!step.button || step.button === 'left') &&
+              !step.modifiers?.length
+                ? await buttonLanding(
+                    page.locator(step.selector!).first(),
+                    cur,
+                    rect,
+                    history,
+                  )
+                : undefined
+            return landing === null ? false : clickAt(rect, how, landing)
+          })
+          if (!landed) {
+            skip(
+              step.selector,
+              'control moved or became covered during approach',
+            )
+            break
+          }
           log(`${said} ${step.selector}`)
           // The settle is the recorder's (watched on the screencast); the
           // hold is the author's, from the page's last change.
@@ -1599,7 +1673,9 @@ async function recordTakeSteps(
         }
         if (!start) break
         const from0 = start
-        await gesture(() => moveTo(from0.x, from0.y))
+        const gripLead = await gesture(() =>
+          moveTo(from0.x, from0.y, rect, true),
+        )
         // The modifiers go down after the travel and before the press, and
         // come up after the release, so the page sees them for the whole
         // drag and the pointer's approach is a plain move.
@@ -1611,7 +1687,7 @@ async function recordTakeSteps(
             await page.keyboard.down(key)
             held.push(key)
           }
-          await gesture(() => sleep(PRESS_LEAD_MS))
+          if (gripLead) await gesture(() => sleep(gripLead))
           // A path that carries pressure is drawn with a PEN through the
           // browser's own input (the mouse has no pressure); a driver that
           // will not take one draws it with the mouse and says so.
@@ -1695,6 +1771,7 @@ async function recordTakeSteps(
                   })
                 },
                 clock,
+                dragProgress,
               ),
             )
           }

@@ -37,6 +37,7 @@
  * wait for a result is the take's `await`), a guard, a `read`, a `caption`
  * or `settle`, which all belong to the filmed page.
  */
+import { buttonLanding, ReachHistory, type Landing } from './landing'
 import type { ActionStep } from './actions'
 import type { RecorderClock, RecorderPage } from './driver'
 import {
@@ -52,12 +53,12 @@ import {
 import type { ClickButton, DragModifier } from './gestures'
 import {
   PRESS_HOLD_MS,
-  PRESS_LEAD_MS,
   SETTLE_MS,
   askedMs,
   clockMotion,
   clockTyping,
-  pointerTravelMs,
+  planReach,
+  dragProgress,
 } from './pace'
 import { StepBound, bounded, stepBoundMs } from './stepBound'
 import { conditionMiss, pollCondition, sayCondition } from './waits'
@@ -356,7 +357,7 @@ export interface PeerRun {
 }
 
 /** A selector's centre, or a viewport point. */
-type Spot = { x: number; y: number }
+type Spot = { x: number; y: number; box?: { w: number; h: number } }
 
 const EXPECT_TIMEOUT_S = 5
 const EXPECT_EVERY_MS = 150
@@ -382,19 +383,30 @@ export async function runPeer(
   const page = bounded(rawPage, bound)
   const { clock, log } = opts
   const run: PeerRun = { id: peer.id, steps: [], notRun: [] }
+  const history = new ReachHistory()
   const cur = { x: 24, y: 24 }
-  const moveTo = async (tx: number, ty: number) => {
+  const moveTo = async (
+    tx: number,
+    ty: number,
+    box?: { w: number; h: number },
+    grip = false,
+    landing?: Landing,
+  ) => {
     const from = { ...cur }
-    const dist = Math.hypot(tx - from.x, ty - from.y)
+    if (landing?.before && !opts.dry) await clock.sleep(landing.before)
+    const reach = landing ?? planReach(tx - from.x, ty - from.y, box, grip)
     await clockMotion(
-      opts.dry ? 0 : pointerTravelMs(dist),
+      opts.dry ? 0 : reach.ms,
       async (u) => {
-        cur.x = from.x + (tx - from.x) * u
-        cur.y = from.y + (ty - from.y) * u
+        const point = landing?.point(u)
+        cur.x = point?.x ?? from.x + (tx - from.x) * u
+        cur.y = point?.y ?? from.y + (ty - from.y) * u
         await page.mouse.move(cur.x, cur.y)
       },
       clock,
+      reach.progress,
     )
+    return reach.lead
   }
   const spotOf = async (s: {
     selector?: string
@@ -407,16 +419,26 @@ export async function runPeer(
       await loc.waitFor({ state: 'visible', timeout: 8000 })
       await loc.scrollIntoViewIfNeeded()
       const bb = await loc.boundingBox()
-      return bb ? { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 } : null
+      return bb
+        ? {
+            x: bb.x + bb.width / 2,
+            y: bb.y + bb.height / 2,
+            box: { w: bb.width, h: bb.height },
+          }
+        : null
     } catch {
       return null
     }
   }
-  const press = async (how: {
-    count?: number
-    button?: ClickButton
-    modifiers?: DragModifier[]
-  }) => {
+  const press = async (
+    lead: number,
+    how: {
+      count?: number
+      button?: ClickButton
+      modifiers?: DragModifier[]
+    },
+    landing?: Landing,
+  ) => {
     const held: string[] = []
     try {
       for (const m of how.modifiers ?? []) {
@@ -424,7 +446,8 @@ export async function runPeer(
         await page.keyboard.down(key)
         held.push(key)
       }
-      await clock.sleep(PRESS_LEAD_MS)
+      if (lead) await clock.sleep(lead)
+      if (landing && !(await landing.stillOnTarget())) return false
       const count = how.count ?? 1
       for (let n = 1; n <= count; n++) {
         if (n > 1) await clock.sleep(MULTI_CLICK_GAP_MS)
@@ -443,6 +466,8 @@ export async function runPeer(
       for (const key of held.reverse())
         await page.keyboard.up(key).catch(() => undefined)
     }
+    landing?.committed()
+    return true
   }
 
   for (const [i, step] of peer.steps.entries()) {
@@ -482,7 +507,7 @@ export async function runPeer(
           const spot = await spotOf(step)
           if (!spot) reason = `'${step.selector}' never appeared`
           else {
-            await moveTo(spot.x, spot.y)
+            await moveTo(spot.x, spot.y, spot.box)
             await clock.sleep(step.ms ?? 700)
           }
           break
@@ -494,8 +519,34 @@ export async function runPeer(
             reason = `'${step.selector}' never appeared`
             break
           }
-          await moveTo(spot.x, spot.y)
-          await press(step)
+          const landing =
+            selector &&
+            spot.box &&
+            (step.count ?? 1) === 1 &&
+            (!step.button || step.button === 'left') &&
+            !step.modifiers?.length
+              ? await buttonLanding(
+                  page.locator(selector).first(),
+                  cur,
+                  {
+                    ...spot.box,
+                    x: spot.x - spot.box.w / 2,
+                    y: spot.y - spot.box.h / 2,
+                  },
+                  history,
+                )
+              : undefined
+          if (
+            landing === null ||
+            !(await press(
+              await moveTo(spot.x, spot.y, spot.box, false, landing),
+              step,
+              landing,
+            ))
+          ) {
+            reason = 'control moved or became covered during approach'
+            break
+          }
           await clock.sleep(step.ms ?? SETTLE_MS.click)
           break
         }
@@ -507,8 +558,7 @@ export async function runPeer(
               reason = `'${step.selector}' never appeared`
               break
             }
-            await moveTo(spot.x, spot.y)
-            await press({})
+            await press(await moveTo(spot.x, spot.y, spot.box), {})
           }
           if (step.at === 'end') await page.keyboard.press('End')
           else if (step.at === 'start') await page.keyboard.press('Home')
@@ -575,7 +625,7 @@ export async function runPeer(
                 reason = `'${step.selector}' never appeared`
                 break
               }
-              await moveTo(start.x, start.y)
+              await moveTo(start.x, start.y, start.box, true)
               for (const m of step.modifiers ?? []) {
                 const key = resolveModifier(m)
                 await page.keyboard.down(key)
@@ -593,6 +643,7 @@ export async function runPeer(
                   await page.mouse.move(cur.x, cur.y)
                 },
                 clock,
+                dragProgress,
               )
             }
             await page.mouse.up()

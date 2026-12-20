@@ -33,6 +33,11 @@ export interface RecorderLocator {
   isEnabled(opts?: { timeout?: number }): Promise<boolean>
   /** a `download` src reads the media element's source through the locator engine */
   evaluate<R>(fn: (el: RecorderMediaElement) => R): Promise<R>
+  evaluate<R>(
+    fn: (el: RecorderMediaElement, point: { x: number; y: number }) => R,
+    point: { x: number; y: number },
+    options: { timeout: number },
+  ): Promise<R>
 }
 
 /** What a `download` src reads off the element its selector matched. */

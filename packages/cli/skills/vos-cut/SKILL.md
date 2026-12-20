@@ -285,6 +285,59 @@ Per beat, against `plan` and the recipe:
 Write the patch as EDITS to `doc.json`, never a rewrite. Keep every field you
 do not understand.
 
+### Preserve the hand
+
+Protect the approach, contact, manipulation and release together. Check the
+first visible response before moving attention elsewhere. Shorten empty gaps
+before speeding a gesture. A repeated action can be omitted as a unit. Keep
+the action that exposes a menu. Tighten repeated pauses on familiar targets
+only if the reveal, real response and source audio stay aligned. Preserve
+authored paths and avoid moving a displayed click away from its UI.
+
+Where supported, keep `cursor.preserveTiming` and `cursor.contact` on for
+new recordings. This smooths small variations locally while keeping the
+timing of the fast sweep and the slower correction. Compare the same move
+in a duplicate cut with `preserveTiming` off if it looks abrupt. Check a
+short repeat, a first choice and a long reach. If a click looks late,
+check the press, release and first visible UI response separately. A late
+or dropped UI transition calls for a fresh capture before retiming input.
+
+On CLIs whose schema supports `cursor.contact`, new takes protect contact
+independently of click styling. For an older cut compare in a working copy
+before adopting this change. A narrow menu turn may need `cursor.precision`
+ranges (`in`, `out` in source seconds, optional `media`). Keep these local
+to the source they describe. If the UI shows the result clearly, try the
+click ring off. Review motion notes from `vos validate <take> --json` at
+the reported output times. Watch at normal speed and actual delivery size,
+then step through a suspect moment. A real pause to inspect a choice can stay.
+
+On a button, verify the actual tip lands inside the intended control and its
+response follows the press. A safe hit can be off center. Keep the last
+part of the approach visible without recentering the tip or the ripple.
+If the control moved or became covered, inspect it and correct the action
+before recording again. Preserve exact coordinates on precision tools.
+
+If a hover highlight repeatedly lights up while the visible tip is still on
+a neighboring control, compare a second pass with slightly higher
+`cursor.smoothing` (closer tracking). Keep the source, waits and camera
+fixed. Review the other reaches and drag releases at normal speed before
+choosing. An early highlight and a late-painted drag are different problems.
+
+Watch a first choice beside a repeated one. Keep the change of speed
+and the last adjustment when they help explain the decision. Compare
+the moment the pointer departs, the highlight, the press and the visible
+result. If an added arc crosses an unrelated menu or a long pause makes
+the group feel rehearsed, fix the source route or wait first. Avoid
+compressing every gesture to the same duration.
+
+For a canvas, compare the moving tip with the painted edge across several
+frames and drags. If the app consistently paints late, the installed schema
+may offer `cursor.dragDelayMs` with `cursor.contact` enabled. Start at zero.
+Use only a measured source delay (0–100 ms). Verify the change at both ends
+and during motion. Leave it off when timing varies across sources, the app
+snaps objects to a grid or a static cursor creates an optical illusion.
+Never alter the raw events to make the interaction look successful.
+
 ## 4. Verify
 
 ```bash

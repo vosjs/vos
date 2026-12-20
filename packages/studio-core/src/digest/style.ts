@@ -66,7 +66,14 @@ export function pickStyle(
     const v: unknown = doc[k]
     if (v !== undefined) out[k] = structuredClone(v)
   }
-  if (out.cursor) delete (out.cursor as { off?: unknown }).off
+  if (out.cursor) {
+    const cursor = out.cursor as ProjectDoc['cursor']
+    delete cursor.off
+    delete cursor.precision
+    delete cursor.contact
+    delete cursor.preserveTiming
+    delete cursor.dragDelayMs
+  }
   return out as Partial<Pick<ProjectDoc, StyleField>>
 }
 
@@ -112,6 +119,16 @@ export function copyStyle(
   }
   // The target's own cursor-off ranges stay with its cut, under the
   // seed's cursor style.
+  if (next.cursor && to.cursor) {
+    const cursor = next.cursor as ProjectDoc['cursor']
+    if (to.cursor.contact !== undefined) cursor.contact = to.cursor.contact
+    if (to.cursor.preserveTiming !== undefined)
+      cursor.preserveTiming = to.cursor.preserveTiming
+    if (to.cursor.dragDelayMs !== undefined)
+      cursor.dragDelayMs = to.cursor.dragDelayMs
+    if (to.cursor.precision)
+      cursor.precision = structuredClone(to.cursor.precision)
+  }
   const ownOff = to.cursor?.off
   if (ownOff && next.cursor)
     next.cursor = { ...(next.cursor as object), off: structuredClone(ownOff) }

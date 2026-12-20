@@ -26,6 +26,7 @@ import {
 } from './output'
 import { jsSyntaxProblems, validateActions } from './actions'
 import { lintDoc } from './validateDoc'
+import { motionReview } from './motionReview'
 import { containerMismatch } from './container'
 import { docAudioRefs, readMediaHead, takeRelativeFile } from './media'
 import { localFile } from '../programAssets'
@@ -3197,6 +3198,7 @@ async function cmdValidate(argv: string[]): Promise<number> {
     problems.push(...lint.problems.map((p) => `doc.json: ${p}`))
     warnings.push(...lint.warnings.map((w) => `doc.json: ${w}`))
     notes.push(...(lint.notes ?? []).map((n) => `doc.json: ${n}`))
+    if (!lint.problems.length) notes.push(...motionReview(take.doc))
     const probe = mediaProbeLints(
       await probeMediaUrls(collectDocMediaUrls(take.doc)),
     )
