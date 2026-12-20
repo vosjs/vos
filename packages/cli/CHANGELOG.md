@@ -1,5 +1,24 @@
 # @vosjs/cli
 
+## 0.120.0
+
+### Minor Changes
+
+- af79cdb: Time pointer approaches using the target size, protect contacts and drag paths on new takes, and flag repeated delays or rushed approaches during validation. Preserve selected source ranges with cursor.precision. Existing cuts keep their original contact behavior.
+
+  Ease into verified button and link targets and check the hit again before pressing. Keep explicit coordinates, precision controls and drag endpoints exact.
+
+  Vary button approaches with recent travel, nearby controls and new choices. Each participant keeps a separate, short history of successful actions.
+
+  On new recordings, cursor.preserveTiming uses local smoothing between protected contacts to retain changes of speed. Existing cuts keep their previous response.
+
+### Patch Changes
+
+- af79cdb: Pull mixed projects with editable program configs and recording media. Report recipe IDs and versions for guarded replacements. Review re-anchored crops, changed action sequences and page audio when reusing a recording.
+- Updated dependencies [af79cdb]
+  - @vosjs/studio-core@0.64.0
+  - @vosjs/render-core@0.23.0
+
 ## 0.119.1
 
 ### Patch Changes
