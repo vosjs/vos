@@ -1,7 +1,7 @@
 ---
-"@vosjs/studio-core": minor
-"@vosjs/render-core": minor
-"@vosjs/cli": minor
+'@vosjs/studio-core': minor
+'@vosjs/render-core': minor
+'@vosjs/cli': minor
 ---
 
 Time pointer approaches using the target size, protect contacts and drag paths on new takes, and flag repeated delays or rushed approaches during validation. Preserve selected source ranges with cursor.precision. Existing cuts keep their original contact behavior.

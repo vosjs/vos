@@ -36,8 +36,8 @@ importers:
         specifier: workspace:^
         version: link:../core
       '@vosjs/driver':
-        specifier: ^0.6.0
-        version: 0.6.0
+        specifier: ^0.7.0
+        version: 0.7.0
       '@vosjs/editor':
         specifier: workspace:^
         version: link:../editor
@@ -867,14 +867,14 @@ packages:
   '@vitest/utils@3.2.6':
     resolution: {integrity: sha512-lI23nIs4bnT3T8NIoh+vFaz5s2/DdP0Jgt2jxwgWljvwn82cLJtyi/If+fjFyoLMGIOz0U/fKvWE0d4jsNQEfg==}
 
-  '@vosjs/driver-darwin@0.6.0':
-    resolution: {integrity: sha512-OsurPx4124WT4TV7ac9Mq/+rNtrXkcqQUXliJoI9QgLo/W699Y2p/Ah9iU6E06ArDLOVBYv6656m/0JOMAF6qg==}
+  '@vosjs/driver-darwin@0.7.0':
+    resolution: {integrity: sha512-1yWjcRDDkkbml65r1WBX7ZCzPJzwI2xMHHqeU4JKb0ZyH3RfNQUHhEh0MLJa3nyOeoZxtS9ZwMd/8dNWRahHjA==}
     cpu: [arm64, x64]
     os: [darwin]
     hasBin: true
 
-  '@vosjs/driver@0.6.0':
-    resolution: {integrity: sha512-8lhg6BSR2YXUoyPB0YKMN/xp/ezP7ZXq/QxB0CcJt+RtJpZucGkNXnwEp/gjRNw8s6redVNRs7A9Mx3kmKr6lg==}
+  '@vosjs/driver@0.7.0':
+    resolution: {integrity: sha512-wos1otjdVhKeVg03eI5mUKR6nAOlM/U+U/lF3/8yfl77B7iUE3+hK7y11DP2oyvA19wBmjymiv70unL9goQgww==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -2423,12 +2423,12 @@ snapshots:
       loupe: 3.2.1
       tinyrainbow: 2.0.0
 
-  '@vosjs/driver-darwin@0.6.0':
+  '@vosjs/driver-darwin@0.7.0':
     optional: true
 
-  '@vosjs/driver@0.6.0':
+  '@vosjs/driver@0.7.0':
     optionalDependencies:
-      '@vosjs/driver-darwin': 0.6.0
+      '@vosjs/driver-darwin': 0.7.0
 
   '@vosjs/music@0.2.0(playwright@1.61.1)':
     dependencies:
