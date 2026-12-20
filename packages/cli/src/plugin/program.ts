@@ -1317,6 +1317,22 @@ export async function readProgramDoc(
   return { ...raw, program: { ...program, config } }
 }
 
+/**
+ * The lint of a program directory's document, as a push lints it: what
+ * `vos push` would refuse, for the check that runs before one. Null when
+ * the directory holds no program document.
+ */
+export async function lintProgramDirectory(
+  dir: string,
+): Promise<ReturnType<typeof lintDoc> | null> {
+  const config: unknown = JSON.parse(
+    await readFile(join(dir, 'config.json'), 'utf8'),
+  )
+  if (typeof config !== 'object' || config === null) return null
+  const doc = await readProgramDoc(dir, config as Record<string, unknown>)
+  return doc ? lintDoc(doc as never) : null
+}
+
 /** Write a hosted program document to disk: config.json + doc.json sans config. */
 /**
  * Write a program's cover into doc.json beside its config: the existing

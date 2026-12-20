@@ -2080,6 +2080,56 @@ describe("a sound's stated kind (audio[].kind)", () => {
   })
 })
 
+describe("the length of a sound's file (audio[].duration)", () => {
+  const clip = (over: Record<string, unknown> = {}) => ({
+    id: 'score',
+    key: 'score.mp3',
+    name: 'Score',
+    start: 0,
+    in: 145.984,
+    out: 164.409,
+    duration: 194.646,
+    gain: 0.76,
+    fadeIn: 0,
+    fadeOut: 0,
+    ...over,
+  })
+  const problemsOf = (c: Record<string, unknown>) =>
+    lintDoc(
+      makeDoc({ audio: [c] } as unknown as Partial<ProjectDoc>),
+    ).problems.filter((p) => p.startsWith('audio score'))
+
+  it('takes an excerpt of a longer file, and a clip of the whole file', () => {
+    expect(problemsOf(clip())).toEqual([])
+    expect(problemsOf(clip({ in: 0, out: 20, duration: 20 }))).toEqual([])
+    // A length and a span rounded apart are the same file.
+    expect(problemsOf(clip({ in: 0, out: 20.004, duration: 20 }))).toEqual([])
+  })
+
+  it('says so when a clip does not state it, though the clip plays', () => {
+    const { duration: _, ...bare } = clip()
+    for (const c of [bare, clip({ duration: 0 }), clip({ duration: '194' })])
+      expect(problemsOf(c)).toEqual([
+        `audio score: duration must be the full length of the clip's file in seconds (got ${String((c as { duration?: unknown }).duration)}); the clip plays without it, and an editor works its trim and its wave out from it`,
+      ])
+  })
+
+  it("names the compiled player's fields when a clip is written in them", () => {
+    const { duration: _, ...bare } = clip()
+    expect(
+      problemsOf({ ...bare, len: 194.646, env: [{ t: 0, g: 0.76 }] }),
+    ).toEqual([
+      "audio score: duration must be the full length of the clip's file in seconds (got undefined); the clip plays without it, and an editor works its trim and its wave out from it. `len` and `env` belong to the compiled player, never to the document: delete them",
+    ])
+  })
+
+  it("refuses the clip's own length written where the file's belongs", () => {
+    expect(problemsOf(clip({ duration: 18.425 }))).toEqual([
+      'audio score: out=164.409s is past the end of its file (duration 18.425s); duration is the full length of the file the clip reads, not the length of the clip',
+    ])
+  })
+})
+
 describe("where the take's voice speaks (source.meta.speech)", () => {
   const SAYS =
     'source.meta.speech must be a list of [from, to] stretches in SOURCE seconds, each with to after from. It is measured by the studio; delete it to have it measured again'
