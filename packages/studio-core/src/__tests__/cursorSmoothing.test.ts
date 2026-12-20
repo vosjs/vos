@@ -362,6 +362,24 @@ describe('the dot as drawn', () => {
     export: { resolution: '1080p', fps: 60, format: 'mp4' },
   }
 
+  it('keeps a raw grip distinct from a filter tick within the same millisecond', () => {
+    const cursor: CursorTrack = [
+      { t: 0, x: 100, y: 100, type: 'move' },
+      { t: 216, x: 130, y: 100, type: 'down' },
+      { t: 233, x: 150, y: 100, type: 'move' },
+      { t: 250, x: 200, y: 100, type: 'up' },
+    ]
+    const { data } = lowerToComposition({
+      ...doc,
+      source: { ...doc.source, cursor },
+      cursor: { ...doc.cursor, contact: true },
+    })
+    const pts = data.cursor as ReturnType<typeof smoothCursor>
+    expect(pts.every((p, i) => !i || pts[i - 1].t < p.t)).toBe(true)
+    expect(at(pts, 0.233).x).toBeCloseTo(150)
+    expect(at(pts, 0.2333).x).toBeGreaterThan(150)
+  })
+
   const g = globalThis as Record<string, unknown>
   afterEach(() => {
     delete g.window
@@ -493,5 +511,169 @@ describe('the dot as drawn', () => {
       (at24.ring - at24.dot * 0.8) * 2,
       6,
     )
+  })
+})
+
+describe('contact-aware smoothing', () => {
+  const trace: CursorTrack = [
+    { type: 'move', t: 0, x: 0, y: 10 },
+    { type: 'move', t: 320, x: 200, y: 0 },
+    { type: 'down', t: 403, x: 210, y: 0 },
+    { type: 'move', t: 421, x: 290, y: 0 },
+    { type: 'move', t: 428, x: 300, y: 20 },
+    { type: 'up', t: 532, x: 308, y: 87 },
+    { type: 'move', t: 640, x: 308, y: 87 },
+    { type: 'move', t: 950, x: 600, y: 20 },
+  ]
+  it('pins both ends and retains subframe turns with or without effects', () => {
+    const pts = smoothCursor(trace, { contact: true, clickSnap: false })
+    expect(pts).toEqual(smoothCursor(trace, { contact: true, clickSnap: true }))
+    for (const e of trace.slice(2, 6))
+      expect(at(pts, e.t / 1000)).toMatchObject({ x: e.x, y: e.y })
+    expect(pts.every((p, i) => !i || pts[i - 1].t < p.t)).toBe(true)
+    expect(pts).not.toEqual(smoothCursor(trace, { clickSnap: true }))
+  })
+  it('preserves an authored menu turn without changing distant samples or the input', () => {
+    const turns = trace.map((e) => ({ ...e, type: 'move' as const }))
+    const before = structuredClone(turns)
+    const spans = Object.freeze([
+      Object.freeze({ in: 0.4, out: 0.45 }),
+      Object.freeze({ in: 0.415, out: 0.5 }),
+    ])
+    const pts = smoothCursor(turns, { precision: spans })
+    expect(at(pts, 0.428)).toMatchObject({ x: 300, y: 20 })
+    expect(at(pts, 0.8)).toEqual(at(smoothCursor(turns), 0.8))
+    expect(turns).toEqual(before)
+  })
+  it('handles a fast click and an unpaired press without freezing later motion', () => {
+    const events: CursorTrack = [
+      { type: 'move', x: 0, y: 0, t: 0 },
+      { type: 'down', x: 100, y: 0, t: 51 },
+      { type: 'up', x: 100, y: 0, t: 54 },
+      { type: 'down', x: 120, y: 0, t: 114 },
+      { type: 'move', x: 200, y: 100, t: 420 },
+    ]
+    const pts = smoothCursor(events, { contact: true })
+    expect(at(pts, 0.052).x).toBe(100)
+    expect(at(pts, 0.114).x).toBe(120)
+    expect(pts.at(-1)!.x).toBeGreaterThan(199)
+  })
+})
+
+it('compensates a measured paint delay only inside the grip without shifting down or up', () => {
+  const track: CursorTrack = [
+    { t: 0, x: 1, y: 2, type: 'move' },
+    { t: 401, x: 1, y: 2, type: 'down' },
+    { t: 413, x: 2, y: 2, type: 'move' },
+    { t: 620, x: 80, y: 3, type: 'move' },
+    { t: 790, x: 90, y: 3, type: 'move' },
+    { t: 799, x: 91, y: 3, type: 'up' },
+    { t: 1000, x: 100, y: 120, type: 'move' },
+  ]
+  const opts = { contact: true, precision: [{ in: 0.1, out: 0.65 }] }
+  const base = smoothCursor(track, opts)
+  const late = smoothCursor(track, { ...opts, dragDelayMs: 44 })
+  expect(late.every((p, i) => !i || late[i - 1].t < p.t)).toBe(true)
+  expect(at(late, 0.401).x).toBeCloseTo(1)
+  expect(at(late, 0.664).x).toBeCloseTo(80)
+  expect(at(late, 0.799).x).toBeCloseTo(91)
+  expect(late.filter((p) => p.t <= 0.401 || p.t >= 0.799)).toEqual(
+    base.filter((p) => p.t <= 0.401 || p.t >= 0.799),
+  )
+  expect(smoothCursor(track, { ...opts, dragDelayMs: 0 })).toEqual(base)
+})
+
+it('ignores invalid input times before merging contacts', () => {
+  const p: CursorTrack = [
+    { t: 0, x: 100, y: 0, type: 'move' },
+    { t: 20, x: 105, y: 0, type: 'down' },
+    { t: 50, x: 123, y: 0, type: 'up' },
+  ]
+  const broken: CursorTrack = [
+    ...p,
+    { t: NaN, x: 0, y: 0, type: 'move' },
+    { t: Infinity, x: 0, y: 0, type: 'down' },
+  ]
+  expect(smoothCursor(broken, { contact: true })).toEqual(
+    smoothCursor(p, { contact: true }),
+  )
+})
+
+describe('preserving recorded acceleration between contacts', () => {
+  const options = { contact: true, preserveTiming: true }
+  it('retains distinct speed peaks and damps alternating pixel noise', () => {
+    function sweep(late: boolean) {
+      const events: CursorTrack = []
+      for (let i = 0; i <= 84; i++) {
+        const u = Math.max(0, Math.min(1, (i - 18) / 36))
+        const v = late ? 1 - u : u
+        const p = 1 - (1 - v) ** 5 * (1 + 5 * v)
+        events.push({
+          type: 'move',
+          t: (i * 1000) / 60,
+          x: 420 * (late ? 1 - p : p),
+          y: i % 2 ? 2 : -2,
+        })
+      }
+      events.push(
+        { type: 'down', t: 1455, x: 420, y: 0 },
+        { type: 'up', t: 1501, x: 420, y: 0 },
+      )
+      return events
+    }
+    function peak(track: ReturnType<typeof smoothCursor>) {
+      const speeds = track.slice(1).map((p, i) => p.x - track[i].x)
+      return track[speeds.indexOf(Math.max(...speeds))].t
+    }
+    const first = smoothCursor(sweep(false), options)
+    const last = smoothCursor(sweep(true), options)
+    expect(peak(first)).toBeCloseTo(0.42, 1)
+    expect(peak(last)).toBeCloseTo(0.78, 1)
+    expect(peak(last) - peak(first)).toBeGreaterThan(0.3)
+    expect(
+      Math.max(...first.slice(10, 70).map((p) => Math.abs(p.y))),
+    ).toBeLessThan(0.1)
+    expect(at(first, 1.455)).toMatchObject({ x: 420, y: 0 })
+    expect(
+      smoothCursor(sweep(true), { contact: true, preserveTiming: false }),
+    ).toEqual(smoothCursor(sweep(true), { contact: true }))
+  })
+  it('clamps the filter on each side of a grip, including a subframe release', () => {
+    const events: CursorTrack = [
+      { type: 'move', t: 0, x: 0, y: 0 },
+      { type: 'move', t: 200, x: 100, y: 0 },
+      { type: 'down', t: 213, x: 100, y: 0 },
+      { type: 'move', t: 230, x: 100, y: 350 },
+      { type: 'up', t: 296, x: 100, y: 400 },
+      { type: 'move', t: 316, x: 100, y: 400 },
+      { type: 'move', t: 502, x: 150, y: 400 },
+    ]
+    const path = smoothCursor(events, { ...options, dragDelayMs: 44 })
+    expect(path.every((p, i) => !i || path[i - 1].t < p.t)).toBe(true)
+    expect(path.filter((p) => p.t < 0.213).every((p) => p.y === 0)).toBe(true)
+    expect(
+      path.filter((p) => p.t > 0.296).every((p) => Math.abs(p.y - 400) < 1e-6),
+    ).toBe(true)
+    expect(at(path, 0.213).x).toBe(100)
+    expect(at(path, 0.2385).y).toBeCloseTo(350)
+    expect(at(path, 0.296).y).toBe(400)
+    expect(path.at(-1)).toMatchObject({ x: 150, y: 400 })
+  })
+  it('retains source precision knots and accepts duplicate timestamps and single events', () => {
+    const a: CursorTrack = [{ type: 'move', x: 10, y: 20, t: 10 }]
+    expect(smoothCursor(a, options)).toEqual([{ t: 0.01, x: 10, y: 20 }])
+    a.push(
+      { ...a[0] },
+      { type: 'move', t: 53, x: 10, y: 40 },
+      { type: 'move', t: 81, x: 50, y: 40 },
+    )
+    const path = smoothCursor(a, {
+      ...options,
+      precision: [{ in: 0.05, out: 0.06 }],
+    })
+    expect(
+      path.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+    ).toBe(true)
+    expect(at(path, 0.053)).toMatchObject({ x: 10, y: 40 })
   })
 })

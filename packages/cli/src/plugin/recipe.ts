@@ -33,7 +33,7 @@ import {
 
 const BOOLEAN_FLAGS = new Set(['json', 'help'])
 const USAGE =
-  'vos recipe push <file.md> (--folder <folderId|slug> | --asset <assetId>)'
+  'vos recipe push <file.md> (--folder <folderId|slug> | --asset <assetId> [--base-version <n>])'
 
 /** The server holds recipes to .md; refuse locally so the error names the file. */
 export function recipeFilename(file: string): string {
@@ -52,6 +52,17 @@ async function cmdPush(argv: string[]): Promise<number> {
   if (!file || (!folderRef && !assetId) || (folderRef && assetId)) {
     throw new UsageError(USAGE)
   }
+  const base = strFlag(flags, 'base-version')
+  if (
+    flags['base-version'] !== undefined &&
+    (!assetId ||
+      !base ||
+      !/^[1-9]\d*$/.test(base) ||
+      !Number.isSafeInteger(Number(base)))
+  )
+    throw new UsageError(
+      '--base-version needs --asset and a positive version from folder pull',
+    )
   const filename = recipeFilename(file)
   const body = readFileSync(file)
   const r = createReporter(flags.json === true)
@@ -62,12 +73,16 @@ async function cmdPush(argv: string[]): Promise<number> {
   const key = requireCredential(credentialFlags(flags))
 
   if (assetId) {
-    const res = await apiJson(origin, `/api/assets/${assetId}/file`, {
-      method: 'PUT',
-      key,
-      raw: new Uint8Array(body),
-      headers: { 'content-type': 'text/markdown' },
-    })
+    const res = await apiJson(
+      origin,
+      `/api/assets/${assetId}/file${base ? '?baseVersion=' + base : ''}`,
+      {
+        method: 'PUT',
+        key,
+        raw: new Uint8Array(body),
+        headers: { 'content-type': 'text/markdown' },
+      },
+    )
     if (res.status !== 200) {
       throw new Error(apiError(`replace recipe ${assetId}`, res))
     }

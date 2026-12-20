@@ -42,8 +42,9 @@ function fakeClock() {
 
 describe('pointerTravelMs and settleMs', () => {
   it('travels at a hand pace between a floor and a ceiling', () => {
-    expect(pointerTravelMs(0)).toBe(POINTER_MIN_MS)
-    expect(pointerTravelMs(500)).toBe(350)
+    expect(pointerTravelMs(0)).toBe(0)
+    expect(pointerTravelMs(1)).toBe(POINTER_MIN_MS)
+    expect(pointerTravelMs(500)).toBeGreaterThan(pointerTravelMs(250))
     expect(pointerTravelMs(5000)).toBe(POINTER_MAX_MS)
   })
   it("a settle is the step's ms, else the verb's default, else nothing", () => {

@@ -57,13 +57,14 @@ describe('planAutoSpeed', () => {
     })
     expect(spans).toEqual([
       { id: 's0', in: 1.2, out: 4, rate: 2, source: 'auto' },
-      { id: 's1', in: 6, out: 8.4, rate: 2, source: 'auto' },
+      // The hover starts with an approach. Protect its final 150 ms.
+      { id: 's1', in: 6.15, out: 8.4, rate: 2, source: 'auto' },
     ])
     // The page was loading behind the first wait: not still, not compressed.
     const loading = still.map((v, i) => (i >= 1 && i < 4 ? 0.3 : v))
     expect(
       planAutoSpeed(track, { durationMs: 10_000, activity: loading, steps }),
-    ).toEqual([{ id: 's0', in: 6, out: 8.4, rate: 2, source: 'auto' }])
+    ).toEqual([{ id: 's0', in: 6.15, out: 8.4, rate: 2, source: 'auto' }])
     // No witness, no still span: the track cannot tell rest from a load.
     expect(planAutoSpeed(track, { durationMs: 10_000, steps })).toEqual([])
   })
@@ -151,4 +152,9 @@ describe('planAutoSpeed', () => {
     expect(a).toEqual(b)
     expect([...a].sort((x, y) => x.in - y.in)).toEqual(a)
   })
+})
+
+it('keeps the full grip at 1x during a long drag pause', () => {
+  const track = [ev(1, 'down'), ev(9, 'move'), ev(10, 'up')]
+  expect(planAutoSpeed(track, { durationMs: 12000 })).toEqual([])
 })

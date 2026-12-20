@@ -50,7 +50,7 @@ import {
   clampFocus,
   docCardLayout,
 } from '../layout'
-import { smoothCursor, smoothingLead } from '../planner/smoothing'
+import { smoothCursor, cursorWakeLead } from '../planner/smoothing'
 import {
   BACKGROUND_Z,
   CAMERA_FAR,
@@ -3301,7 +3301,7 @@ const ON_FRAME = `(ctx, content, dt) => {
   var ckPress = 1
   if (cks.length && !tpG && !video.__vosMissing) {
     var ckK = ckF.k || 1
-    var ckPre = ${CLICK_FX_PRE}
+    var ckPre = ckF.contact ? 0 : ${CLICK_FX_PRE}
     var ckRD = ${CLICK_RIPPLE_DUR} * (ckF.dur || 1)
     var ckPD = ${CLICK_PULSE_DUR} * (ckF.dur || 1)
     // 'highlight' keeps the ripple window too: clicks whose element rect
@@ -3311,7 +3311,7 @@ const ON_FRAME = `(ctx, content, dt) => {
     var ckDip = Math.min(0.3, 0.18 * ckK)
     for (var ci = 0; ci < cks.length; ci++) {
       var ck = cks[ci]
-      if (ck.ot - 0.08 > t) break // sorted: nothing later is active yet
+      if (ck.ot - (ckF.contact ? 0 : 0.08) > t) break // sorted: nothing later is active yet
       var ckEnd = ck.ot - ckPre + ckWin
       if (ckF.style === 'highlight' && ck.r && ck.up + ${CLICK_HIGHLIGHT_FADE} > ckEnd) ckEnd = ck.up + ${CLICK_HIGHLIGHT_FADE}
       if (ckF.press && ck.up + 0.16 > ckEnd) ckEnd = ck.up + 0.16
@@ -3330,7 +3330,7 @@ const ON_FRAME = `(ctx, content, dt) => {
       if (ckF.press) {
         var ckPs = 1
         if (t < ck.ot + 0.05) {
-          var ckU = (t - (ck.ot - 0.08)) / 0.13
+          var ckU = ckF.contact ? (t - ck.ot) / 0.05 : (t - (ck.ot - 0.08)) / 0.13
           if (ckU > 0) {
             if (ckU > 1) ckU = 1
             ckU = ckU * ckU * (3 - 2 * ckU)
@@ -4067,6 +4067,16 @@ export function studioLayerData(
                       const lfx = rec!.cursor.clickFx
                       const sm = smoothCursor(lm.cursor, {
                         factor: rec!.cursor.smoothing,
+                        contact: rec!.cursor.contact,
+                        preserveTiming: rec!.cursor.preserveTiming,
+                        dragDelayMs: rec!.cursor.dragDelayMs,
+                        precision: rec!.cursor.precision?.filter((r) =>
+                          lm === rec!.source
+                            ? !r.media
+                            : rec!.media?.some(
+                                (m) => m === lm && m.id === r.media,
+                              ),
+                        ),
                         clickSnap: lfx.style !== 'none' || lfx.press,
                       })
                       const clicks: { t: number; x: number; y: number }[] = []
@@ -4080,11 +4090,7 @@ export function studioLayerData(
                       }
                       return {
                         cur: {
-                          pts: sm.map((p) => ({
-                            t: round(p.t),
-                            x: round(p.x),
-                            y: round(p.y),
-                          })),
+                          pts: cursorSamples(sm),
                           space: { w: lm.meta.width, h: lm.meta.height },
                           size: rec!.cursor.size,
                           clicks,
@@ -4210,11 +4216,14 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
   // visual clip ends, and past its footage the card holds its last frame.
   const footageEnd = durationSec(doc, rated)
   const duration = outputEnd(doc, footageEnd)
-  // clickSnap only when effects are on: with none there is no ring for the
-  // dot to be under on time.
+  // Legacy cuts snap only when effects are on. New recordings protect contact independently.
   const fx = doc.cursor.clickFx
   const smoothed = smoothCursor(doc.source.cursor, {
     factor: doc.cursor.smoothing,
+    contact: doc.cursor.contact,
+    preserveTiming: doc.cursor.preserveTiming,
+    dragDelayMs: doc.cursor.dragDelayMs,
+    precision: doc.cursor.precision?.filter((r) => !r.media),
     clickSnap: fx.style !== 'none' || fx.press,
   })
   // Idle fade (SOURCE-anchored, so trims/cuts/speed inherit it). Skipped when
@@ -4225,7 +4234,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
       ? cursorIdleFade(doc.source.cursor, {
           space: { w: doc.source.meta.width, h: doc.source.meta.height },
           sourceDuration: (doc.source.meta.durationMs || 0) / 1000,
-          lead: smoothingLead(doc.cursor.smoothing),
+          lead: cursorWakeLead(doc.cursor),
         })
       : []
   // Clamp each span's focus so the zoomed card always covers the canvas —
@@ -4293,11 +4302,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
     })),
     frame: doc.frame,
     micGain: doc.micGain ?? 1,
-    cursor: smoothed.map((p) => ({
-      t: round(p.t),
-      x: round(p.x),
-      y: round(p.y),
-    })),
+    cursor: cursorSamples(smoothed),
     cursorStyle: doc.cursor,
     cursorSpace: { w: doc.source.meta.width, h: doc.source.meta.height },
     ...footageRadiusData(doc.source.meta, doc.source.crop),
@@ -4313,6 +4318,10 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
           media: doc.media.map((m) => {
             const sm = smoothCursor(m.cursor, {
               factor: doc.cursor.smoothing,
+              contact: doc.cursor.contact,
+              preserveTiming: doc.cursor.preserveTiming,
+              dragDelayMs: doc.cursor.dragDelayMs,
+              precision: doc.cursor.precision?.filter((r) => r.media === m.id),
               clickSnap: fx.style !== 'none' || fx.press,
             })
             const fade =
@@ -4320,7 +4329,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
                 ? cursorIdleFade(m.cursor, {
                     space: { w: m.meta.width, h: m.meta.height },
                     sourceDuration: (m.meta.durationMs || 0) / 1000,
-                    lead: smoothingLead(doc.cursor.smoothing),
+                    lead: cursorWakeLead(doc.cursor),
                   })
                 : []
             return {
@@ -4329,11 +4338,7 @@ export function lowerToComposition(input: ProjectDoc): LoweredComposition {
               isImage: m.sourceKind === 'image',
               crop: m.crop ?? matteCrop(m.meta) ?? null,
               hasAudio: !!m.meta.hasAudio,
-              cursor: sm.map((p) => ({
-                t: round(p.t),
-                x: round(p.x),
-                y: round(p.y),
-              })),
+              cursor: cursorSamples(sm),
               cursorSpace: { w: m.meta.width, h: m.meta.height },
               ...footageRadiusData(m.meta, m.crop),
               ...matteData(m.meta, m.crop),
@@ -4862,6 +4867,7 @@ function clickFxData(doc: ProjectDoc, rated: Segment[]) {
       : [],
     clickFx: {
       style: fx.style,
+      ...(doc.cursor.contact ? { contact: true } : {}),
       press: fx.press,
       k: level.k,
       dur: level.dur,
@@ -4872,4 +4878,17 @@ function clickFxData(doc: ProjectDoc, rated: Segment[]) {
 
 function round(v: number): number {
   return Math.round(v * 1000) / 1000
+}
+
+// Protected input samples and the 60 Hz filter can land in the same
+// millisecond. Keep distinct times there so interpolation cannot choose
+// a neighbouring tick in place of the recorded contact.
+function cursorSamples(points: ReturnType<typeof smoothCursor>) {
+  return points.map((p, i) => {
+    const t = round(p.t)
+    const collision =
+      (i > 0 && round(points[i - 1].t) === t) ||
+      (i + 1 < points.length && round(points[i + 1].t) === t)
+    return { t: collision ? p.t : t, x: round(p.x), y: round(p.y) }
+  })
 }

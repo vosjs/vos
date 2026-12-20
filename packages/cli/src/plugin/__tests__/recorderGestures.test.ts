@@ -28,8 +28,19 @@ const CANVAS = `<!doctype html><html><head><meta charset="utf-8"><title>Canvas</
 #field{position:absolute;left:20px;top:420px;width:300px;height:30px}</style></head><body>
 <canvas id="board" width="640" height="400" tabindex="0"></canvas>
 <input id="field">
+<button style="position:absolute;top:420px;left:222px;width:78px;height:38px" id="hidden">hidden</button>
+<div style="position:absolute;top:420px;left:222px;width:78px;height:38px" onpointerdown="window.log.push({k:'wrong-target'})"></div>
+<button style="position:absolute;top:420px;left:370px;width:90px;height:38px" id="simple"><span>select</span></button>
+<button style="position:absolute;top:420px;left:480px;width:100px;height:38px" id="cover">cover</button>
 <script>
 window.log = [];
+document.getElementById('simple').addEventListener('pointerdown',e=>log.push({ k: 'simple', x: e.clientX, y: e.clientY }));
+document.getElementById('cover').addEventListener('mouseenter',()=>{
+  const layer = document.createElement('div');
+  layer.style.cssText='position:fixed;inset:0;z-index:999';
+  layer.onpointerdown = () => log.push({k:'wrong-target'});
+  document.body.appendChild(layer);
+});
 const mods = (e) => (e.shiftKey ? 'S' : '') + (e.altKey ? 'A' : '') + (e.ctrlKey ? 'C' : '') + (e.metaKey ? 'M' : '');
 document.addEventListener('keydown', (e) => log.push({ k: 'key', key: e.key, mods: mods(e), trusted: e.isTrusted }));
 const board = document.getElementById('board');
@@ -508,6 +519,55 @@ describe('a paste after an image file paste', () => {
 })
 
 describe('click and hover at a viewport point', () => {
+  it('records the actual hit and reuses it on a repeated button press', async () => {
+    if (!browser) return
+    const { result, logged } = await record([
+      { do: 'click', selector: '#simple' },
+      { do: 'click', selector: '#simple' },
+    ])
+    const hits = logged.filter((l) => l.k === 'simple')
+    const downs = result.events.filter((e) => e.type === 'down')
+    expect(hits).toHaveLength(2)
+    expect(hits[0]).toEqual(hits[1])
+    expect(downs.map(({ x, y }) => [x, y])).toEqual(hits.map((l) => [l.x, l.y]))
+    const { x, y } = downs[0]
+    expect(Math.hypot(x - 415, y - 439)).toBeGreaterThan(1)
+    expect(Math.abs(x - 415)).toBeLessThan(15)
+    expect(Math.abs(y - 439)).toBeLessThan(7)
+  }, 30000)
+  it('does not dispatch a centre fallback into an existing overlay', async () => {
+    if (!browser) return
+    const { result, logged } = await record([
+      { do: 'click', selector: '#hidden' },
+    ])
+    expect(result.skipped).toHaveLength(1)
+    expect(logged.some((l) => l.k === 'wrong-target')).toBe(false)
+    expect(result.events.some((e) => e.type === 'down')).toBe(false)
+  }, 30000)
+  it('skips a control covered during the final approach', async () => {
+    if (!browser) return
+    const { result, logged } = await record([
+      { do: 'click', selector: '#cover' },
+    ])
+    expect(result.skipped).toHaveLength(1)
+    expect(logged.some((l) => l.k === 'wrong-target')).toBe(false)
+    expect(result.events.some((e) => e.type === 'down')).toBe(false)
+  }, 30000)
+  it('does not replay a stationary approach after an explicit hover', async () => {
+    if (!browser) return
+    const { result, logged } = await record([
+      { do: 'hover', selector: '#board', ms: 150 },
+      { do: 'click', selector: '#board' },
+    ])
+    const down = result.events.find((e) => e.type === 'down')!
+    const start = result.meta.steps![1].tStart * 1000
+    expect(
+      result.events.filter(
+        (e) => e.type === 'move' && e.t >= start && e.t <= down.t,
+      ),
+    ).toHaveLength(1)
+    expect(logged.filter((l) => l.k === 'click')).toHaveLength(1)
+  })
   it('double-clicks a canvas point holding Shift, releases it after, and hovers a point, with no rect on the track', async () => {
     if (!browser) return
     const { result, logged } = await record([

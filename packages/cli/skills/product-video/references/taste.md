@@ -1,7 +1,7 @@
 # Taste — the product-video quality bar
 
-The rubric for judging a take before its render ships. Judge stills
-**multimodally**: look at the images, don't just check numbers.
+Before recording, identify the choice and the response that proves it worked.
+Judge the pictures and watch the hand at delivery size and speed.
 
 ## The quality loop (run it, don't skip it)
 
@@ -13,8 +13,9 @@ The rubric for judging a take before its render ships. Judge stills
    judge those hardest.
 4. Iterate doc.json → spot-check with `vos render take x.webm --range a..b --draft`
    (seconds, not a full re-render) → re-frame the changed region.
-5. Full render only when the stills pass. Verify the final with one more
-   `frames --at-zooms` against the SAME rubric before declaring done.
+5. Watch the full render at 1× muted, then with sound. Include at least one
+   unzoomed reach, repeated choices, each drag and the last release when
+   present. Verify the final with `frames --at-zooms` and record any exceptions.
 
 ## Story shape
 
@@ -38,13 +39,53 @@ The rubric for judging a take before its render ships. Judge stills
    blur. Unless the menu IS the subject, path the cursor below the nav
    (`move` to page content first), or target an equivalent link outside the
    nav.
-5. **Pacing is the zoom plan.** Hovers of 700–900ms on the things that matter
-   become the zooms; open with `wait ≥700ms`, give navigations 1200–2000ms,
-   end with a settle wait. A rushed flow reads as a rushed video AND plans
-   no zooms.
+5. **Separate looking, moving and showing the result.** Give the viewer
+   a chance to see a new choice group before the pointer announces a winner.
+   Click a known control directly. Hover for a tooltip, preview or intentional
+   inspection. Avoid a repeated hover then click on every control. Set camera
+   intent with a beat's `zoom` or a manual frame. Route a `move` to reveal
+   controls or avoid a menu. Leave out decorative loops, random waits and
+   forced overshoots. Let UI feedback determine the hold. If the second
+   choice is familiar, it can be decisive. Let the final result breathe.
 6. **Real interactions only.** Click things that respond, type real strings
    (no "asdf"), scroll to content — the witnessed-capture claim dies the
    moment footage looks staged.
+
+## Follow the whole gesture
+
+- Name the actual button or link by selector for a normal click. Give the
+  recorder room to aim and slow down. Reserve coordinates for places where
+  the exact point matters, such as canvas work. Keep a drag attached to
+  the grip. Never manufacture a final pause with repeated hovers.
+- Show a new choice group long enough to recognize the options before the
+  first selection. Let a familiar comparison follow once the previous
+  result reads. The recorder can vary the reach with the direction of
+  travel and recent choices. Keep its natural pickup and finish. Check
+  changing targets, curved routes past menus and repeated button groups
+  in a real-time rehearsal. Explicit waits should serve the viewer.
+  Compare the instant the pointer enters a target with the press,
+  release and first visible response. If a skin
+  or menu skips its transition, repeat the capture in isolation before
+  adding a wait. Keep the new take's timing protection when copying a look.
+
+- Play a normal-speed `vos render` excerpt around the most important action
+  and a repetition. Look for an approach you can follow, a tip that meets
+  the control at contact and an unobstructed response. Confirm the chosen
+  item really changed. An apex still cannot show an early ring or a hesitation.
+- Keep the motion that exposes a control. On a drag, preserve pickup, continuous
+  contact with the handle, release and feedback. Keep the camera calm while
+  aiming. Speed up empty waits first. If a repeated operation cannot fit,
+  omit a complete repetition or allow more time. Preserve live sound sync.
+- Inspect `vos validate <take> --json` notes after speed edits. Motion notes
+  invite review, especially repeated hesitation and very short approaches.
+  Check actual opacity and framing in the render. Let visible UI feedback
+  carry the action when a ring competes with it. For recordings that support
+  `cursor.contact` keep it enabled on new takes. A tight menu turn can keep
+  raw movement using `cursor.precision` with `[{ "in": 4.1, "out": 4.6 }]`
+  in source seconds, adding `media` for another source. Confirm support in
+  the installed schema first. Leave older cuts unchanged unless asked.
+- When the real interaction failed or crossed an unintended hover state,
+  make a fresh take if authorized. Never draw a successful press over a miss.
 
 ## Zoom & camera
 

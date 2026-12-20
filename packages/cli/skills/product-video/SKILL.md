@@ -8,10 +8,10 @@ license: MIT
 
 You are producing a shippable product video from a live web page, with
 the `vos` CLI.
-Everything is data: you write a flow script, the CLI records and plans, you
-tune JSON, you re-render. **Never re-record to fix pacing or zooms — edit
-`doc.json` and render again.** Quality bar: `references/taste.md` — follow
-its quality loop and judge stills multimodally.
+**Before scouting or cutting**, if a project, folder or example is named, resolve it with
+`references/project.md`. Say what to borrow and what must stay visible before capture.
+Write a flow script, record and plan. Fix pacing or zooms in `doc.json` and render again.
+Read `references/taste.md` before scripting. Review both stills and complete gestures at delivery speed.
 
 ## Setup
 
@@ -267,8 +267,7 @@ person before recording**; an answer that does neither was not an answer.
      "viewport": { "width": 1280, "height": 720 },
      "steps": [
        { "do": "wait", "ms": 800 },
-       { "do": "hover", "selector": "a[href='/pricing']", "ms": 700 },
-       { "do": "click", "selector": "#cta" },
+       { "do": "click", "selector": "#cta", "caption": "Open the workspace", "zoom": true },
        { "do": "wait", "ms": 1500 },
        { "do": "scroll", "dy": 400 },
        { "do": "move", "x": 640, "y": 320 },
@@ -281,14 +280,13 @@ person before recording**; an answer that does neither was not an answer.
    the field, then types `text`; `focus:false` types into what is already
    focused, for a submitting Enter)
    (drag = real edits: `{do:'drag', selector|x,y, tx, ty, ms}` — slide a range
-   input, drag a canvas element, move a timeline clip). Pacing IS the zoom
-   plan: open `wait ≥700ms`; hover what matters 700–900ms (dwells become
-   zooms); a click's `ms` is READING time, held from the page's last change
-   (`@vosjs/cli` 0.47 and later; the recorder pays the settle itself), so
-   size it as a beat: about 1000ms after a navigation, 600ms after a
-   control, never padded for a slow page; end settled. Route the cursor away
-   from hover-triggered menus (taste.md, flow rules). Check with
-   `vos validate actions.json`.
+   input, drag a canvas element, move a timeline clip). Give the viewer time to identify the subject.
+   Click familiar targets directly. Hover for a response or a real inspection.
+   Keep the choice group in view before selecting. A click's `ms` holds
+   the result from the page's last change. The recorder handles settling.
+   Preserve the approach, grip and release on a drag. Spend time on the
+   consequence. Let the final frame settle. Route around hover traps.
+   Check with `vos validate actions.json`.
 
    **Mark where the camera goes** (`@vosjs/cli` 0.80 and later). A step
    with a `caption` starts a beat; put the caption on the step whose action

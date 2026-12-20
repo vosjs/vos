@@ -43,6 +43,7 @@ import { loadTake, writeJson } from './take'
 import { applyBackground, frameBackdropWords } from './backdrops'
 import type { ResolvedBackground } from './backdrops'
 import { footageOutputEnd, retimeCut, retimeOverlays } from './reuse'
+import { reviewReuse } from './reuseReview'
 import { proposeMotion } from './motionPlan'
 import type { MotionProposalInput, ReleaseWords } from './motionPlan'
 import type { ReuseReport } from './reuse'
@@ -412,6 +413,7 @@ export async function planTake(
       }
     }
     if (opts.background) applyBackground(doc, opts.background)
+    reviewReuse(prev, doc, rt.report.flagged)
     await writeJson(take.paths.doc, doc, true)
     return {
       doc,

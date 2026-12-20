@@ -933,6 +933,14 @@ export const TILT_INTENSITY_MAX: Record<
 }
 
 export interface CursorStyle {
+  /** Preserve the recorded grip and start click feedback at contact. Absent on legacy cuts. */
+  contact?: boolean
+  /** Smooth locally between contacts to retain the recorded speed profile. */
+  preserveTiming?: boolean
+  /** Optional measured source paint delay during drags. Only with contact, 0..100 ms. */
+  dragDelayMs?: number
+  /** Bypass smoothing in sensitive source intervals (e.g. cascading menus). */
+  precision?: { in: number; out: number; media?: string }[]
   /**
    * Draw the cursor dot. Off still keeps the track: auto-zoom cursor-follow
    * and click effects are independent of whether the dot is painted. Absent

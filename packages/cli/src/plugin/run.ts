@@ -26,6 +26,7 @@ import {
 } from './output'
 import { jsSyntaxProblems, validateActions } from './actions'
 import { lintDoc } from './validateDoc'
+import { motionReview } from './motionReview'
 import { containerMismatch } from './container'
 import { docAudioRefs, readMediaHead, takeRelativeFile } from './media'
 import { localFile } from '../programAssets'
@@ -585,7 +586,7 @@ Platform (vos.so) — fetch, edit, push, pull, repeat
             every program that uses a file, and how (in what plays now,
             in history, in a draft): why it is kept
   vos recipe push <file.md> --folder <folderId|slug>
-  vos recipe push <file.md> --asset <assetId>
+  vos recipe push <file.md> --asset <assetId> [--base-version <n>]
             put a recipe (a plain .md) on the shelf: --folder creates it
             filed into that folder, --asset replaces one in place (same
             id, the displaced body kept as the prior version). Reading is
@@ -3197,6 +3198,7 @@ async function cmdValidate(argv: string[]): Promise<number> {
     problems.push(...lint.problems.map((p) => `doc.json: ${p}`))
     warnings.push(...lint.warnings.map((w) => `doc.json: ${w}`))
     notes.push(...(lint.notes ?? []).map((n) => `doc.json: ${n}`))
+    if (!lint.problems.length) notes.push(...motionReview(take.doc))
     const probe = mediaProbeLints(
       await probeMediaUrls(collectDocMediaUrls(take.doc)),
     )

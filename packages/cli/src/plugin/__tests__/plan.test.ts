@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { STYLE_FIELDS } from '@vosjs/studio-core'
 import { planTake } from '../plan'
+import { pressMargins, reviewReuse } from '../reuseReview'
 import { ensureTakeDir, readJson, writeJson } from '../take'
 import type { CursorEvent, ProjectDoc } from '@vosjs/studio-core'
 
@@ -46,6 +47,91 @@ async function makeTake(): Promise<string> {
 }
 
 describe('planTake', () => {
+  it('re-aims a lost manual press only for the same uniquely identified action sequence', async () => {
+    const prev = (await planTake(await makeTake())).doc
+    prev.source.meta.steps = [
+      { step: 0, do: 'click', id: 'play', tStart: 2, tEnd: 2.2 },
+      { step: 1, do: 'click', id: 'finish', tStart: 6, tEnd: 6.2 },
+    ]
+    prev.zoom = [
+      {
+        id: 'start',
+        source: 'manual',
+        focusMode: 'manual',
+        in: 0.5,
+        out: 4.8,
+        cx: 0.31,
+        cy: 0.28,
+        level: 3,
+      },
+    ]
+    const moved = structuredClone(prev)
+    for (const e of moved.source.cursor)
+      if (e.t === 2100 || e.t === 2200) e.y += 400
+    const reordered = structuredClone(moved)
+    reordered.source.meta.steps!.reverse()
+    expect(pressMargins(moved)[0].margin).toBeLessThan(0)
+    const flags: string[] = []
+    reviewReuse(prev, moved, flags)
+    expect(flags.join(' ')).toContain('Reframed')
+    expect(pressMargins(moved).every((p) => p.margin >= 0)).toBe(true)
+    const rejected: string[] = []
+    reviewReuse(prev, reordered, rejected)
+    expect(reordered.zoom).toEqual(prev.zoom)
+    expect(rejected.join(' ')).toContain('Press outside')
+  })
+
+  it('measures the visible press relative to the chosen on-screen focus', async () => {
+    const d = (await planTake(await makeTake())).doc
+    d.zoom = [
+      {
+        id: 'placed',
+        source: 'manual',
+        focusMode: 'manual',
+        in: 0.5,
+        out: 4.8,
+        level: 3,
+        cx: 400 / 1280,
+        cy: 200 / 720,
+        screen: { x: 0.15, y: 0.5 },
+      },
+    ]
+    expect(pressMargins(d)[0].margin).toBeCloseTo(0.15, 1)
+    delete d.zoom[0].screen
+    expect(pressMargins(d)[0].margin).toBeGreaterThan(0.4)
+  })
+
+  it('keeps the same sound mix and caps fades when a stretch becomes shorter', async () => {
+    const prev = (await planTake(await makeTake())).doc
+    prev.audio = [
+      {
+        source: 'page',
+        id: 'page-1',
+        key: 'song.mp3',
+        name: 'Song',
+        start: 0,
+        in: 0,
+        out: 6,
+        duration: 8,
+        gain: 0.7,
+        fadeIn: 0.2,
+        fadeOut: 1.2,
+      },
+    ]
+    const moved = structuredClone(prev)
+    Object.assign(moved.audio[0], { gain: 1, fadeIn: 0, fadeOut: 0, out: 1 })
+    reviewReuse(prev, moved, [])
+    expect(moved.audio[0]).toMatchObject({
+      gain: 0.7,
+      fadeIn: 0.2,
+      fadeOut: 0.8,
+    })
+    const flags: string[] = []
+    Object.assign(moved.audio[0], { gain: 0.4, key: 'other.mp3' })
+    reviewReuse(prev, moved, flags)
+    expect(moved.audio[0].gain).toBe(0.4)
+    expect(flags.join(' ')).toContain('Page sound changed')
+  })
   it('fresh takes get an ingested doc with auto zoom spans', async () => {
     const dir = await makeTake()
     const s = await planTake(dir)

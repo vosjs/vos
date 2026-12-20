@@ -41,6 +41,14 @@ export interface SmoothOptions {
    * Deterministic.
    */
   clickSnap?: boolean
+  /** Keep button contacts and all samples while held at their exact times. */
+  contact?: boolean
+  /** Use a symmetric, short filter between protected contacts. */
+  preserveTiming?: boolean
+  /** Optional measured source paint delay during drags. Only with contact, 0..100 ms. */
+  dragDelayMs?: number
+  /** Additional raw intervals, in this source's seconds. */
+  precision?: readonly { in: number; out: number }[]
 }
 
 /**
@@ -79,6 +87,26 @@ export function smoothingLead(
 ): number {
   const g = poleShare(factor)
   return (2 * (1 - g)) / g / fps
+}
+
+// Compress a long spring response to a local window in source seconds.
+// At the default setting its radius is 82 ms (standard deviation ~30 ms).
+// Larger factors follow more closely, with no filtering at 1.
+function timingRadius(factor?: number) {
+  const lead = smoothingLead(factor)
+  return lead / (1 + lead / 0.2)
+}
+
+export function cursorWakeLead(
+  style: Pick<SmoothOptions, 'contact' | 'preserveTiming'> & {
+    smoothing?: number
+  },
+) {
+  // Leave half of the 180 ms fade-in before the first movement so even
+  // a short, fast departure is visible. Old cuts keep their exact lead.
+  return style.preserveTiming && style.contact
+    ? Math.max(0.09, timingRadius(style.smoothing))
+    : smoothingLead(style.smoothing)
 }
 
 /** Snap window: the pull ramps in over this many seconds before the click… */
@@ -146,27 +174,41 @@ export function smoothCursor(
   const fps = options.fps ?? 60
   const share = poleShare(factor)
   const lead = smoothingLead(factor, fps)
-  const raw: SmoothPoint[] = track
-    .filter((e) => e.type === 'move' || e.type === 'down' || e.type === 'up')
-    .map((e) => ({ t: e.t / 1000, x: e.x, y: e.y }))
+  const events = track.filter(
+    (e) =>
+      (e.type === 'move' || e.type === 'down' || e.type === 'up') &&
+      Number.isFinite(e.t) &&
+      Number.isFinite(e.x) &&
+      Number.isFinite(e.y),
+  )
+  const raw: SmoothPoint[] = events.map((e) => ({
+    t: e.t / 1000,
+    x: e.x,
+    y: e.y,
+  }))
   if (raw.length === 0) return []
+  if (options.preserveTiming && options.contact) {
+    const centered = localTiming(raw, events, fps, timingRadius(factor))
+    return preserveContact(centered, events, options)
+  }
 
   // Each press with the moment its hold ends: SNAP_AFTER on, or sooner when
   // the pointer has left it by then.
-  const clicks: (SmoothPoint & { until: number })[] = options.clickSnap
-    ? track
-        .filter((e) => e.type === 'down')
-        .map((e) => {
-          const t = e.t / 1000
-          const left = raw.find(
-            (p) => p.t > t && Math.hypot(p.x - e.x, p.y - e.y) > SNAP_LEAVE,
-          )
-          const until = left
-            ? clamp(left.t - lead, t, t + SNAP_AFTER)
-            : t + SNAP_AFTER
-          return { t, x: e.x, y: e.y, until }
-        })
-    : []
+  const clicks: (SmoothPoint & { until: number })[] =
+    options.clickSnap || options.contact
+      ? events
+          .filter((e) => e.type === 'down')
+          .map((e) => {
+            const t = e.t / 1000
+            const left = raw.find(
+              (p) => p.t > t && Math.hypot(p.x - e.x, p.y - e.y) > SNAP_LEAVE,
+            )
+            const until = left
+              ? clamp(left.t - lead, t, t + SNAP_AFTER)
+              : t + SNAP_AFTER
+            return { t, x: e.x, y: e.y, until }
+          })
+      : []
 
   const start = raw[0].t
   const rest = raw[raw.length - 1]
@@ -213,7 +255,155 @@ export function smoothCursor(
     }
     out.push({ t, x: cx, y: cy })
   }
-  return out
+  if (!options.contact && !options.precision?.length) return out
+  return preserveContact(out, events, options)
+}
+
+/** Resample once so irregular browser input can't weight a pause more
+ * heavily than a fast sweep. Positive, symmetric Hann weights damp sample
+ * noise without a trailing spring. Clamp taps to the nearest contact on
+ * each side so even a very fast drag cannot pull an approach off target. */
+function localTiming(
+  raw: SmoothPoint[],
+  events: CursorTrack,
+  fps: number,
+  radius: number,
+): SmoothPoint[] {
+  const first = raw[0],
+    last = raw[raw.length - 1]
+  const grid: SmoothPoint[] = []
+  let i = 0
+  for (let n = 0; ; n++) {
+    const t = first.t + n / fps
+    if (t >= last.t - 1e-9) break
+    while (i + 1 < raw.length && raw[i + 1].t <= t) i++
+    const a = raw[i],
+      b = raw[i + 1]
+    const f = (t - a.t) / (b.t - a.t)
+    grid.push({ t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f })
+  }
+  grid.push(last)
+  const taps = Math.ceil(radius * fps) - 1
+  if (taps < 1) return grid
+  const weights = Array.from(
+    { length: taps },
+    (_, k) => 0.5 + 0.5 * Math.cos((Math.PI * (k + 1)) / (fps * radius)),
+  )
+  const sum = 1 + 2 * weights.reduce((a, b) => a + b, 0)
+  const contacts = raw.filter((_, j) => events[j].type !== 'move')
+  let c = 0
+  return grid.map((p, j) => {
+    while (c < contacts.length && contacts[c].t < p.t) c++
+    const left = contacts[c - 1] ?? first,
+      right = contacts[c] ?? last
+    let x = p.x,
+      y = p.y
+    for (let k = 1; k <= taps; k++) {
+      let a = grid[j - k],
+        b = grid[j + k]
+      if (!a || a.t < left.t) a = left
+      if (!b || b.t > right.t) b = right
+      x += weights[k - 1] * (a.x + b.x)
+      y += weights[k - 1] * (a.y + b.y)
+    }
+    // The recording can begin or end in motion, without a click or
+    // stationary padding. Preserve both boundary positions exactly.
+    const u = Math.min(1, (p.t - first.t) / radius, (last.t - p.t) / radius)
+    const w = u * u * (3 - 2 * u)
+    return {
+      t: p.t,
+      x: p.x + (x / sum - p.x) * w,
+      y: p.y + (y / sum - p.y) * w,
+    }
+  })
+}
+
+/** A 60 Hz filter can miss a short press or round a corner between ticks.
+ * Splice original samples inside protected spans, including subframe knots.
+ * Ease the correction out at either side so the filter never jumps back
+ * to a delayed drag. A missing up protects the down only. */
+function preserveContact(
+  filtered: SmoothPoint[],
+  events: CursorTrack,
+  options: SmoothOptions,
+): SmoothPoint[] {
+  const ranges = [...(options.precision ?? [])]
+  const pressed = new Map<number, number>()
+  if (options.contact)
+    for (const e of events) {
+      const t = e.t / 1000,
+        key = e.button ?? 0
+      if (e.type === 'down') {
+        pressed.set(key, ranges.length)
+        ranges.push({ in: t, out: t })
+      } else if (e.type === 'up') {
+        const start = pressed.get(key)
+        if (start !== undefined) {
+          ranges[start] = { in: ranges[start].in, out: t }
+          pressed.delete(key)
+        } else ranges.push({ in: t, out: t })
+      }
+    }
+  if (!ranges.length) return filtered
+  // Drag delay changes the *display time* of protected input knots only.
+  // Cap each shift by half the distance to either edge. This makes time
+  // strictly increasing even for short grabs, and keeps pickup/release exact.
+  const delay =
+    options.contact && Number.isFinite(options.dragDelayMs)
+      ? clamp(options.dragDelayMs ?? 0, 0, 100) / 1000
+      : 0
+  const grips = delay ? ranges.slice(options.precision?.length ?? 0) : []
+  let grip = 0
+  const spans: typeof ranges = []
+  for (const r of ranges.sort((a, b) => a.in - b.in)) {
+    const last = spans.at(-1)
+    if (last && last.out >= r.in) last.out = Math.max(last.out, r.out)
+    else spans.push({ ...r })
+  }
+  const result: SmoothPoint[] = []
+  let span = 0,
+    i = 0,
+    j = 0
+  // Merge two ordered sample streams, coalescing duplicate timestamps.
+  while (i < filtered.length || j < events.length) {
+    const f = filtered[i],
+      e = events[j]
+    const t = Math.min(f?.t ?? Infinity, e ? e.t / 1000 : Infinity)
+    const onTick = f && f.t <= t + 1e-9
+    if (onTick) i++
+    while (j < events.length && events[j].t / 1000 <= t + 1e-9) j++
+    while (span < spans.length && spans[span].out < t - 1e-9) span++
+    const next = spans[span],
+      prev = spans[span - 1]
+    const inside = next && next.in <= t + 1e-9
+    if (!inside && !onTick) continue
+    const dist = inside
+      ? 0
+      : Math.min(next ? next.in - t : Infinity, prev ? t - prev.out : Infinity)
+    const u = clamp(1 - dist / 0.09, 0, 1)
+    if (!u) {
+      result.push(f)
+      continue
+    }
+    const a = events[Math.max(j - 1, 0)],
+      b = events[j] ?? a
+    const k = b.t > a.t ? clamp((t * 1000 - a.t) / (b.t - a.t), 0, 1) : 0
+    const x = a.x + (b.x - a.x) * k,
+      y = a.y + (b.y - a.y) * k
+    const w = u * u * (3 - 2 * u)
+    while (grip < grips.length && grips[grip].out < t) grip++
+    const held = grips[grip]
+    const offset =
+      held && held.in < t
+        ? Math.min(delay, (t - held.in) / 2, (held.out - t) / 2)
+        : 0
+    result.push(
+      inside
+        ? { t: t + offset, x, y }
+        : { t, x: f.x + (x - f.x) * w, y: f.y + (y - f.y) * w },
+    )
+  }
+  return result
 }
 
 function clamp(v: number, lo: number, hi: number): number {

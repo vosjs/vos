@@ -724,6 +724,62 @@ export function lintDoc(docIn: StudioDoc): DocLintResult {
       }
     }
     const cursorStyle = isObj(doc.cursor) ? doc.cursor : {}
+    if (
+      recording &&
+      cursorStyle.contact !== undefined &&
+      typeof cursorStyle.contact !== 'boolean'
+    )
+      problems.push('cursor.contact must be true or false')
+    if (
+      recording &&
+      cursorStyle.preserveTiming !== undefined &&
+      typeof cursorStyle.preserveTiming !== 'boolean'
+    )
+      problems.push('cursor.preserveTiming must be true or false')
+    if (
+      recording &&
+      cursorStyle.dragDelayMs !== undefined &&
+      (!isNum(cursorStyle.dragDelayMs) ||
+        cursorStyle.dragDelayMs < 0 ||
+        cursorStyle.dragDelayMs > 100 ||
+        cursorStyle.contact !== true)
+    )
+      problems.push(
+        'cursor.dragDelayMs needs cursor.contact enabled and a measured delay of 0 to 100 ms',
+      )
+    if (recording && cursorStyle.precision !== undefined) {
+      const ranges = cursorStyle.precision
+      if (!Array.isArray(ranges))
+        problems.push('cursor.precision must be a list of source ranges')
+      else
+        ranges.forEach((r, i) => {
+          const name = 'cursor.precision[' + i + ']'
+          if (
+            !isObj(r) ||
+            !isNum(r.in) ||
+            !isNum(r.out) ||
+            r.in < 0 ||
+            r.out <= r.in
+          ) {
+            problems.push(
+              name + ' needs increasing in and out in source seconds',
+            )
+            return
+          }
+          const m =
+            r.media === undefined
+              ? source
+              : Array.isArray(doc.media) &&
+                doc.media.find((x) => isObj(x) && x.id === r.media)
+          if (
+            !isObj(m) ||
+            !isObj(m.meta) ||
+            !isNum(m.meta.durationMs) ||
+            r.out > m.meta.durationMs / 1000 + 0.001
+          )
+            problems.push(name + ' must fall inside its source media')
+        })
+    }
     // Lowering looks up the ring strength before drawing the first frame.
     // A guessed level such as "low" would otherwise crash preview.
     if (recording && cursorStyle.clickFx !== undefined) {

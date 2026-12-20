@@ -19,9 +19,9 @@
  *    the intended pauses.
  */
 
-/** Pointer travel: ms per CSS px, floor and ceiling — a person's hand. */
+/** Legacy linear pace, kept for callers estimating old takes. */
 export const POINTER_MS_PER_PX = 0.7
-export const POINTER_MIN_MS = 250
+export const POINTER_MIN_MS = 120
 export const POINTER_MAX_MS = 800
 /** The sample cadence a motion loop aims for. */
 export const MOTION_TICK_MS = 16
@@ -63,12 +63,51 @@ export function scrollTravelMs(px: number): number {
   )
 }
 
-export function pointerTravelMs(dist: number): number {
+/** Target acquisition. Coefficients are filming defaults, in CSS px and ms.
+ * A small control needs a longer finish than an equally distant wide control.
+ * A stationary press has no extra approach. */
+export function pointerTravelMs(dist: number, width = 40): number {
+  if (dist <= 0) return 0
+  const difficulty = Math.log2(1 + dist / width)
   return Math.min(
     POINTER_MAX_MS,
-    Math.max(POINTER_MIN_MS, Math.round(dist * POINTER_MS_PER_PX)),
+    Math.max(POINTER_MIN_MS, Math.round(91 + 0.22 * dist + 56 * difficulty)),
   )
 }
+
+export function planReach(
+  dx: number,
+  dy: number,
+  rect?: { w: number; h: number },
+  grip = false,
+) {
+  const distance = Math.hypot(dx, dy)
+  // Intersect a line through the target centre with its safe bounding box.
+  const span =
+    rect && distance
+      ? Math.min(
+          dx ? (rect.w * distance) / Math.abs(dx) : Infinity,
+          dy ? (rect.h * distance) / Math.abs(dy) : Infinity,
+        )
+      : grip
+        ? 24
+        : 40
+  const width = Math.max(10, Math.min(144, span))
+  const precision = Math.min(1, 24 / width)
+  const difficulty = Math.min(1, Math.log2(1 + distance / width) / 6)
+  // Monotone with zero endpoint velocities. Commit earlier when the
+  // final aim needs more time. Never invent lateral detours.
+  const bias = 0.55 + precision + difficulty * 0.9
+  return {
+    ms: pointerTravelMs(distance, width),
+    lead: distance
+      ? Math.round(31 + 34 * precision + 26 * difficulty + (grip ? 15 : 0))
+      : 0,
+    progress: (t: number) => t * t * (3 - 2 * t + bias * (1 - t) ** 2),
+  }
+}
+
+export const dragProgress = (t: number) => t * t * (3 - 2 * t)
 
 /**
  * A click's `ms` is READING time, held from the page's last visual change,
@@ -137,6 +176,7 @@ export async function clockMotion(
   dur: number,
   at: (u: number) => Promise<void>,
   clock: { now: () => number; sleep: (ms: number) => Promise<void> },
+  progress = easeInOutCubic,
 ): Promise<number> {
   const start = clock.now()
   let samples = 0
@@ -144,7 +184,7 @@ export async function clockMotion(
     const tick = clock.now()
     const elapsed = tick - start
     if (elapsed >= dur) break
-    await at(easeInOutCubic(Math.min(1, elapsed / dur)))
+    await at(progress(Math.min(1, elapsed / dur)))
     samples++
     const next =
       start + Math.ceil((clock.now() - start) / MOTION_TICK_MS) * MOTION_TICK_MS

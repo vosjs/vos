@@ -123,6 +123,8 @@ export function projectFromArtifact(
     // stores them renders as it was cut.
     cursor: {
       ...DEFAULT_CURSOR_STYLE,
+      contact: true,
+      preserveTiming: true,
       style: 'arrow',
       size: NEW_TAKE_CURSOR_SIZE,
     },
