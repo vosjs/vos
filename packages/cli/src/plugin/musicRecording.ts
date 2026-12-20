@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import { mkdir, open } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { lstat, mkdir, open } from 'node:fs/promises'
+import { extname, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { UsageError } from './args'
 import { MusicFailure, request, root, sha, uuid } from './musicApi'
 import { bytes, jsonFile, MiB, text } from './musicFiles'
+import { inertLine } from './inert'
 import { bearerFor, fetchRead } from './platform'
 import { uploadAsset } from './uploadAsset'
 import type { MusicFile, Render, Revision, Target, Version } from './musicApi'
@@ -15,10 +16,21 @@ function check(ok: unknown): asserts ok {
       'Expected a complete vos music render mix and its matching .provenance.json. Render the full piece again.',
     )
 }
+/** A text file of a recording: sent as its words, never through the upload door. */
+interface TextFile {
+  file: MusicFile
+  raw: string
+}
+const textFile = (name: string, kind: string, raw: string): TextFile => ({
+  file: { name, kind, bytes: Buffer.byteLength(raw), sha256: sha(raw) },
+  raw,
+})
 export async function recording(
   path: string,
   source: string,
   sidecar = path + '.provenance.json',
+  /** what a studio take says of itself, sent beside its sound */
+  beside: TextFile[] = [],
 ) {
   const ext = extname(path).toLowerCase()
   check(ext === '.wav' || ext === '.mp3')
@@ -80,22 +92,87 @@ export async function recording(
       : audio.toString('ascii', 0, 3) === 'ID3' ||
           (audio[0] === 255 && (audio[1] & 224) === 224),
   )
+  const texts = [textFile('provenance.json', 'provenance', raw), ...beside]
   const files: MusicFile[] = [
     { name: 'mix' + ext, kind: 'mix', bytes: audio.length, sha256: sha(audio) },
-    {
-      name: 'provenance.json',
-      kind: 'provenance',
-      bytes: Buffer.byteLength(raw),
-      sha256: sha(raw),
-    },
+    ...texts.map((t) => t.file),
   ]
   return {
     audio,
     files,
-    raw,
+    texts,
     render,
     contentType: ext === '.wav' ? 'audio/wav' : 'audio/mpeg',
   }
+}
+
+// A TAKE, as the music studio keeps one: a folder holding the mix, what
+// made it, and the take's own account of itself. `view.json` is the map of
+// its parts with every note each plays, and `take.json` the facts two takes
+// are told apart by. Sent beside the sound, they are what lets a saved
+// version be drawn part by part and compared with the one before.
+const TAKE_ID = /^[0-9a-f]{12}$/
+/** How far a take's length may stand from its render's (whole bars against seconds asked for). */
+const TAKE_LENGTH_SLACK = 0.05
+/** The folder a take is in: a path, or its id among the takes the studio keeps beside piece.js. */
+export function takeFolder(dir: string, ref: string) {
+  return TAKE_ID.test(ref)
+    ? join(dir, '.vos-music', 'takes', 'piece.js', ref)
+    : resolve(ref)
+}
+/** The files a take is pushed from, in the order they are read. */
+export const takeInputs = (folder: string, mix = 'mix.wav') =>
+  [mix, 'provenance.json', 'view.json', 'take.json'].map((name) =>
+    join(folder, name),
+  )
+export async function takeRecording(folder: string, source: string) {
+  const refuse = (why: string): never => {
+    throw new UsageError(
+      inertLine(folder) + ' is not a take this piece can be saved with: ' + why,
+    )
+  }
+  // The studio keeps a WAV; a take handed over as an MP3 is taken too.
+  const mix = (await lstat(join(folder, 'mix.wav')).catch(() => null))
+    ? 'mix.wav'
+    : 'mix.mp3'
+  const viewRaw = await text(join(folder, 'view.json'), 4 * MiB, true)
+  const factsRaw = await text(join(folder, 'take.json'), 64 * 1024, true)
+  if (viewRaw === undefined || factsRaw === undefined)
+    return refuse(
+      'it needs view.json and take.json beside its mix, as the music studio writes them.',
+    )
+  const view = jsonFile(viewRaw, 'view.json')
+  const facts = jsonFile(factsRaw, 'take.json')
+  if (facts.codeSha !== sha(source))
+    refuse(
+      'it was made from other code than piece.js is now. Let the studio render the piece as saved, then push that take.',
+    )
+  if (
+    !Array.isArray(view.rows) ||
+    !view.rows.length ||
+    !Array.isArray(view.lanes) ||
+    view.lanes.length !== view.rows.length
+  )
+    refuse('view.json holds no parts.')
+  const made = await recording(
+    join(folder, mix),
+    source,
+    join(folder, 'provenance.json'),
+    [
+      textFile('view.json', 'view', viewRaw),
+      textFile('take.json', 'take', factsRaw),
+    ],
+  )
+  for (const [name, said] of [
+    ['view.json', view.seconds],
+    ['take.json', facts.seconds],
+  ] as const)
+    if (
+      typeof said !== 'number' ||
+      Math.abs(said - made.render.seconds!) > TAKE_LENGTH_SLACK
+    )
+      refuse(name + ' is of a render of another length than the mix.')
+  return made
 }
 export type Recording = Awaited<ReturnType<typeof recording>>
 export function sameRecording(doc: Revision, mix: Recording) {
@@ -129,12 +206,13 @@ export async function attach(
   })
   const bundle = path + '/' + uuid(stage.bundleId)
   if (stage.sealed === true) return
-  const [audio, prov] = mix.files
-  if (stage.missing.includes(prov.name))
-    await request(t, bundle + '/files/' + prov.name, {
-      method: 'PUT',
-      body: { text: mix.raw },
-    })
+  const [audio] = mix.files
+  for (const part of mix.texts)
+    if (stage.missing.includes(part.file.name))
+      await request(t, bundle + '/files/' + part.file.name, {
+        method: 'PUT',
+        body: { text: part.raw },
+      })
   if (stage.missing.includes(audio.name)) {
     const asset = await uploadAsset(t, mix.audio, {
       contentType: mix.contentType,
@@ -179,6 +257,9 @@ const allowed: Record<string, RegExp> = {
   provenance: /^provenance\.json$/,
   notes: /^notes\.md$/,
   stem: /^stems\/[a-z0-9_-]{1,60}\.wav$/,
+  // a take's own account of itself, where its maker sent one
+  view: /^view\.json$/,
+  take: /^take\.json$/,
 }
 export async function download(
   t: Target,

@@ -68,7 +68,7 @@ const BOOLEAN_FLAGS = new Set([
 const MULTI_FLAGS = new Set(['like'])
 
 const USAGE =
-  'vos music ls --mine | push <dir> | pull <id> | versions <id> | diff <id|dir> (vos music --help for options)\n' +
+  'vos music ls --mine | push <dir> | pull <id> | versions <id> | diff <id|dir> | notes [<dir|id>] | note reply <note-id> "<words>" (vos music --help for options)\n' +
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
   'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]\n' +
   'vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]\n' +
@@ -405,7 +405,11 @@ async function musicMake(
   return EXIT_OK
 }
 
-export async function cmdMusic(argv: string[]): Promise<number> {
+export async function cmdMusic(
+  argv: string[],
+  /** the wait's clock, for a test to hold */
+  deps: Parameters<typeof workspaceMusic>[1] = {},
+): Promise<number> {
   // A verb that is not this file's own is the engine's: its arguments go
   // to it as typed, and its usage and help come back in this name.
   const first = argv[0]
@@ -414,7 +418,7 @@ export async function cmdMusic(argv: string[]): Promise<number> {
     (first === 'ls' &&
       argv.some((a) => a === '--mine' || a.startsWith('--mine=')))
   )
-    return workspaceMusic(argv)
+    return workspaceMusic(argv, deps)
   if (first && !first.startsWith('--') && !MUSIC_VERBS.includes(first)) {
     const cli = await engineCli()
     if (cli.COMMANDS.some((c) => c.name === first))

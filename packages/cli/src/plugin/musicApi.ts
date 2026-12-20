@@ -132,25 +132,28 @@ export class MusicFailure extends Error {
   ) {
     const current = details.head as { id?: string } | undefined
     const message =
-      code === 'stale_base'
-        ? 'The remote version changed' +
-          (current?.id ? ' to ' + current.id : '') +
-          '. Run vos music diff, reconcile, then push with the reviewed --base.'
-        : code === 'protected_conflict'
-          ? 'A person edited ' +
-            (Array.isArray(details.protected)
-              ? details.protected.join(', ')
-              : 'these fields') +
-            '. Review with vos music diff. Use --base and --override <field> only for changes you intend to replace.'
-          : status === 404
-            ? 'Music is unavailable for this account, or the requested piece, version or file does not exist.'
-            : status === 401 || status === 403
-              ? 'Check vos whoami and use a durable content key for an enabled maker account.'
-              : status === 429
-                ? 'Rate or plan limit reached. Retry later.'
-                : typeof details.message === 'string'
-                  ? details.message
-                  : 'Check your connection and retry the same command.'
+      // A note's refusal says what to send instead, in the service's words.
+      code === 'note_refused' && typeof details.message === 'string'
+        ? details.message
+        : code === 'stale_base'
+          ? 'The remote version changed' +
+            (current?.id ? ' to ' + current.id : '') +
+            '. Run vos music diff, reconcile, then push with the reviewed --base.'
+          : code === 'protected_conflict'
+            ? 'A person edited ' +
+              (Array.isArray(details.protected)
+                ? details.protected.join(', ')
+                : 'these fields') +
+              '. Review with vos music diff. Use --base and --override <field> only for changes you intend to replace.'
+            : status === 404
+              ? 'Music is unavailable for this account, or the requested piece, version or file does not exist.'
+              : status === 401 || status === 403
+                ? 'Check vos whoami and use a durable content key for an enabled maker account.'
+                : status === 429
+                  ? 'Rate or plan limit reached. Retry later.'
+                  : typeof details.message === 'string'
+                    ? details.message
+                    : 'Check your connection and retry the same command.'
     super(inertLine('Music ' + code + ' (' + status + '). ' + message))
   }
 }
@@ -211,9 +214,11 @@ export async function request<T>(
   t: Target,
   path: string,
   options?: {
-    method: 'PUT' | 'POST'
+    method?: 'PUT' | 'POST' | 'PATCH'
     body?: unknown
     token?: string
+    /** The tool asking, for a read or a write the owner is shown the author of. */
+    client?: string
   },
 ): Promise<T> {
   const { status, body } = await apiJson(t.origin, root + path, {
@@ -223,6 +228,7 @@ export async function request<T>(
     body: options?.body,
     headers: {
       ...(options?.token ? { 'Idempotency-Key': options.token } : {}),
+      ...(options?.client ? { 'x-vos-client': options.client } : {}),
     },
   })
   if (status < 200 || status >= 300)
