@@ -21,7 +21,15 @@ import {
   readLink,
   writeLink,
 } from './musicFiles'
-import { attach, recording, sameRecording } from './musicRecording'
+import {
+  attach,
+  recording,
+  sameRecording,
+  takeFolder,
+  takeInputs,
+  takeRecording,
+} from './musicRecording'
+import { noteId } from './musicNotes'
 import { clientId } from './platform'
 import type { ParsedArgs } from './args'
 import type { Version } from './musicApi'
@@ -39,6 +47,17 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
   const dir = resolve(positionals[1])
   const opt = (name: string) => strFlag(flags, name)
   const mixPath = opt('mix')
+  // A take the music studio rendered, by its folder or its id: the sound
+  // with the take's own map and facts beside it.
+  const takeRef = opt('take')
+  const resolves = (opt('resolves') ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+  if (resolves.some((id) => !noteId(id)))
+    throw new UsageError(
+      '--resolves takes note ids, comma-separated, as vos music notes prints them.',
+    )
   const label = opt('label'),
     note = opt('note')
   const overrides = multi.override ?? []
@@ -46,8 +65,17 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
     throw new UsageError(
       'Labels can be up to 60 characters and notes up to 2000.',
     )
-  if (!mixPath && (flags['new-recording'] || flags.provenance))
-    throw new UsageError('--new-recording and --provenance require --mix.')
+  if (takeRef && (mixPath || flags.provenance))
+    throw new UsageError(
+      '--take names the whole recording. Omit --mix and --provenance.',
+    )
+  if (
+    (!mixPath && flags.provenance) ||
+    (!mixPath && !takeRef && flags['new-recording'])
+  )
+    throw new UsageError(
+      '--provenance requires --mix, and --new-recording a recording (--mix or --take).',
+    )
   if (
     overrides.length &&
     (!opt('base') ||
@@ -73,17 +101,22 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
       )
     if (ref && !/^v?[1-9]\d*$/.test(ref)) uuid(ref)
     const snapshot = await localSnapshot(dir, link, opt('title'), opt('desc'))
-    const mix = mixPath
-      ? await recording(resolve(mixPath), snapshot.source, opt('provenance'))
-      : undefined
+    const take = takeRef ? takeFolder(dir, takeRef) : undefined
+    const mix = take
+      ? await takeRecording(take, snapshot.source)
+      : mixPath
+        ? await recording(resolve(mixPath), snapshot.source, opt('provenance'))
+        : undefined
     if (mix) snapshot.render = mix.render
     const sourceSha256 = sha(snapshot.source)
     const inputs = [
       'piece.js',
       ...(snapshot.brief ? ['brief.json'] : []),
-      ...(mix
-        ? [mixPath!, opt('provenance') ?? mixPath + '.provenance.json']
-        : []),
+      ...(take
+        ? takeInputs(take, mix!.files[0].name)
+        : mix
+          ? [mixPath!, opt('provenance') ?? mixPath + '.provenance.json']
+          : []),
     ]
     if (flags['dry-run']) {
       r.done(
@@ -225,7 +258,9 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
           saved.pieceId +
           ' at ' +
           saved.versionId +
-          '. Recording unconfirmed. Retry with --mix on this linked directory, omitting --base and --new-recording. ' +
+          '. Recording unconfirmed. Retry with ' +
+          (take ? '--take' : '--mix') +
+          ' on this linked directory, omitting --base and --new-recording. ' +
           (e instanceof Error ? e.message : '')
         r.event({
           event: 'source_saved',
@@ -244,6 +279,26 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
     if (saved.unchanged && (label || note))
       r.warn('This save was unchanged. The existing label and note are intact.')
     const v = saved.head
+    // The owner's notes this version answers. Never a gate: a note that
+    // cannot be marked is said, and the save stands.
+    const resolved: string[] = []
+    for (const id of resolves) {
+      try {
+        await request(t, '/' + saved.pieceId + '/notes/' + id, {
+          method: 'PATCH',
+          body: { state: 'resolved', resolvedInVersionId: v.id },
+          client,
+        })
+        resolved.push(id)
+      } catch (e) {
+        r.warn(
+          'Saved, but note ' +
+            id +
+            ' was not marked resolved. ' +
+            (e instanceof Error ? e.message : ''),
+        )
+      }
+    }
     r.done(
       {
         pieceId: saved.pieceId,
@@ -255,6 +310,7 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
         client: v.client,
         origin: v.origin,
         accountId: t.accountId,
+        ...(resolves.length ? { resolved } : {}),
       },
       (saved.unchanged ? 'Unchanged' : 'Saved') +
         ' ' +
@@ -265,7 +321,13 @@ export async function pushMusic(args: ParsedArgs, r: Reporter) {
         '\n  Piece ' +
         saved.pieceId +
         '\n  Version ' +
-        v.id,
+        v.id +
+        (resolved.length
+          ? '\n  Resolved ' +
+            resolved.length +
+            ' note' +
+            (resolved.length === 1 ? '' : 's')
+          : ''),
     )
   }
   if (flags['dry-run']) return run()

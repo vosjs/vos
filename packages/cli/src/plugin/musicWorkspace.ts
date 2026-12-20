@@ -20,6 +20,7 @@ import {
   readLink,
   writeLink,
 } from './musicFiles'
+import { musicNote, musicNotes } from './musicNotes'
 import { pushMusic } from './musicPush'
 import { download } from './musicRecording'
 import { createReporter, EXIT_OK } from './output'
@@ -27,6 +28,7 @@ import { inertLine } from './inert'
 import type { ParsedArgs } from './args'
 import type { Reporter } from './output'
 import type { Snapshot, Target, Version } from './musicApi'
+import type { WaitDeps } from './musicNotes'
 
 const options: Record<string, string[]> = {
   ls: ['mine', 'limit', 'cursor'],
@@ -40,12 +42,16 @@ const options: Record<string, string[]> = {
     'override',
     'mix',
     'provenance',
+    'take',
+    'resolves',
     'new-recording',
     'dry-run',
   ],
   pull: ['out', 'version', 'media'],
   versions: ['before', 'limit', 'all'],
   diff: ['base', 'to', 'local'],
+  notes: ['wait', 'quiet', 'timeout', 'state'],
+  note: ['piece'],
 }
 const common = ['origin', 'api', 'account', 'key', 'json']
 const booleans = new Set([
@@ -56,8 +62,22 @@ const booleans = new Set([
   'all',
   'local',
   'new-recording',
+  'wait',
 ])
-export const privateMusicVerbs = ['push', 'pull', 'versions', 'diff']
+export const privateMusicVerbs = [
+  'push',
+  'pull',
+  'versions',
+  'diff',
+  'notes',
+  'note',
+]
+/** How many words each verb takes after `vos music`, itself included. */
+const words: Record<string, [least: number, most: number]> = {
+  ls: [1, 1],
+  notes: [1, 2],
+  note: [4, Infinity],
+}
 
 function parse(argv: string[]) {
   const verb = argv[0]
@@ -80,7 +100,8 @@ function parse(argv: string[]) {
     seen.add(name)
   }
   const args = parseArgs(argv, booleans, new Set(['override']))
-  if (args.positionals.length !== (verb === 'ls' ? 1 : 2))
+  const [least, most] = words[verb] ?? [2, 2]
+  if (args.positionals.length < least || args.positionals.length > most)
     throw new UsageError('Run vos music ' + verb + ' --help for usage.')
   for (const [k, val] of Object.entries(args.flags)) {
     if (
@@ -374,7 +395,7 @@ async function diff(args: ParsedArgs, r: Reporter) {
   )
 }
 
-export async function workspaceMusic(argv: string[]) {
+export async function workspaceMusic(argv: string[], deps: WaitDeps = {}) {
   const r = createReporter(
     argv
       .slice(0, argv.indexOf('--') < 0 ? argv.length : argv.indexOf('--'))
@@ -397,6 +418,12 @@ export async function workspaceMusic(argv: string[]) {
         break
       case 'diff':
         await diff(args, r)
+        break
+      case 'notes':
+        await musicNotes(args, r, deps)
+        break
+      case 'note':
+        await musicNote(args, r)
         break
     }
     return EXIT_OK
