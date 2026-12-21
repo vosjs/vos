@@ -28,20 +28,28 @@ describe('the switches every launched browser carries', () => {
     expect(BROWSER_SWITCHES).toContain('--disable-updater-scheduler')
   })
 
-  it('puts them before the caller’s own switches, on system Chrome', async () => {
+  it('puts them before the caller’s own switches, on Playwright’s full Chromium', async () => {
     launch.mockResolvedValue({})
     await launchBrowser(['--use-fake-ui-for-media-stream'])
     expect(launch).toHaveBeenCalledTimes(1)
     expect(launch.mock.calls[0][0]).toMatchObject({
-      channel: 'chrome',
+      channel: 'chromium',
       args: [...BROWSER_SWITCHES, '--use-fake-ui-for-media-stream'],
     })
   })
 
-  it('keeps them on the bundled fallback and on VOS_BROWSER_PATH', async () => {
-    launch.mockRejectedValueOnce(new Error('no chrome')).mockResolvedValue({})
+  it('keeps them on every fallback and on VOS_BROWSER_PATH', async () => {
+    launch
+      .mockRejectedValueOnce(new Error('no chromium'))
+      .mockRejectedValueOnce(new Error('no chrome'))
+      .mockResolvedValue({})
     await launchBrowser()
-    expect(launch.mock.calls[1][0]).toEqual({ args: [...BROWSER_SWITCHES] })
+    expect(launch.mock.calls.map((c) => c[0])).toEqual([
+      { args: [...BROWSER_SWITCHES], channel: 'chromium' },
+      { args: [...BROWSER_SWITCHES], channel: 'chrome' },
+      // the headless shell, which may have no GPU: only when nothing else is
+      { args: [...BROWSER_SWITCHES] },
+    ])
 
     launch.mockReset().mockResolvedValue({})
     process.env.VOS_BROWSER_PATH = '/opt/chrome'
@@ -53,7 +61,15 @@ describe('the switches every launched browser carries', () => {
     })
   })
 
-  it('rides a session profile too', async () => {
+  it('says what to install when there is no browser at all', async () => {
+    launch.mockRejectedValue(new Error('not found\nand more'))
+    await expect(launchBrowser()).rejects.toThrow(
+      /\(not found\)[\s\S]*npx playwright install chromium/,
+    )
+    expect(launch).toHaveBeenCalledTimes(3)
+  })
+
+  it('rides a session profile too, which only the system Chrome can read', async () => {
     launchPersistentContext.mockResolvedValue({ close: async () => {} })
     await withProfile('/tmp/profile', async () => 'done')
     expect(launchPersistentContext.mock.calls[0][1]).toMatchObject({

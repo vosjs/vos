@@ -149,13 +149,20 @@ describe('probeBrowser resolves in the recorder’s order', () => {
     expect(gone.kind).toBe('none')
     expect(gone.line).toContain('/nope')
   })
-  it('then the system Chrome, then the bundled Chromium, then none', () => {
-    expect(probeBrowser(base).kind).toBe('chrome')
-    const chromium = probeBrowser({
-      ...base,
-      exists: () => false,
-      bundled: () => '/pw/chromium',
-    })
+  it('then the bundled Chromium, then the system Chrome, then none', () => {
+    const onlyChrome = probeBrowser(base)
+    expect(onlyChrome.kind).toBe('chrome')
+    // a Mac can send the person's links to it, so the line says the way out
+    expect(onlyChrome.line).toContain('npx playwright install chromium')
+    expect(
+      probeBrowser({
+        ...base,
+        platform: 'linux',
+        exists: (p) => p === '/usr/bin/google-chrome',
+      }).line,
+    ).toBe('Chrome (system)')
+    // both installed: the person's own Chrome is left alone
+    const chromium = probeBrowser({ ...base, bundled: () => '/pw/chromium' })
     expect(chromium).toMatchObject({ kind: 'chromium', path: '/pw/chromium' })
     const none = probeBrowser({ ...base, exists: () => false })
     expect(none.kind).toBe('none')

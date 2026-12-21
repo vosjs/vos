@@ -876,6 +876,12 @@ async function recordTakeSteps(
   t0 = Date.now()
   takeClock = new TakeClock(t0)
   if (!dry) await cdp.send('Page.startScreencast', screencast)
+  // Bounded like a call into the page: some Chromium builds (149 is one)
+  // never answer this while the page is blocked, and the take would wait on it
+  // for good.
+  const stopCamera = async () => {
+    await pageBound.race(cdp.send('Page.stopScreencast').catch(() => {}))
+  }
 
   const events: CursorEvent[] = []
   const history = new ReachHistory()
@@ -908,7 +914,7 @@ async function recordTakeSteps(
   ): Promise<{ out: T; at: number; ms: number }> => {
     // In a rehearsal the clock pauses too, so `at` and `ms` read the same.
     const at = takeClock.pause(Date.now())
-    if (!dry) await cdp.send('Page.stopScreencast').catch(() => {})
+    if (!dry) await stopCamera()
     const out = await fn()
     const ms = takeClock.resume(Date.now())
     if (!dry) await cdp.send('Page.startScreencast', screencast).catch(() => {})
@@ -1244,7 +1250,7 @@ async function recordTakeSteps(
   // From the first step on, a take that throws still runs its teardown,
   // with the camera stopped first so none of it is captured.
   late.teardown = async () => {
-    if (!dry) await cdp.send('Page.stopScreencast').catch(() => {})
+    if (!dry) await stopCamera()
     pageBound.end()
     // No result carries it on this path, so the log says how it went.
     const report = await runTeardown()
@@ -2232,7 +2238,7 @@ async function recordTakeSteps(
   const endWall = Date.now()
   const durationMs = capped ? Math.min(now(), maxSeconds * 1000) : now()
   const heard = soundLog.heard(takeClock, endWall, durationMs)
-  await cdp.send('Page.stopScreencast').catch(() => {})
+  await stopCamera()
   // Off camera now: the fetch takes what it takes.
   const media = await keepPageSound(
     heard,

@@ -42,6 +42,13 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
+      # The browser the CLI prefers, so the tests drive the build people get
+      # and not the runner's own Chrome, which is another version.
+      - run: pnpm --filter @vosjs/cli exec playwright install chromium
+        if: >-
+          ${{ !(github.event_name == 'pull_request'
+                && github.head_ref == 'changeset-release/main'
+                && github.event.pull_request.head.repo.full_name == github.repository) }}
       # The tests are four of this job's six minutes, most of it the recorder
       # driving a real browser. They do not run on the Version Packages pull
       # request: it changes versions, changelogs and the changeset files, and
