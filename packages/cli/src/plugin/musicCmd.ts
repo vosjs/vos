@@ -10,7 +10,7 @@
  *   vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm 96-128]
  *                [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice]
  *                [--cc-by] [--out <dir>] [--dry-run] [--json]
- *   vos music render|check|tempo|cards|reference|sounds|… : the engine's own
+ *   vos music render|check|tempo|sounds|… : the engine's own
  *                commands (`@vosjs/music`), hosted here under this name
  *
  * `make` writes the BRIEF a piece is composed from: the film's length, its
@@ -67,12 +67,12 @@ const BOOLEAN_FLAGS = new Set([
 ])
 const MULTI_FLAGS = new Set(['like'])
 
-const USAGE =
+export const USAGE =
   'vos music ls --mine | push <dir> | pull <id> | versions <id> | diff <id|dir> | notes [<dir|id>] | note reply <note-id> "<words>" (vos music --help for options)\n' +
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
   'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]\n' +
   'vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]\n' +
-  "vos music render|check|tempo|cards|reference|sounds|notes-check|arrangement-check|clarity-check …  (the music engine's commands; vos music <command> --help)"
+  "vos music render|check|tempo|sounds|notes-check|arrangement-check|clarity-check …  (the music engine's commands; vos music <command> --help)"
 
 /** The verbs that are this file's own; any other is the engine's, if it has one by that name. */
 const localVerbs = ['ls', 'pick', 'make']
