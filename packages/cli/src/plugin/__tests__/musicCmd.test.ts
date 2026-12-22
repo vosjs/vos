@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { COMMANDS } from '@vosjs/music/cli'
 import {
+  USAGE,
   bpmRange,
   filterTracks,
   pickWords,
@@ -158,5 +160,12 @@ describe('vos music pick', () => {
     )
     expect(words).toMatch(/No bed in the library fits/)
     expect(words).toMatch(/vos-score/)
+  })
+})
+
+describe("the music engine's commands", () => {
+  it('the usage names every command the engine has, and none it does not', () => {
+    const listed = /vos music (render\S*) …/.exec(USAGE)![1].split('|')
+    expect(listed.sort()).toEqual(COMMANDS.map((c) => c.name).sort())
   })
 })
