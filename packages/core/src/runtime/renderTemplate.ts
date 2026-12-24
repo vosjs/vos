@@ -49,6 +49,12 @@ export interface RenderTemplateOptions {
     fps: number
     /** Seek time for thumbnail capture (default 0.5s) */
     thumbnailTime?: number
+    /**
+     * How the captured frame is encoded (capture-thumbnail mode). `'webp'`
+     * (the default) is a small lossy file, what a poster wants; `'png'` is
+     * the canvas's pixels exactly, for a frame that is the work itself.
+     */
+    thumbnailFormat?: 'webp' | 'png'
     /** Output format for capture-video mode (default 'webm') */
     format?: 'webm' | 'mp4'
     /**
@@ -179,7 +185,8 @@ export interface RenderTemplateOptions {
  *
  * - `playback`: Browser iframe player. Code loaded via blob URL.
  * - `capture-video`: Server-side deterministic video capture via mediabunny (WebCodecs).
- * - `capture-thumbnail`: Server-side single-frame capture to WebP.
+ * - `capture-thumbnail`: Server-side single-frame capture to WebP, or to PNG
+ *   when `capture.thumbnailFormat` asks for the pixels exactly.
  */
 export function generateRenderTemplate(
   animationCode: string,
@@ -1310,7 +1317,7 @@ ${audioFeed}
 }
 
 // ---------------------------------------------------------------------------
-// Mode: capture-thumbnail (single frame to WebP)
+// Mode: capture-thumbnail (single frame to WebP or PNG)
 // ---------------------------------------------------------------------------
 
 function generateCaptureThumbnailBody(
@@ -1320,6 +1327,11 @@ function generateCaptureThumbnailBody(
 ): string {
   const { width, height } = capture
   const thumbnailTime = capture.thumbnailTime ?? 0.5
+  // PNG takes no quality: it is the drawing buffer as painted.
+  const encodeCall =
+    capture.thumbnailFormat === 'png'
+      ? "canvas.toDataURL('image/png')"
+      : "canvas.toDataURL('image/webp', 0.85)"
   const dataJson = capture.data ? JSON.stringify(capture.data) : 'null'
   const stackJson = capture.stack ? JSON.stringify(capture.stack) : 'null'
   const assetsJson = capture.assets ? JSON.stringify(capture.assets) : 'null'
@@ -1411,8 +1423,8 @@ ${elementsBlock}
             const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
             if (gl) gl.finish();
 
-            // Capture as WebP
-            const dataUrl = canvas.toDataURL('image/webp', 0.85);
+            // Capture the frame
+            const dataUrl = ${encodeCall};
 
             // Cleanup
             if (cleanup) cleanup();

@@ -72,21 +72,23 @@ undo: npx vos setup --remove
 ## Engine verbs
 
 ```bash
-vos render  <config.json|url|take> [out]   # config → video; the name picks mp4/webm; a program document's sound is mixed in
-vos still   <config.json|url> [out.webp]   # config → frames: --times 0,1.5,50% in one browser; .png/.jpg re-encoded
+vos render  <config.json|url|take> [out]   # config → video; the name picks mp4/webm; a program document's sound is mixed in; a .png/.jpg/.webp name writes an image
+vos still   <config.json|url> [out.webp]   # config → frames: --times 0,1.5,50% in one browser; a .png is the frame's pixels exactly
 vos info    <config.json|url|take>         # inspect a config; a take: its steps and its cut in output seconds
 vos check   <config.json|url>              # migrate → schema → syntax → compile → determinism, dialect and declared-file lints, all local
 vos preview <config.json|url> [--port N]   # serve a local playback page
 vos versions                               # installed @vosjs/* versions
 ```
 
-| Verb     | Flags and defaults                                                                                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `render` | `--width` `--height` (the program's `size`, else 1920x1080) `--fps 30` `--duration <config.duration>` `--format webm\|mp4` (webm); `out` defaults to `<name>.<format>` |
-| `still`  | `--time 0` `--width` `--height` (the program's `size`, else 1280x720); the output is always WebP (a `.png` name is refused)                                            |
-| `check`  | Exits 1 on any error. Runs the same compiler a hosted push runs, so a clean check is a config that compiles anywhere                                                   |
+| Verb     | Flags and defaults                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `render` | `--width` `--height` (the program's `size`, else 1920x1080) `--fps 30` `--duration <config.duration>` `--format webm\|mp4` (webm) `--timeout <s>`; `out` defaults to `<name>.<format>`; an image name writes an image: the frame at `--time` (0) |
+| `still`  | `--time 0` or `--times` `--width` `--height` (the program's `size`, else 1280x720) `--timeout <s>` (120); the name picks the encoding: `.webp` (the default) and `.jpg` are lossy, `.png` is lossless                                            |
+| `check`  | Exits 1 on any error. Runs the same compiler a hosted push runs, so a clean check is a config that compiles anywhere                                                                                                                             |
 
 A program that declares `size: { width, height }` renders at that size with no flags, at any shape (1080x1920, 1080x1350, 2560x1080). One of `--width`/`--height` keeps its aspect and derives the other edge, rounded even; both set the frame outright, with a note when that changes the declared aspect (a program lays itself out in the frame it gets, so that is a different picture, not a scaled one). `vos info` prints the size and `vos preview` letterboxes to it.
+
+**A program can be an image.** Nothing says a program has to move: one written to be looked at as a single frame (a poster, an illustration, a shader that paints one image) is rendered with the same verbs. `vos render poster.json poster.png` writes that frame, as `vos render film.json film.mp4` writes a video: the output's name decides, and a `--format` that contradicts an image name is refused. `vos still` is the same capture aimed at a moment of something that moves (`--time`, `--times`), at a still's smaller default size. A `.png` holds the canvas's pixels exactly; `.webp` and `.jpg` are lossy, and a `.jpg` is laid on white, since it has no alpha. A frame that takes long to draw (a heavy shader, an image traced before its first paint) gets one allowance for the whole page, 120 s unless `--timeout <seconds>` says otherwise; `vos render` takes the flag for a video too, in place of the allowance it works out from the frame count.
 
 Configs can be local files or URLs; a platform `{ "config": … }` envelope is unwrapped. Rendering compiles the config with `@vosjs/core`, wraps it in the engine's capture template, and encodes frame by frame (WebCodecs) in headless Chromium. Same input, same video: locally, in CI, or on a server. Every engine verb takes a directory too: a take (its `doc.json` is a recording document) renders through the take pipeline, and a program directory (`config.json`, composed with the program document beside it when there is one) renders as what the studio plays. A deterministic sniff of the document, never a flag.
 

@@ -35,7 +35,40 @@ export function videoFormat(
   return fromName ?? 'webm'
 }
 
-/** The still's encoding, from its name. The engine captures WebP. */
+/**
+ * What `vos render` writes, from the output's name: a video, or an image
+ * when the name is an image's. A name decides here as it does between the
+ * two containers, so a file named `.png` never holds a video.
+ */
+export function renderOutput(
+  flag: string | undefined,
+  out: string | undefined,
+): 'video' | 'image' {
+  const named = extOf(out)
+  if (!['png', 'jpg', 'jpeg', 'webp'].includes(named)) return 'video'
+  if (flag !== undefined)
+    throw new UsageError(
+      `--format ${flag} contradicts the output name ${out}: a .${named} name writes an image; name a video .mp4 or .webm`,
+    )
+  return 'image'
+}
+
+/** `--timeout <seconds>` as milliseconds; absent, the verb's own allowance. */
+export function timeoutFlag(raw: unknown): number | undefined {
+  if (raw === undefined) return undefined
+  // A bare `--timeout` parses as `true`, which is not a time.
+  const seconds = typeof raw === 'boolean' ? NaN : Number(raw)
+  if (!Number.isFinite(seconds) || seconds <= 0)
+    throw new UsageError(
+      `--timeout expects seconds above 0, got "${String(raw)}"`,
+    )
+  return Math.round(seconds * 1000)
+}
+
+/**
+ * The still's encoding, from its name. A `.png` is the frame's pixels
+ * exactly; `.webp` and `.jpg` are lossy.
+ */
 export function stillFormat(out: string): StillFormat {
   const ext = extOf(out)
   if (ext === 'png') return 'png'

@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, numFlag, UsageError } from './args'
-import { helpFlagsFor, unusedFlagsMessage } from './flagUse'
+import { helpFlagsFor, helpLinesFor, unusedFlagsMessage } from './flagUse'
 import {
   createReporter,
   EXIT_ERROR,
@@ -30,7 +30,7 @@ import {
 } from './render'
 import { runCheck } from './check'
 import { outputSizeFor, RENDER_FALLBACK, STILL_FALLBACK } from './outputSize'
-import { aspectLabel, programSize } from '@vosjs/core'
+import { aspectLabel, programSize, type ProgramSize } from '@vosjs/core'
 import { programAudio } from './programAudio'
 import {
   ASSET_ROUTE,
@@ -42,9 +42,11 @@ import type { ProgramAssets } from './programAssets'
 import {
   applyDataSets,
   parseTimes,
+  renderOutput,
   setFlags,
   stillFormat,
   stillOutFor,
+  timeoutFlag,
   videoFormat,
 } from './outputs'
 import {
@@ -59,13 +61,18 @@ const BOOLEAN_FLAGS = new Set(['json', 'help', 'version'])
 const HELP_ENGINE = `vos — command line for the vos programmatic video engine (https://vos.so/engine)
 
 Engine verbs (local, no account, no network beyond the render page's CDN deps)
-  vos render <config.json|url|take> [out.mp4|out.webm] [--width] [--height] [--fps 30]
-                               [--duration <s>] [--format webm|mp4] [--set data.<key>=<value>]... [--json]
-             the output's name picks the container; a program document's sound is mixed in
+  vos render <config.json|url|take> [out.mp4|out.webm|out.png] [--width] [--height] [--fps 30]
+                               [--duration <s>] [--format webm|mp4] [--timeout <s>]
+                               [--set data.<key>=<value>]... [--json]
+             the output's name picks what is written: .mp4 or .webm a video, with a program
+             document's sound mixed in; .png, .jpg or .webp an image, the frame at --time (0),
+             for a program written to be one
              size: the program's own "size" (else 1920x1080; a still, 1280x720); one of
              --width/--height keeps the program's aspect, both set the frame
   vos still  <config.json|url> [out.webp|out.png|out.jpg] [--time 0 | --times 0,1.5,50%]
-                               [--width] [--height] [--set data.<key>=<value>]... [--json]
+                               [--width] [--height] [--timeout <s>] [--set data.<key>=<value>]... [--json]
+             one moment of a program as an image: .png is the frame's pixels exactly,
+             .webp and .jpg are smaller and lossy; --timeout gives a slow frame longer than 120 s
   vos info   <config.json|url|take> [--json]
              a take: its steps per media in source seconds, and every segment, span,
              layer and sound in output seconds after trims and speed
@@ -143,11 +150,14 @@ async function cmdRender(argv: string[]): Promise<number> {
   if (!source) throw new UsageError('vos render <config.json|url|take> [out]')
   if (flags.bitrate !== undefined)
     throw new UsageError('--bitrate is available for recording takes only')
+  // An image's name writes an image: the frame `vos still` writes, at the
+  // size a video of this program would have.
+  const formatFlag =
+    flags.format === undefined ? undefined : String(flags.format)
+  if (renderOutput(formatFlag, positionals[1]) === 'image')
+    return cmdStill(argv, RENDER_FALLBACK)
   const r = createReporter(flags.json === true)
-  const format = videoFormat(
-    flags.format === undefined ? undefined : String(flags.format),
-    positionals[1],
-  )
+  const format = videoFormat(formatFlag, positionals[1])
 
   const loaded = await loadVosConfig(source)
   for (const w of loaded.warnings) r.log(`note: ${w}`)
@@ -161,6 +171,7 @@ async function cmdRender(argv: string[]): Promise<number> {
   if (size.note) r.log(`note: ${size.note}`)
   const { width, height } = size
   const fps = numFlag(flags, 'fps', 30)
+  const timeoutMs = timeoutFlag(flags.timeout)
   const out = positionals[1] ?? outName(source, format)
 
   // A program document's sound rides its studio entry; mix it like a take's.
@@ -194,6 +205,7 @@ async function cmdRender(argv: string[]): Promise<number> {
       fps,
       duration,
       format,
+      timeoutMs,
       audioProducerCode: audio?.producerCode,
       onPhase: (phase) => {
         r.log(`${phase}…`)
@@ -227,7 +239,11 @@ async function cmdRender(argv: string[]): Promise<number> {
   }
 }
 
-async function cmdStill(argv: string[]): Promise<number> {
+async function cmdStill(
+  argv: string[],
+  /** The frame when the program declares no size and no flag sets one. */
+  fallback: ProgramSize = STILL_FALLBACK,
+): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
   const source = positionals[0]
   if (!source)
@@ -243,7 +259,7 @@ async function cmdStill(argv: string[]): Promise<number> {
     loaded.config as Record<string, unknown>,
     setFlags(argv),
   )
-  const size = outputSizeFor(config, flags, STILL_FALLBACK)
+  const size = outputSizeFor(config, flags, fallback)
   if (size.note) r.log(`note: ${size.note}`)
   const { width, height } = size
   const out = positionals[1] ?? outName(source, 'webp')
@@ -256,6 +272,11 @@ async function cmdStill(argv: string[]): Promise<number> {
       ? parseTimes(timesRaw, configDuration(config) ?? 5)
       : [numFlag(flags, 'time', 0)]
   const many = times.length > 1
+  const timeoutMs = timeoutFlag(flags.timeout)
+  // A .webp is the engine's own small capture. Every other name starts from
+  // the canvas's pixels exactly, so a .png is lossless and a .jpg is encoded
+  // once, never a second time over a WebP.
+  const lossless = encoding !== 'webp'
   const assets = await assetsFor(source, config, (line) => r.log(line))
   await prepareOutput(out)
 
@@ -276,21 +297,23 @@ async function cmdStill(argv: string[]): Promise<number> {
         width,
         height,
         time,
+        lossless,
+        timeoutMs,
         onPhase: (phase) => {
           r.event({ event: 'phase', phase, time })
         },
       })
-      // The engine captures WebP; a .png or .jpg name is re-encoded in the
-      // page, so the bytes always match the name.
+      // The capture is already what a .webp or a .png holds; a .jpg is
+      // encoded from the PNG in the page, so the bytes always match the name.
       const bytes =
-        encoding === 'webp'
-          ? result.bytes
-          : await reencodeStill(browser, result.bytes, encoding)
+        encoding === 'jpeg'
+          ? await reencodeStill(browser, result.bytes, 'jpeg', result.mimeType)
+          : result.bytes
       await writeOutput(target, bytes)
       // A still is checked before anyone looks at it: a fully transparent
       // or flat frame is written, and said, never passed off as a picture.
       const warnings = stillWarnings(
-        await inspectStill(browser, result.bytes),
+        await inspectStill(browser, result.bytes, result.mimeType),
         result.pageErrors,
         result.engineNotes,
       )
@@ -628,9 +651,7 @@ async function main(): Promise<number> {
   // An engine verb asked for its flags: the engine's usage lines, plus the
   // take pipeline's where the verb is shared (render takes a config OR a take).
   if (rest.includes('--help') || rest.includes('-h')) {
-    const engine = HELP_ENGINE.split('\n').filter((l) =>
-      l.startsWith(`  vos ${cmd} `),
-    )
+    const engine = helpLinesFor(HELP_ENGINE, cmd)
     const { verbHelp } = await import('./plugin/run')
     const take = verbHelp(cmd)
     process.stdout.write(

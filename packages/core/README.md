@@ -42,11 +42,11 @@ const html = generateRenderTemplate(program, { mode: 'playback' })
 
 The template has three modes, and one template serves all three, so what you preview is what you export:
 
-| `mode`              | What the page does                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| `playback`          | Plays the program and speaks the bridge protocol over `postMessage` (play, pause, seek, edit) |
-| `capture-video`     | Renders frame by frame at a fixed fps and encodes with WebCodecs (`capture` option)           |
-| `capture-thumbnail` | Renders one frame at `capture.thumbnailTime` and hands back a WebP                            |
+| `mode`              | What the page does                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `playback`          | Plays the program and speaks the bridge protocol over `postMessage` (play, pause, seek, edit)                        |
+| `capture-video`     | Renders frame by frame at a fixed fps and encodes with WebCodecs (`capture` option)                                  |
+| `capture-thumbnail` | Renders one frame at `capture.thumbnailTime` and hands back a WebP (`thumbnailFormat: 'png'` for the pixels exactly) |
 
 Other `generateRenderTemplate` options: `elementsBundleCode` (the `@vosjs/elements` bundle, needed for `elements`), `editor` (enables hit-testing and drag-preview messages), `capture` (`width`, `height`, `duration`, `fps`, `format: 'webm' | 'mp4'`, `range`, `encoder`, `uploadUrl`, `data`), `threeVersion`, `gsapVersion`, `preloadModuleUrls`, `additionalImportmapEntries`, `tweenEngine`, `tweenBundleCode`. `transformModuleCode(code, 'server' | 'client')` rewrites a compiled module for a server render (import-map globals) or a client export (dependencies injected on `globalThis`).
 
