@@ -11,6 +11,10 @@ into Three.js + GSAP-dialect animations on the vos engine
 ([github.com/vosjs/vos](https://github.com/vosjs/vos), MIT). The preview is
 the render: a config produces the same frames on every machine.
 
+A program meant to be looked at as ONE frame (a poster, an illustration, a
+print) is the vos-image skill's: it has the painting methods and the
+look-and-revise loop an image needs.
+
 ## Workflow
 
 1. **Parse the prompt**: identify the animation concept, mood, colors, and
