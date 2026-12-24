@@ -36,21 +36,21 @@ export function videoFormat(
 }
 
 /**
- * What `vos render` writes, from the output's name: a video, or a picture
+ * What `vos render` writes, from the output's name: a video, or an image
  * when the name is an image's. A name decides here as it does between the
  * two containers, so a file named `.png` never holds a video.
  */
 export function renderOutput(
   flag: string | undefined,
   out: string | undefined,
-): 'video' | 'picture' {
+): 'video' | 'image' {
   const named = extOf(out)
   if (!['png', 'jpg', 'jpeg', 'webp'].includes(named)) return 'video'
   if (flag !== undefined)
     throw new UsageError(
-      `--format ${flag} contradicts the output name ${out}: a .${named} name writes a picture; name a video .mp4 or .webm`,
+      `--format ${flag} contradicts the output name ${out}: a .${named} name writes an image; name a video .mp4 or .webm`,
     )
-  return 'picture'
+  return 'image'
 }
 
 /** `--timeout <seconds>` as milliseconds; absent, the verb's own allowance. */

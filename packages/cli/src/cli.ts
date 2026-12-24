@@ -65,7 +65,7 @@ Engine verbs (local, no account, no network beyond the render page's CDN deps)
                                [--duration <s>] [--format webm|mp4] [--timeout <s>]
                                [--set data.<key>=<value>]... [--json]
              the output's name picks what is written: .mp4 or .webm a video, with a program
-             document's sound mixed in; .png, .jpg or .webp a picture, the frame at --time (0),
+             document's sound mixed in; .png, .jpg or .webp an image, the frame at --time (0),
              for a program written to be one
              size: the program's own "size" (else 1920x1080; a still, 1280x720); one of
              --width/--height keeps the program's aspect, both set the frame
@@ -150,11 +150,11 @@ async function cmdRender(argv: string[]): Promise<number> {
   if (!source) throw new UsageError('vos render <config.json|url|take> [out]')
   if (flags.bitrate !== undefined)
     throw new UsageError('--bitrate is available for recording takes only')
-  // A picture's name writes a picture: the frame `vos still` writes, at the
+  // An image's name writes an image: the frame `vos still` writes, at the
   // size a video of this program would have.
   const formatFlag =
     flags.format === undefined ? undefined : String(flags.format)
-  if (renderOutput(formatFlag, positionals[1]) === 'picture')
+  if (renderOutput(formatFlag, positionals[1]) === 'image')
     return cmdStill(argv, RENDER_FALLBACK)
   const r = createReporter(flags.json === true)
   const format = videoFormat(formatFlag, positionals[1])

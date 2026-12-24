@@ -202,7 +202,7 @@ async function runCapturePage(
       })
     }
     // One allowance for the whole page. A program that draws its frame as
-    // it loads (a heavy shader, a picture traced before the first paint)
+    // it loads (a heavy shader, an image traced before the first paint)
     // spends that time inside the navigation, so the navigation is given
     // the allowance instead of the browser's own 30 s.
     const start = Date.now()
@@ -369,7 +369,7 @@ export async function inspectStill(
  * Re-encode a captured still in a browser page, so a still named `.jpg`
  * holds JPEG bytes (on white: a JPEG has no alpha). The canvas is the
  * encoder; nothing else is installed for it. Hand it a PNG capture, so the
- * picture is encoded once.
+ * frame is encoded once.
  */
 export async function reencodeStill(
   browser: Browser,

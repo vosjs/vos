@@ -28,11 +28,11 @@ describe('videoFormat', () => {
 })
 
 describe('renderOutput', () => {
-  it('writes a picture under an image name and a video under any other', () => {
-    expect(renderOutput(undefined, 'poster.png')).toBe('picture')
-    expect(renderOutput(undefined, 'poster.JPG')).toBe('picture')
-    expect(renderOutput(undefined, 'poster.jpeg')).toBe('picture')
-    expect(renderOutput(undefined, 'poster.webp')).toBe('picture')
+  it('writes an image under an image name and a video under any other', () => {
+    expect(renderOutput(undefined, 'poster.png')).toBe('image')
+    expect(renderOutput(undefined, 'poster.JPG')).toBe('image')
+    expect(renderOutput(undefined, 'poster.jpeg')).toBe('image')
+    expect(renderOutput(undefined, 'poster.webp')).toBe('image')
     expect(renderOutput(undefined, 'film.mp4')).toBe('video')
     expect(renderOutput(undefined, 'film')).toBe('video')
     expect(renderOutput(undefined, undefined)).toBe('video')
@@ -41,7 +41,7 @@ describe('renderOutput', () => {
 
   it('refuses a video format under an image name, never a video in a .png', () => {
     expect(() => renderOutput('mp4', 'poster.png')).toThrow(UsageError)
-    expect(() => renderOutput('webm', 'poster.png')).toThrow(/writes a picture/)
+    expect(() => renderOutput('webm', 'poster.png')).toThrow(/writes an image/)
   })
 })
 
