@@ -33,6 +33,28 @@ describe('generateRenderTemplate', () => {
     })
   })
 
+  describe('capture-thumbnail encoding', () => {
+    const capture = { width: 800, height: 600, duration: 5, fps: 30 }
+
+    it('hands back a WebP unless asked otherwise', () => {
+      const html = generateRenderTemplate(sampleCode, {
+        mode: 'capture-thumbnail',
+        capture,
+      })
+      expect(html).toContain("canvas.toDataURL('image/webp', 0.85)")
+      expect(html).not.toContain("canvas.toDataURL('image/png')")
+    })
+
+    it('hands back the pixels exactly as a PNG when asked', () => {
+      const html = generateRenderTemplate(sampleCode, {
+        mode: 'capture-thumbnail',
+        capture: { ...capture, thumbnailFormat: 'png' },
+      })
+      expect(html).toContain("canvas.toDataURL('image/png')")
+      expect(html).not.toContain('image/webp')
+    })
+  })
+
   describe('importmap', () => {
     it('includes three and gsap in importmap with esm.sh CDN', () => {
       const html = generateRenderTemplate(sampleCode, { mode: 'playback' })

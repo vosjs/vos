@@ -3,6 +3,7 @@ import { parseArgs as parseEngineArgs } from '../args'
 import { hasFlag, parseArgs, strFlag } from '../plugin/args'
 import {
   helpFlagsFor,
+  helpLinesFor,
   nearestFlag,
   resetFlagUse,
   unusedFlags,
@@ -75,6 +76,15 @@ describe('what the message offers', () => {
     ])
     expect(helpFlagsFor(HELP, 'open')).toEqual(['studio'])
     expect(helpFlagsFor(HELP, 'nope')).toEqual([])
+  })
+
+  it('hands a verb its whole help, continuation lines included', () => {
+    const lines = helpLinesFor(HELP, 'frames')
+    expect(lines[0]).toMatch(/^ {2}vos frames /)
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.join('\n')).toContain('--out')
+    expect(helpLinesFor(HELP, 'open')).toHaveLength(1)
+    expect(helpLinesFor(HELP, 'nope')).toEqual([])
   })
 
   it('names the near flag for a slip and nothing for a stranger', () => {

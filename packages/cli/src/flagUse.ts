@@ -62,6 +62,22 @@ export function resetFlagUse(): void {
 }
 
 /**
+ * A verb's own lines in a help text: its `vos <verb>` line plus the indented
+ * lines that continue it.
+ */
+export function helpLinesFor(help: string, verb: string): string[] {
+  const out: string[] = []
+  let inVerb = false
+  for (const line of help.split('\n')) {
+    const head = /^\s{2}vos\s+(\S+)/.exec(line)
+    if (head) inVerb = head[1] === verb
+    else if (!/^\s{3,}\S/.test(line)) inVerb = false
+    if (inVerb) out.push(line)
+  }
+  return out
+}
+
+/**
  * The `--flags` a verb documents: its `vos <verb>` line in a help text plus
  * the indented lines that continue it.
  */

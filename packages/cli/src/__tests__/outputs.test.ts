@@ -3,9 +3,11 @@ import { UsageError } from '../args'
 import {
   applyDataSets,
   parseTimes,
+  renderOutput,
   setFlags,
   stillFormat,
   stillOutFor,
+  timeoutFlag,
   videoFormat,
 } from '../outputs'
 
@@ -22,6 +24,39 @@ describe('videoFormat', () => {
     expect(videoFormat('mp4', 'out.mp4')).toBe('mp4')
     expect(videoFormat('mp4', 'out')).toBe('mp4')
     expect(() => videoFormat('gif', 'out.gif')).toThrow(/webm or mp4/)
+  })
+})
+
+describe('renderOutput', () => {
+  it('writes a picture under an image name and a video under any other', () => {
+    expect(renderOutput(undefined, 'poster.png')).toBe('picture')
+    expect(renderOutput(undefined, 'poster.JPG')).toBe('picture')
+    expect(renderOutput(undefined, 'poster.jpeg')).toBe('picture')
+    expect(renderOutput(undefined, 'poster.webp')).toBe('picture')
+    expect(renderOutput(undefined, 'film.mp4')).toBe('video')
+    expect(renderOutput(undefined, 'film')).toBe('video')
+    expect(renderOutput(undefined, undefined)).toBe('video')
+    expect(renderOutput('mp4', 'film')).toBe('video')
+  })
+
+  it('refuses a video format under an image name, never a video in a .png', () => {
+    expect(() => renderOutput('mp4', 'poster.png')).toThrow(UsageError)
+    expect(() => renderOutput('webm', 'poster.png')).toThrow(/writes a picture/)
+  })
+})
+
+describe('timeoutFlag', () => {
+  it('reads seconds as milliseconds and leaves an absent flag to the verb', () => {
+    expect(timeoutFlag(undefined)).toBeUndefined()
+    expect(timeoutFlag('300')).toBe(300_000)
+    expect(timeoutFlag(1.5)).toBe(1500)
+  })
+
+  it('refuses what is not a time', () => {
+    expect(() => timeoutFlag('soon')).toThrow(UsageError)
+    expect(() => timeoutFlag('0')).toThrow(/above 0/)
+    expect(() => timeoutFlag('-5')).toThrow(UsageError)
+    expect(() => timeoutFlag(true)).toThrow(UsageError)
   })
 })
 

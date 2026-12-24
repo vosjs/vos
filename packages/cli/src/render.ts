@@ -21,6 +21,27 @@ export interface RenderCommonOptions {
    * ones served from disk on the page's own origin.
    */
   assets?: ProgramAssets | null
+  /**
+   * How long the page may take, load included, before the render is given
+   * up. Absent, each verb has its own allowance (`renderTimeoutMs`,
+   * `STILL_TIMEOUT_MS`).
+   */
+  timeoutMs?: number
+}
+
+/** What a single frame is allowed when nobody says otherwise. */
+export const STILL_TIMEOUT_MS = 120_000
+
+/** A video's allowance grows with the frames it has to draw. */
+export function renderTimeoutMs(duration: number, fps: number): number {
+  return 90_000 + duration * fps * 400
+}
+
+/** The sentence a page that ran out of time earns (pure). */
+export function timedOutMessage(timeoutMs: number, errors: string[]): string {
+  return `render timed out after ${Math.round(timeoutMs / 1000)}s${
+    errors.length ? ` (page errors: ${errors.slice(0, 3).join(' | ')})` : ''
+  }; a program that needs longer takes --timeout <seconds>`
 }
 
 export interface RenderVideoOptions extends RenderCommonOptions {
@@ -35,6 +56,11 @@ export interface RenderVideoOptions extends RenderCommonOptions {
 export interface RenderStillOptions extends RenderCommonOptions {
   /** Seek time for the captured frame, seconds. */
   time: number
+  /**
+   * `true` captures the canvas as PNG, its pixels exactly; otherwise the
+   * engine's WebP, which is lossy.
+   */
+  lossless?: boolean
 }
 
 export interface RenderResult {
@@ -175,26 +201,32 @@ async function runCapturePage(
         return route.fulfill(answer)
       })
     }
-    await page.goto(`${RENDER_ORIGIN}/render`, {
-      waitUntil: 'domcontentloaded',
-    })
+    // One allowance for the whole page. A program that draws its frame as
+    // it loads (a heavy shader, a picture traced before the first paint)
+    // spends that time inside the navigation, so the navigation is given
+    // the allowance instead of the browser's own 30 s.
     const start = Date.now()
+    const timedOut = () => ({
+      success: false,
+      error: timedOutMessage(opts.timeoutMs, [...pageErrors, ...errors]),
+      pageErrors,
+      engineNotes,
+    })
+    try {
+      await page.goto(`${RENDER_ORIGIN}/render`, {
+        waitUntil: 'domcontentloaded',
+        timeout: opts.timeoutMs,
+      })
+    } catch (e) {
+      if (e instanceof Error && e.name === 'TimeoutError') return timedOut()
+      throw e
+    }
     for (;;) {
       const done = (await page.evaluate(
         'window.__renderComplete ?? null',
       )) as RenderComplete | null
       if (done) return { ...done, pageErrors, engineNotes }
-      if (Date.now() - start > opts.timeoutMs) {
-        const all = [...pageErrors, ...errors]
-        return {
-          success: false,
-          error: `render timed out after ${Math.round(opts.timeoutMs / 1000)}s${
-            all.length ? ` (page errors: ${all.slice(0, 3).join(' | ')})` : ''
-          }`,
-          pageErrors,
-          engineNotes,
-        }
-      }
+      if (Date.now() - start > opts.timeoutMs) return timedOut()
       await new Promise((r) => setTimeout(r, 400))
     }
   } finally {
@@ -243,7 +275,7 @@ export async function renderVideo(
   })
   opts.onPhase?.('render')
   // Generous ceiling: startup + CDN module fetch + ~4× realtime per frame batch.
-  const timeoutMs = 90_000 + opts.duration * opts.fps * 400
+  const timeoutMs = opts.timeoutMs ?? renderTimeoutMs(opts.duration, opts.fps)
   const done = await runCapturePage(browser, html, {
     width: opts.width,
     height: opts.height,
@@ -270,6 +302,7 @@ export async function renderStill(
       duration: Math.max(1, opts.time + 1),
       fps: 30,
       thumbnailTime: opts.time,
+      ...(opts.lossless ? { thumbnailFormat: 'png' as const } : {}),
       ...captureAssets(opts.assets),
     },
     elementsBundleCode,
@@ -280,7 +313,7 @@ export async function renderStill(
   const done = await runCapturePage(browser, html, {
     width: opts.width,
     height: opts.height,
-    timeoutMs: 120_000,
+    timeoutMs: opts.timeoutMs ?? STILL_TIMEOUT_MS,
     files: opts.assets?.files,
   })
   if (!done.success || !done.data)
@@ -295,11 +328,12 @@ export async function renderStill(
  */
 export async function inspectStill(
   browser: Browser,
-  webp: Uint8Array,
+  image: Uint8Array,
+  mimeType = 'image/webp',
 ): Promise<StillPicture> {
   const page = await browser.newPage()
   try {
-    const src = `data:image/webp;base64,${Buffer.from(webp).toString('base64')}`
+    const src = `data:${mimeType};base64,${Buffer.from(image).toString('base64')}`
     return (await page.evaluate(
       `(async () => {
         const img = new Image()
@@ -332,18 +366,20 @@ export async function inspectStill(
 }
 
 /**
- * Re-encode a captured WebP still as PNG or JPEG in a browser page, so a
- * still named `.png` holds PNG bytes. The canvas is the encoder; nothing
- * else is installed for it.
+ * Re-encode a captured still in a browser page, so a still named `.jpg`
+ * holds JPEG bytes (on white: a JPEG has no alpha). The canvas is the
+ * encoder; nothing else is installed for it. Hand it a PNG capture, so the
+ * picture is encoded once.
  */
 export async function reencodeStill(
   browser: Browser,
-  webp: Uint8Array,
+  image: Uint8Array,
   format: 'png' | 'jpeg',
+  mimeType = 'image/webp',
 ): Promise<Uint8Array> {
   const page = await browser.newPage()
   try {
-    const src = `data:image/webp;base64,${Buffer.from(webp).toString('base64')}`
+    const src = `data:${mimeType};base64,${Buffer.from(image).toString('base64')}`
     // A string body: a serialized function would carry the bundler's
     // helpers into a page that has none.
     const dataUrl = (await page.evaluate(
