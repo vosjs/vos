@@ -1,5 +1,11 @@
 # @vosjs/render-core
 
+## 0.23.1
+
+### Patch Changes
+
+- 3a509ff: The audio page's core pin follows @vosjs/core 0.31.6.
+
 ## 0.23.0
 
 ### Minor Changes
