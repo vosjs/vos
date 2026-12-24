@@ -72,7 +72,7 @@ export const USAGE =
   'vos music ls [--mood <slug>] [--vocals none|chops|lead] [--loops] [--bpm <lo>-<hi>] [--min-length <s>] [--q <words>] [--json]\n' +
   'vos music pick <take|config.json> [--at <step id|m1:step id|seconds>] [--mood <slug|tag>] [--words "…"] [--voice|--no-voice] [--like <vos id|slug>]... [--top <n>] [--json]\n' +
   'vos music make <take|config.json> [--at <step id|m1:step id|seconds>] [--bpm <lo>-<hi>] [--prefer <bpm>] [--genre "…"] [--mood "a, b"] [--voice|--no-voice] [--cc-by] [--out <dir>] [--dry-run] [--json]\n' +
-  "vos music render|check|tempo|sounds|notes-check|arrangement-check|clarity-check|match …  (the music engine's commands; vos music <command> --help)"
+  "vos music render|check|levels|tempo|sounds|notes-check|arrangement-check|clarity-check|match …  (the music engine's commands; vos music <command> --help)"
 
 /** The verbs that are this file's own; any other is the engine's, if it has one by that name. */
 const localVerbs = ['ls', 'pick', 'make']
