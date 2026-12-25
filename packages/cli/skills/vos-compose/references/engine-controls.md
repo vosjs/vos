@@ -690,6 +690,9 @@ under its own name, heard only in its bars. Write each member as a statement of 
 - Give each member notes for every bar, so any bar can be handed to any member by changing one word.
 - Inside `arrange()` the plan starts where its section starts.
 - A name the plan uses that is not a member stops the piece and says which bar.
+- The note checks read the seat. Their "who plays" row prints who is heard in each bar, as the plan is written, and says
+  which member is never heard. A seat named for its job (bass, lead, tops) gives its members that role, so a
+  noise bass is read as the bass and not as a drum.
 
 ```js
 setcpm(172 / 4)
@@ -714,7 +717,7 @@ $: tops.ride.bank("RolandTR909").decay(0.16).sustain(0).hpf(5000).gain(0.35).orb
 ### A finished sound by name: `instrument()`
 
 `instrument(name, notes, { orbit, space })` plays layers, a bus chain and shared reverbs as one sound: `round-bass`,
-`warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
+`warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `wide-pad`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
 reverb and echo (1 as made, 0 dry). `mix()` on that bus changes any of its settings, before or after. What each is, and how it was
 heard: `patches.md` 3.10.
 

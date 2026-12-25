@@ -168,7 +168,7 @@ Each comes from a blind-test verdict; `references/rules.md` has the evidence.
 - Genre-idiomatic sources: electronic genres use the drum machines (`.bank("RolandTR909")` and the others); the
   acoustic kit belongs to acoustic genres. No General-MIDI pads or choirs, no sung voices.
 - A synth part is a designed patch (`references/patches.md`), never one plain oscillator through a filter. For a round bass,
-  strings, keys, a chord or brass stab, a pluck or a lead, try the finished sound first: `instrument('glass-keys', notes, { orbit: 5 })`.
+  strings, keys, a chord or brass stab, a pluck, a lead or a breakdown's pad, try the finished sound first: `instrument('glass-keys', notes, { orbit: 5 })`.
   A piece that used five of them was picked blind over the same piece on hand-written patches. The
   jpsaw + OTA + Juno-chorus pad is the default house and chill bed. The chillwave Juno pad (saw with a sub
   oscillator, a pulse with PWM) is not recommended: it sat in pieces marked AI.
