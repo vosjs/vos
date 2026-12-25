@@ -107,7 +107,9 @@ describe.each(GUIDES)('%s', (_name, text) => {
     // One trailing newline: the last element of the split is the empty one.
     expect(text.endsWith('\n')).toBe(true)
     expect(text.endsWith('\n\n')).toBe(false)
-    expect(lines.length - 1).toBeLessThan(65)
+    // The first guide also settles where the agent is and which act fits,
+    // so it is allowed the room for that and no more.
+    expect(lines.length - 1).toBeLessThan(_name === 'vos guide' ? 78 : 65)
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(80)
     expect(text.startsWith('# ')).toBe(true)
   })
@@ -125,6 +127,41 @@ describe('the record guide', () => {
     const step1 = text.slice(text.indexOf('\n1. '), text.indexOf('\n2. '))
     expect(step1).toContain('`npx vos setup --plan` shows first')
     expect(step1).toContain('`npx vos setup --remove` undoes it')
+  })
+  const before = text.slice(0, text.indexOf('\n1. ')).replace(/\s+/g, ' ')
+  it('settles where it is before step 1, and writes nothing in a folder that is no project', () => {
+    expect(before).toContain(
+      "Anywhere else (a home folder, an empty one), write nothing there: given a URL or a product's name, make a folder for the work and treat it as the repo below; given neither, ask which product and stop.",
+    )
+  })
+  it('chooses the act by the person’s words, else by whether the product has a screen', () => {
+    expect(before).toContain('Their words decide')
+    expect(before).toContain('`npx vos guide film` after step 1')
+    expect(before).toContain('music alone is `npx vos guide compose`')
+    expect(before).toContain(
+      'a product with a screen (it runs here, or at a URL) is recorded, and one with none (a library, a CLI, an API) gets a film',
+    )
+  })
+  it('says what it chose where an agent is sure to speak: after setup', () => {
+    const step1 = text
+      .slice(text.indexOf('\n1. '), text.indexOf('\n2. '))
+      .replace(/\s+/g, ' ')
+    expect(step1).toContain(
+      'Say there too what you are making, why, and the word that changes it',
+    )
+  })
+  it('asks for a URL only when it was given none', () => {
+    const step2 = text
+      .slice(text.indexOf('\n2. '), text.indexOf('\n3. '))
+      .replace(/\s+/g, ' ')
+    expect(step2).toContain('else the URL you were given')
+    expect(step2).not.toContain('ask for a URL')
+  })
+  it('closes by offering the other acts in one line', () => {
+    const step6 = text.slice(text.indexOf('\n6. ')).replace(/\s+/g, ' ')
+    expect(step6).toContain(
+      'Close by offering, in one line, what else you can make for it: music under this video (`npx vos guide compose`), or a film written as code.',
+    )
   })
 })
 
@@ -225,7 +262,7 @@ describe('the compose guide', () => {
 
 describe('the guides send an agent to each other, never elsewhere', () => {
   it('has what setup wrote said in a message once it has run', () => {
-    for (const text of [filmGuide(), composeGuide()]) {
+    for (const text of [agentGuide(), filmGuide(), composeGuide()]) {
       const flat = text.replace(/\s+/g, ' ')
       expect(flat).toContain(
         'When it has run, say in a message, and again at the end, what it wrote and that `npx vos setup --remove` undoes it.',

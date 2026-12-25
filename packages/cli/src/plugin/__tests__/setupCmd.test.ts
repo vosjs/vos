@@ -28,7 +28,8 @@ import {
   installedSkills,
   keptBehindLink,
 } from '../machine'
-import { cmdSetup } from '../machineCmd'
+import { UsageError } from '../args'
+import { cmdSetup, notAProject } from '../machineCmd'
 
 const BUNDLED = bundledSkillsDir(join(__dirname, 'setupCmd.test.ts'))!
 const NAMES = installedSkills(BUNDLED)
@@ -389,4 +390,50 @@ describe('vos setup, its plan and its undo', () => {
     ])
     expect(snapshot(outside)).toEqual(elsewhere)
   }, 60_000)
+})
+
+describe('a home directory is not a project', () => {
+  const env = process.env.HOME
+  afterEach(() => {
+    process.env.HOME = env
+  })
+
+  it('names the home and the top of the disk, and no other folder', () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'vos-home-')))
+    const project = join(base, 'app')
+    mkdirSync(project)
+    expect(notAProject(base, base)).toContain('your home directory')
+    expect(notAProject('/', base)).toContain('the top of the disk')
+    expect(notAProject(project, base)).toBeNull()
+    // A home reached through a link is still the home.
+    const link = join(base, 'link')
+    symlinkSync(base, link)
+    expect(notAProject(link, base)).toContain('your home directory')
+  })
+
+  it('refuses a run and a plan there, in words, and writes nothing', async () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'vos-home-')))
+    process.env.HOME = base
+    process.chdir(base)
+    for (const argv of [['--no-browser'], ['--plan']]) {
+      const err = await cmdSetup([...argv, '--json']).then(
+        () => null,
+        (e: unknown) => e,
+      )
+      expect(err).toBeInstanceOf(UsageError)
+      expect(String((err as Error).message)).toContain('mkdir vos-video')
+    }
+    expect(readdirSync(base)).toEqual([])
+  })
+
+  it('still undoes there, and still writes one folder down', async () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'vos-home-')))
+    process.env.HOME = base
+    process.chdir(base)
+    expect(await cmdSetup(['--remove', '--json'])).toBe(0)
+    const project = join(base, 'app')
+    mkdirSync(project)
+    process.chdir(project)
+    expect(await cmdSetup(['--plan', '--json'])).toBe(0)
+  })
 })
