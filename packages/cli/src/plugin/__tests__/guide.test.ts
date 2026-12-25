@@ -160,9 +160,23 @@ describe('the film guide', () => {
       'give the claim link to the person alone',
     )
   })
+  it('builds the program from real functions and reads the rendered file back', () => {
+    const flat = text.replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      '`npx vos build film/program.mjs --out film/config.json`',
+    )
+    expect(text.indexOf('vos check-video')).toBeGreaterThan(
+      text.indexOf('vos render'),
+    )
+  })
+  it('holds over the skill it sends the agent to', () => {
+    expect(text.replace(/\s+/g, ' ')).toContain(
+      'the guide holds: install nothing else, upload nothing unasked',
+    )
+  })
   it('keeps what a person may change as data', () => {
     expect(text.replace(/\s+/g, ' ')).toContain(
-      'is data with a knob over it, never a literal inside a function',
+      'Every word, colour and timing is data, never a literal inside a function',
     )
   })
 })

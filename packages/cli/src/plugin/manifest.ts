@@ -204,7 +204,7 @@ export const manifest: PluginManifest = {
     {
       name: 'guide',
       summary:
-        'the steps an agent follows, printed from this package: recording a product (vos guide), hosting a finished video (vos guide host)',
+        'the steps an agent follows, printed from this package: recording a product (vos guide), writing a film as code (vos guide film), composing a track as code (vos guide compose), hosting a finished video (vos guide host)',
     },
     {
       name: 'whoami',
