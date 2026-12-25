@@ -6,10 +6,13 @@ const target = { origin: 'https://vos.so', key: 'vos_sk_test' }
 
 afterEach(() => vi.restoreAllMocks())
 
+// One buffer, filled once and cut to length: these tests read how many
+// bytes each request carried, never the bytes themselves.
+const FILLED = new Uint8Array(40 * MiB)
+for (let i = 0; i < FILLED.length; i++) FILLED[i] = i % 251
+
 function bytes(n: number): Uint8Array {
-  const b = new Uint8Array(n)
-  for (let i = 0; i < n; i++) b[i] = i % 251
-  return b
+  return FILLED.subarray(0, n)
 }
 
 interface Call {
@@ -320,10 +323,22 @@ describe('when a part fails', () => {
         return json(201, { asset: { id: 'asset1', fileUrl: '/x', size: 1 } })
       }),
     )
-    const result = await uploadAsset(target, bytes(40 * MiB), opts)
-    expect(result.id).toBe('asset1')
-    // Sent twice: refused once, then landed.
-    expect(tries).toBe(2)
+    // The pause before the second try runs on a clock the test moves.
+    vi.useFakeTimers()
+    try {
+      let settled = false
+      const sending = uploadAsset(target, bytes(40 * MiB), opts).finally(() => {
+        settled = true
+      })
+      for (let i = 0; i < 20 && !settled; i++)
+        await vi.advanceTimersByTimeAsync(500)
+      const result = await sending
+      expect(result.id).toBe('asset1')
+      // Sent twice: refused once, then landed.
+      expect(tries).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('hands the parts back when it cannot finish', async () => {

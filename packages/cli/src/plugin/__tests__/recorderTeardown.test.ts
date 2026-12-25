@@ -135,21 +135,6 @@ describe('teardown after a take', () => {
     expect(logs.some((l) => l.includes('teardown #1 click #revoke'))).toBe(true)
   }, 60_000)
 
-  it('runs after a rehearsal too, since the rehearsal clicked for real', async () => {
-    if (noBrowser()) return
-    const result = await recordTake(
-      browser!,
-      `${base}/`,
-      script(),
-      { frame: () => {} },
-      () => {},
-      { env: {}, dryRun: true },
-    )
-    expect(state.created).toBe(1)
-    expect(state.revoked).toBe(1)
-    expect(result.teardown).toEqual({ ran: 2, of: 2 })
-  }, 60_000)
-
   it('runs when the take stops early', async () => {
     if (noBrowser()) return
     const result = await recordTake(
@@ -278,12 +263,23 @@ describe('vos record --dry-run with a teardown', () => {
     const errSpy = vi
       .spyOn(process.stderr, 'write')
       .mockImplementation(() => true)
+    const asked = vi.spyOn(globalThis, 'fetch')
     try {
       const code = await run(argv)
+      // With a cap and a ground given, a rehearsal reads nothing from the
+      // platform: every address it asked for is on this machine.
+      expect(
+        asked.mock.calls
+          .map(([to]) => (to instanceof Request ? to.url : String(to)))
+          .filter(
+            (url) => !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url),
+          ),
+      ).toEqual([])
       return { code, out: out.join('') }
     } finally {
       spy.mockRestore()
       errSpy.mockRestore()
+      asked.mockRestore()
     }
   }
 
@@ -297,6 +293,8 @@ describe('vos record --dry-run with a teardown', () => {
       '--dry-run',
       '--background',
       'none',
+      '--max-duration',
+      '60',
       '--json',
     ])
     expect(code).toBe(0)
@@ -305,6 +303,8 @@ describe('vos record --dry-run with a teardown', () => {
       .filter(Boolean)
       .map((l) => JSON.parse(l) as Record<string, unknown>)
       .find((e) => e.event === 'done')
+    // The rehearsal clicked for real, so what it created is undone too.
+    expect(state.created).toBe(1)
     expect(done?.teardown).toEqual({ ran: 2, of: 2 })
     expect(state.revoked).toBe(1)
   }, 60_000)
@@ -321,6 +321,8 @@ describe('vos record --dry-run with a teardown', () => {
       '--dry-run',
       '--background',
       'none',
+      '--max-duration',
+      '60',
     ])
     expect(code).toBe(0)
     expect(out).toContain('Rehearsal passed')

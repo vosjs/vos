@@ -65,9 +65,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const script = (body: string): string => {
+const script = (body: string, name = 'script.mjs'): string => {
   const dir = mkdtempSync(join(tmpdir(), 'vos-exec-script-'))
-  const file = join(dir, 'script.mjs')
+  const file = join(dir, name)
   writeFileSync(file, body)
   return file
 }
@@ -122,9 +122,10 @@ describe('loadExecScript (a script that cannot run is said in words)', () => {
     await expect(loadExecScript('/no/such/script.mjs')).rejects.toThrow(
       ExecScriptError,
     )
+    // A TypeScript file that is there is refused for what it is, not as missing.
     await expect(
-      loadExecScript(script('export default 1').replace('.mjs', '.ts')),
-    ).rejects.toThrow(/no script at|\.mjs or \.js module/)
+      loadExecScript(script('export default () => 1', 'script.ts')),
+    ).rejects.toThrow(/a script is a \.mjs or \.js module/)
     await expect(loadExecScript(script('export const x = 1'))).rejects.toThrow(
       /no default export function/,
     )
