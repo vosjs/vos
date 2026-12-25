@@ -300,10 +300,6 @@ describe('the card painter on its own plane', () => {
       calls,
       arcs,
       offsets,
-      objects: refs.objects as {
-        group: typeof group
-        cards?: Map<string, { mesh: MeshStub }>
-      },
     }
   }
 

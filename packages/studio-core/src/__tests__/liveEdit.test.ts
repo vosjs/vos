@@ -74,13 +74,16 @@ const base: ProjectDoc = {
  * the main program's AND every stack entry's (the shared layers ride
  * the studio entry's own data, delivered as `deps.stack` / SET_DATA target).
  */
-function programOf(doc: ProjectDoc): string {
-  const { config } = lowerToComposition(doc)
+function compiledWithoutData(config: Record<string, unknown>): string {
   const { data: _data, stack, ...programConfig } = config
   const entries = (stack as { data?: unknown }[]).map(
     ({ data: _d, ...entry }) => entry,
   )
   return compileVosConfig({ ...programConfig, stack: entries } as never)
+}
+
+function programOf(doc: ProjectDoc): string {
+  return compiledWithoutData(lowerToComposition(doc).config)
 }
 
 const BASELINE = programOf(base)
@@ -639,11 +642,21 @@ describe('no studio edit reloads the player', () => {
    */
   it('is not vacuous — the compiled string tracks the emitted config', () => {
     const { config } = lowerToComposition(base)
-    const { data: _data, ...program } = config
+    // The control is compiled exactly as BASELINE is, with no data at all:
+    // an entry's data is baked into the string, so a control that kept it
+    // would differ from BASELINE whatever else it changed.
+    expect(compiledWithoutData(config)).toBe(BASELINE)
     // The lowering bakes a PLACEHOLDER duration of 1; any other value is a
     // different program.
-    expect(compileVosConfig({ ...program, duration: 2 } as never)).not.toBe(
-      BASELINE,
-    )
+    expect(compiledWithoutData({ ...config, duration: 2 })).not.toBe(BASELINE)
+    // The shared layers' code is the stack entry's: one more character of
+    // it is a different program too.
+    const [entry, ...rest] = config.stack as { onFrame: string }[]
+    expect(
+      compiledWithoutData({
+        ...config,
+        stack: [{ ...entry, onFrame: `${entry.onFrame} ` }, ...rest],
+      }),
+    ).not.toBe(BASELINE)
   })
 })

@@ -328,10 +328,8 @@ describe('camLane', () => {
     expect(inverted.cam.window!.out).toBeGreaterThan(inverted.cam.window!.in)
   })
 
-  it('only responds to resize on its own clip', () => {
-    expect(
-      camLane.gesture(camDoc, { type: 'remove', id: 'cam-window' }),
-    ).toBeNull()
+  it('answers no remove, and no resize of a clip on another row', () => {
+    expect(camLane.gesture(camDoc, { type: 'remove', id: 'cam-0' })).toBeNull()
     expect(
       camLane.gesture(camDoc, {
         type: 'resize',

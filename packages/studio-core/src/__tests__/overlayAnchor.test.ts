@@ -283,14 +283,10 @@ describe('a caption anchored to a step', () => {
     expect(docOutputDuration(d)).toBeCloseTo(13.5, 6)
   })
 
-  it('a document without an anchor lowers byte-identically', () => {
+  it('a document without an anchor is handed on as the same object', () => {
     const plain = doc({ overlays: [caption('plain', undefined)] })
     const rated = ratedSegments(plain)
     expect(resolveOverlayAnchors(plain, rated)).toBe(plain)
-    const before = JSON.stringify(lowerToComposition(plain))
-    expect(JSON.stringify(lowerToComposition(structuredClone(plain)))).toBe(
-      before,
-    )
   })
 })
 

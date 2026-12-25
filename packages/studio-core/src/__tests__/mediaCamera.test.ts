@@ -365,7 +365,11 @@ describe('the camera on every media is the take’s', () => {
 
   it('the magnifier stays the magnifier on every media', () => {
     const doc = makeDoc({
-      frame: { ...DEFAULT_FRAME_STYLE, inset: INSETS.asymmetric },
+      frame: {
+        ...DEFAULT_FRAME_STYLE,
+        camera: 'card',
+        inset: INSETS.asymmetric,
+      },
       primary: { width: 1920, height: 1080 },
       m2: { width: 1920, height: 1080 },
       zoom: [m2Span({ level: 2, cx: 0.4, cy: 0.7 })],

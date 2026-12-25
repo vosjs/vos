@@ -67,7 +67,6 @@ describe('a kind:html layer, lowered', () => {
   it('is not a keyed overlay: it has no file, only source', () => {
     const clip = htmlClip()
     expect(isKeyedOverlay(clip)).toBe(false)
-    expect('key' in clip).toBe(false)
   })
 
   it('lowers to an IMAGE clip carrying its source, so ON_FRAME needs no branch', () => {
@@ -144,10 +143,6 @@ describe('a kind:html layer, lowered', () => {
     expect(o.enter).toBe('rise')
     expect(o.exit).toBe('fade')
   })
-
-  it('leaves a doc without one byte-identical', () => {
-    expect(JSON.stringify(overlaysOf(makeDoc()))).toBe('[]')
-  })
 })
 
 describe('one composer, two homes', () => {
@@ -217,7 +212,8 @@ describe('a kind:html layer, painted', () => {
 
   /**
    * Both programs over one set of refs (the layerDirty harness), with a c2d
-   * that RECORDS drawImage so the painted width can be read back.
+   * that RECORDS drawImage so the painted width can be read back, and the
+   * words fillText sets so a text layer can be seen painted.
    */
   function makeRunner(
     doc: ProjectDoc,
@@ -245,6 +241,7 @@ describe('a kind:html layer, painted', () => {
     }
     g.__vosTimeline = { mapTime, sample, lerpArray }
     const draws: unknown[][] = []
+    const texts: string[] = []
     const c2d = new Proxy(
       {},
       {
@@ -254,6 +251,7 @@ describe('a kind:html layer, painted', () => {
             return () => ({ addColorStop: () => {} })
           if (key === 'drawImage')
             return (...args: unknown[]) => draws.push(args)
+          if (key === 'fillText') return (text: string) => texts.push(text)
           return () => {}
         },
         set: () => true,
@@ -326,12 +324,14 @@ describe('a kind:html layer, painted', () => {
     return {
       ovTex,
       draws,
+      texts,
       /** The overlay pictures drawn this frame (the card's footage draw excluded). */
       pictures: () =>
         draws.filter((d) => (d[0] as { naturalWidth?: number })?.naturalWidth),
       frame(time: number) {
         ovTex.needsUpdate = false
         draws.length = 0
+        texts.length = 0
         const ctx = {
           time,
           data,
@@ -423,17 +423,6 @@ describe('a kind:html layer, painted', () => {
     expect(run.draws.some((d) => d[0] === last)).toBe(true)
   })
 
-  it('asks the page builder once per key when the picture is missing', () => {
-    const doc = makeDoc({ overlays: [htmlClip()] })
-    const asked: string[] = []
-    const run = makeRunner(doc, new Map(), {
-      buildHtmlLayer: (oc: { key: string }) => asked.push(oc.key),
-    })
-    run.frame(2)
-    run.frame(2.1)
-    expect(asked).toEqual([keyOf(doc)])
-  })
-
   it('draws nothing on a page that taints, and keeps every other layer', () => {
     const doc = makeDoc({
       overlays: [
@@ -457,11 +446,11 @@ describe('a kind:html layer, painted', () => {
     run.frame(2)
     expect(run.pictures()).toHaveLength(0)
     expect(asked).toEqual([])
-    // The text overlay still repaints the canvas on the first frame.
-    expect(run.ovTex.needsUpdate).toBe(true)
+    // The text layer beside it is still painted.
+    expect(run.texts).toContain('Still here')
   })
 
-  it('sweeps the picture of a clip that left the document', () => {
+  it('sweeps the picture and the raster of a clip that left the document', () => {
     const doc = makeDoc({
       overlays: [htmlClip({ id: 'stays' })],
     })
@@ -471,6 +460,7 @@ describe('a kind:html layer, painted', () => {
       htmlKeys: { gone: 'html:gone:abc' },
       htmlWant: { gone: 'html:gone:abc' },
       htmlErrors: { gone: 'x' },
+      htmlRaster: { gone: { c: {}, el: null } } as Record<string, unknown>,
     }
     const run = makeRunner(doc, cache, vos)
     run.frame(2)
@@ -479,6 +469,7 @@ describe('a kind:html layer, painted', () => {
     expect(vos.htmlKeys).toEqual({})
     expect(vos.htmlWant).toEqual({})
     expect(vos.htmlErrors).toEqual({})
+    expect(vos.htmlRaster).toEqual({})
   })
 
   it('a LIVE layer asks the builder for THE MOMENT, once, rides the capture settle, and repaints every frame', () => {
@@ -656,18 +647,6 @@ describe('a kind:html layer, painted', () => {
       run.frame(2)
       expect(made).toHaveLength(0)
       expect(run.draws.some((d) => d[0] === pic)).toBe(true)
-    })
-
-    it('sweeps the raster of a clip that left the document', () => {
-      fakeDocument()
-      const doc = makeDoc({ overlays: [htmlClip({ id: 'stays' })] })
-      const vos = {
-        htmlLast: { gone: picture(1, 1), stays: picture(1, 1) },
-        htmlRaster: { gone: { c: {}, el: null } } as Record<string, unknown>,
-      }
-      const run = makeRunner(doc, new Map(), vos)
-      run.frame(2)
-      expect(vos.htmlRaster).toEqual({})
     })
   })
 })

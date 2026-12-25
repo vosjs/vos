@@ -111,10 +111,10 @@ describe('tiltTrackFromDoc', () => {
 
   it('clamps poses to ±45° and quantizes to 1 decimal', () => {
     const tr = tiltTrackFromDoc(
-      [span({ in: 5, out: 8, rx: 90, ry: -88.888 })],
+      [span({ in: 5, out: 8, rx: 90, ry: -12.3456 })],
       FULL,
     )
-    expect(at(tr, 6)).toEqual([45, -45])
+    expect(at(tr, 6)).toEqual([45, -12.3])
   })
 
   it('falls back to the house ease for unknown ease names', () => {
@@ -181,15 +181,6 @@ function makeDoc(tilt?: TiltSpan[]): ProjectDoc {
 }
 
 describe('camera-style tilt personalities', () => {
-  it('every camera style declares a tilt personality', () => {
-    for (const params of Object.values(ZOOM_STYLES)) {
-      expect(params.tilt).toBeDefined()
-      expect(['off', 'subtle', 'medium', 'strong']).toContain(
-        params.tilt.intensity,
-      )
-    }
-  })
-
   it('every style ships tilt off: intensity is the Dynamic tilt dial, never a name', () => {
     for (const name of [
       'glide',

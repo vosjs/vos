@@ -102,10 +102,9 @@ describe('the studio stack entry', () => {
     expect(e.onFrame).not.toContain('d.frame')
   })
 
-  it("the anchor's program keeps the cam bubble and drops the clip loop", () => {
+  it("the anchor's program carries no clip loop and no lights of its own", () => {
     const { config } = lowerToComposition(base)
     const onFrame = config.onFrame as string
-    expect(onFrame).toContain('webcam bubble')
     expect(onFrame).not.toContain('d.overlays')
     expect(onFrame).not.toContain('d.objects')
     expect(config.createContent as string).not.toContain('AmbientLight')

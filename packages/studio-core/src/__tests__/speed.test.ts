@@ -222,24 +222,26 @@ describe('speedLane', () => {
     ])
     expect(speedLane.items(d)).toHaveLength(1)
     // …but a START in removed footage is pulled onto the nearest kept edge.
-    const d2 = structuredClone(cut)
-    // output 8.02 → source 12.02 (mapTime skips the cut) — kept; use a
-    // pushed collision instead: a neighbour flush at 12 pushes the start
-    // back into the cut, which resolves onto kept footage at 12.
+    // A neighbour flush against the cut at 12 pushes the dropped span off
+    // itself, to [9,12]: a start inside the cut, a second past the front
+    // half. It lands on the front half's last visible footage.
     const crowded = makeDoc(
       [
         { in: 0, out: 8 },
         { in: 12, out: 30 },
       ],
       [
-        { id: 'sp0', in: 20, out: 22, rate: 2 },
-        { id: 'sp1', in: 12, out: 13, rate: 2 },
+        { id: 'sp0', in: 20, out: 23, rate: 2 },
+        { id: 'sp1', in: 12, out: 17, rate: 2 },
       ],
     )
-    const r = speedLane.gesture(crowded, { type: 'move', id: 'sp0', t: 8.5 })
-    expect(r).not.toBeNull()
-    r!(d2)
-    void d2
+    const d2 = structuredClone(crowded)
+    // output 8.2 → source 12.4, under the neighbour's head.
+    speedLane.gesture(crowded, { type: 'move', id: 'sp0', t: 8.2 })!(d2)
+    expect(d2.speed).toEqual([
+      { id: 'sp0', in: 7.95, out: 10.95, rate: 2, source: 'manual' },
+      { id: 'sp1', in: 12, out: 17, rate: 2 },
+    ])
   })
 
   it('the resize floor is OUTPUT seconds through the span rate (no slivers)', () => {
