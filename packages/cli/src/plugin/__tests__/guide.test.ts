@@ -184,9 +184,9 @@ describe('the film guide', () => {
 describe('the compose guide', () => {
   const text = composeGuide()
   const flat = text.replace(/\s+/g, ' ')
-  it('says before step 1 that the sounds are 1.1 GB and that it cannot hear', () => {
+  it('says before step 1 that the sounds are 2.4 GB and that it cannot hear', () => {
     const plan = text.slice(0, text.indexOf('\n1. ')).replace(/\s+/g, ' ')
-    expect(plan).toContain('about 1.1 GB')
+    expect(plan).toContain('about 2.4 GB')
     expect(plan).toContain('a folder of this repo that git ignores')
     expect(plan).toContain('Tell them you cannot hear')
   })
