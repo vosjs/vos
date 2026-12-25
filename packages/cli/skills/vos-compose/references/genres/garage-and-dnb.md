@@ -1,4 +1,4 @@
-# Garage and drum and bass: future garage, UK garage (2-step), liquid drum and bass
+# Garage and drum and bass: future garage, UK garage (2-step), liquid and minimal drum and bass
 
 Broken-beat genres: the kick plays twice a bar, not four times, and the snare holds 2 and 4.
 A piece here reads as made by a person when the drums shuffle as one kit around a straight kick and backbeat, and the cue is carried by one short figure (a chopped voice, a riff, a piano phrase) that repeats and builds, not by a chord in every bar.
@@ -12,6 +12,7 @@ Bars for 30 / 45 / 60 s are the whole bars that fit the length. The ending happe
 | Future garage | 130 to 138 | 1.78 s at 135; 16 / 25 / 33 | hats, rims, ghost snares and the hook, `swingBy(0.2, 8)` to `swingBy(0.28, 8)`; kick and backbeat straight | `.bank("RolandTR909")` kick in layers, snare plus clap, rim from `.bank("RolandTR808")` | sine sub on the roots, struck with the kick; the next root arrives an 8th early with a scoop | 4 chords, 1 bar each, three of four voices held through the loop | yes: a chopped voice cell of 2 to 4 notes, mostly rest |
 | UK garage (2-step) | 128 to 134 | 1.82 s at 132; 16 / 24 / 32 | everything except the kick and the backbeat, `swingBy(0.28, 8)` to `swingBy(0.36, 8)` | `.bank("RolandTR909")` kick tuned up with `speed(1.12)`, three clap layers, hats from `.bank("vosclean")`, two rims | organ bass over a sine sub, octave pops on the swung 16ths, glides | 2 to 4 chords as short swung stabs; a one-chord vamp works only under a strong riff | yes, and the cue depends on it: a 2-bar riff with a call and an answer |
 | Liquid drum and bass | 170 to 176 | 1.38 s at 174; 21 / 32 / 42 | none; the feel comes from ghost snares and a break layer | `.bank("RolandTR909")` kick in layers, snare plus clap plus a noise body, `breaks165` under it, ride later | sine sub plus a filtered saw an octave up; 3 + 3 + 2 eighths, or a held root struck again on the "and" of 3 | 1 chord a bar, a 4-bar phrase played twice, the second ending on a major V | optional: the keys carry the tune; a designed pluck phrase from the second drop on |
+| Minimal drum and bass | 170 to 174 | 1.41 s at 170; 21 / 31 / 42 | none | the liquid kit; hats in 8ths, a ride only where the block turns | a family of three to five bass sounds that take turns in one seat, a sine sub under each | a pedal: the bass keeps one small pitch set, a pad moves over it or there is none | none: who answers the bass line is the hook |
 
 ## Drums
 
@@ -53,6 +54,72 @@ $: bass.s("sine").attack(0.008).release(0.05).clip(0.96).gain(0.5).orbit(2)
 $: bass.add(note(12)).s("sawtooth").decay(0.25).sustain(0.55).release(0.05).clip(0.9).lpf(380).lpenv(1.8).lpdecay(0.18).shape(0.15).gain(0.3).orbit(2)
 $: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1)
 $: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").gain(0).duck(2).duckdepth(0.4).duckattack(0.13).orbit(9)
+```
+
+## Minimal drum and bass: a drop cast in blocks
+
+A roller has no tune to carry it. What changes is who plays the bass. Heard once (see "What the blind tests
+said"): a drop written this way was kept over the same drop with one bass line throughout. One listener and one
+piece, so read it as this genre's default, not as a law.
+
+- **The unit is a block of 16 bars**: four phrases of four. A drop is one to four blocks.
+- **Write a family of three to five bass sounds, one job each**: the line (the call), one or two answers of
+  another colour (a growl, a noise bass), and one voice for the turn (a reese, or the line an octave up through
+  an opening filter). Level each member alone before you cast it.
+- **One member holds the bass seat in a bar.** The call plays the odd bars. An answer takes the even ones. The
+  turn voice has bars 7 and 8 and bars 15 and 16 to itself. Write the cast as a table before any note: a row a
+  seat, a column a bar, a name a cell.
+- **Nothing else changes inside a block.** The kick, the snare, the break layer and the pad play through. This is
+  what keeps it from being R3's over-filled groove: one seat, one voice at a time, fixed bars.
+- **The tops mark the same bars**: the hats give way to a ride at 7 and 8 and to nothing at 15 and 16.
+- **Mark the end of a block once**: a riser that ends on the next downbeat (the helper that plays a sound one time,
+  in `techniques-production.md`), or two empty beats.
+- **Keep a sine sub under every member.** The answers are mid-range sounds: high-pass them near 110 Hz and give
+  the low end to the sine, at one level for the whole family. The listener did not tell a version whose low end
+  rested under the answers from one where it did not, and kept the one where it did not.
+- **A drop called repetitive is fixed by taking out before adding**: give two bars of the line to another member
+  before you write a new part.
+- **Name every member** (`// part: Growl`) so that each can be heard alone.
+
+In the piece that was kept, every bar of the drop was within about 1 dB of a bar of the call, whoever held
+the seat, and the band under 90 Hz stayed within 3 dB from bar to bar.
+
+```js
+const BPM = 172
+setcpm(BPM / 4)
+// who holds each seat, a digit a bar:  1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+const CALL  = "<1 0 1 0 1 0 0 0 1 0 1 0 1 0 0 0>"      // the line
+const GROWL = "<0 1 0 0 0 1 0 0 0 1 0 0 0 1 0 0>"      // an answer
+const NOISE = "<0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0>"      // another answer
+const TURN  = "<0 0 0 0 0 0 1 1 0 0 0 0 0 0 1 1>"      // alone for the last two bars of every eight
+const HATS  = "<1 1 1 1 1 1 0 0 1 1 1 1 1 1 0 0>"
+const RIDE  = "<0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0>"
+const sub = (p) => p.s("sine").attack(0.005).release(0.05).clip(0.95).gain(0.5).orbit(2)   // one sub for the family
+const call = note("e1@3 ~@2 e1 ~@2 g1@2 ~@2 e1@2 d1@2").mask(CALL)
+const ans = note("~@2 e2@2 ~ e2 ~@2 g2@3 ~ e2@2 ~@2").mask(GROWL)
+const low = note("e1@4 ~@2 e1@2 ~@2 e1@6").mask(NOISE)
+const turn = note("<e1 [e1@3 d1]>").mask(TURN)
+// part: Kick
+$: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1)
+// part: Snare
+$: s("~ sd ~ sd").bank("RolandTR909").orbit(1)
+// part: Hats
+$: s("hh*8").bank("RolandTR909").velocity("[.5 .9]*4").hpf(6000).gain(0.4).mask(HATS).orbit(1)
+// part: Ride
+$: s("rd*8").bank("RolandTR909").velocity("[.85 .5]*4").decay(0.16).sustain(0).hpf(5000).gain(0.35).mask(RIDE).orbit(1)
+// part: Bass
+$: stack(sub(call), call.add(note(12)).s("sawtooth").ftype("ladder").lpf(600).lpenv(2).lpdecay(0.12)
+  .decay(0.2).sustain(0.4).release(0.05).clip(0.9).gain(0.5).orbit(2))
+// part: Growl
+$: stack(sub(ans.sub(note(12))), ans.s("sine").fmh(1).fmi(1).fmfb(0.2).lfosync(8).lfofm(5).clipper("hard").clipdb(6)
+  .hpf(110).lpf(5000).clip(0.95).release(0.04).gain(0.07).orbit(3))
+// part: Noise bass
+$: stack(sub(low), low.s("sawtooth").noise(0.6).bpf(700).bpq(1.2).lfosync(4).lfobpf(2).hpf(110)
+  .clip(0.95).release(0.05).gain(0.5).orbit(3))
+// part: Reese
+$: stack(sub(turn), turn.add(note(12)).s("supersaw").unison(2).detune(0.3).spread(0.7).ftype("ladder")
+  .lpf(saw.range(500, 2400).slow(2).cont()).res(0.15).hpf(90).clip(1).release(0.05).gain(0.5).orbit(3))
+mix(2, { monobass: 150 })
 ```
 
 ## Harmony and the chord part
@@ -201,6 +268,7 @@ One listener judged each piece without knowing its origin; "passed" means it was
 - Future garage: passed, and it was the one synth-led piece of its round that did. Its hook was the short chopped voice sound above.
 - UK garage: marked machine-made twice. The organ bass patch improved the sound, but the writing was called naive both times. The second version was a one-chord vamp whose measured numbers matched a human track, and it was still naive. The genre needs a strong riff and a build that is heard.
 - Liquid drum and bass: rated usable (5 of 5) and marked machine-made. Of the versions the listener preferred the clear one ("clear and with beat feeling") to one made to sound more live.
+- Minimal drum and bass: not yet heard beside human tracks. One 32-bar drop was written three ways and heard unlabelled, in step, at one loudness. The listener kept a cast drop (a family of five basses taking turns, as above), named it the one that held attention best, and named the drop with one bass line throughout the weakest. The two cast versions, with and without a sub under the answers, were "too similar". The single-line version had a stab riff and the cast versions had none, so how much of the verdict is the cast and how much is the riff's absence is a hypothesis.
 
 ## Typical mistakes
 
@@ -213,6 +281,7 @@ Read these as limits, not as a list of things to add: a model told what good mus
 - A one-chord vamp with no riff over it. Fix: write the riff, then decide the chords.
 - A lead that plays in every bar and wanders over many pitches. Fix: a short cell that repeats, with rests.
 - Sections of 4 bars that all sound equally full. Fix: 8-bar sections and parts held back for the return.
+- Minimal drum and bass with one bass sound through the whole drop, and parts entering at 8-bar seams as the only change. Fix: a family that takes turns in the bass seat, in blocks of 16 bars.
 - A held pad or choir from General MIDI, or a held voice sample. Fix: the designed pad; voices as short chops.
 - A crackle or hiss bed, long reverb on the drums, a played kit for realism. Fix: dry machines and a short plate on the music.
 - A pure sine sub with nothing above it. Fix: a filtered saw an octave up.

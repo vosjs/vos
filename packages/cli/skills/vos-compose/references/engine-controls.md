@@ -677,10 +677,44 @@ $: line([
 ], { bars: 4 }).s("felt_piano")
 ```
 
+### Parts that take turns in one job: `cast()`
+
+`cast(seat, members, plan)`. A seat is one job in the piece (the bass, the tops) that several parts hold in turn.
+The second argument names its members and the third, the plan, names who plays each bar. It returns every member
+under its own name, heard only in its bars. Write each member as a statement of its own, so each has its own name, lane and stem.
+
+- The seat's name and the plan take single quotes.
+- In the plan, a name is one bar. `name*3` holds three bars, `~` is a bar nobody holds, `a+b` is a bar two members
+  share, and `|` between phrases is for the eye. The plan loops over its own length.
+- A note that starts in a member's bar plays to its end. A note that starts outside is not heard.
+- Give each member notes for every bar, so any bar can be handed to any member by changing one word.
+- Inside `arrange()` the plan starts where its section starts.
+- A name the plan uses that is not a member stops the piece and says which bar.
+
+```js
+setcpm(172 / 4)
+const bass = cast('bass', {
+  call: note("e1@3 ~@2 e1 ~@2 g1@2 ~@2 e1@2 d1@2"),
+  growl: note("~@2 e2@2 ~ e2 ~@2 g2@3 ~ e2@2 ~@2"),
+  turn: note("<e2 [e2@3 d2]>"),
+}, 'call growl call growl | call growl turn turn')
+const tops = cast('tops', { hats: s("hh*8"), ride: s("rd*8") }, 'hats*6 ride*2 | hats*6 ~*2')
+// part: Bass
+$: bass.call.s("sine").clip(0.95).gain(0.5).orbit(2)
+// part: Growl
+$: bass.growl.s("sine").fmh(1).fmi(1).lfosync(8).lfofm(5).hpf(110).lpf(5000).gain(0.07).orbit(3)
+// part: Reese
+$: bass.turn.s("supersaw").unison(2).detune(0.3).ftype("ladder").lpf(saw.range(500, 2400).slow(2).cont()).gain(0.5).orbit(3)
+// part: Hats
+$: tops.hats.bank("RolandTR909").velocity("[.5 .9]*4").hpf(6000).gain(0.4).orbit(1)
+// part: Ride
+$: tops.ride.bank("RolandTR909").decay(0.16).sustain(0).hpf(5000).gain(0.35).orbit(1)
+```
+
 ### A finished sound by name: `instrument()`
 
 `instrument(name, notes, { orbit, space })` plays layers, a bus chain and shared reverbs as one sound: `round-bass`,
-`warm-strings`, `glass-keys`, `chord-stab`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
+`warm-strings`, `glass-keys`, `chord-stab`, `brass-stab`, `pluck`, `lead`. `orbit` is a bus of its own and has to be given. `space` scales its
 reverb and echo (1 as made, 0 dry). `mix()` on that bus changes any of its settings, before or after. What each is, and how it was
 heard: `patches.md` 3.10.
 

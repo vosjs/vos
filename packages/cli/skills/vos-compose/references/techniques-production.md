@@ -99,9 +99,11 @@ When: cinematic, trailer and big dance drops; lo-fi, chill and corporate beds wa
 one riser into one hit in a cue. Ask before adding it whether a part entering already marks the seam.
 
 ```js
-setcpm(120 / 4)
-// plays p one time, starting lead seconds before the cycle (a bar is 2 s at 120 BPM)
-const once = (p, cycle, lead = 0) => p.slow(64).late(cycle - lead / 2)
+const BPM = 120
+setcpm(BPM / 4)
+// plays p one time, starting lead seconds before the cycle. A bar is 240 / BPM seconds, so the lead is turned
+// into bars with the piece's own tempo: copy the helper with its BPM line, never with a number in its place
+const once = (p, cycle, lead = 0) => p.slow(64).late(cycle - lead * BPM / 240)
 $: s("bd*4, ~ cp ~ cp").bank("RolandTR909").mask("<0!8 1!56>")
 $: once(s("riser:3"), 8, 4).gain(0.45)                 // the 4 s noise riser ends on the downbeat of bar 9
 $: once(s("impact:0"), 8).gain(0.5)                    // the boom it leads to

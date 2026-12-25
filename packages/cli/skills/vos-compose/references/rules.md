@@ -33,6 +33,11 @@ and pad.
 **R3. Do not over-fill the groove.** A few parts, each a simple repeating figure, with holes left for each other. No
 busy off-beat chops on every beat, no call and response every bar, no swing added to every part to reach a number.
 *Evidence:* a synth-funk piece reached a target count of 16th slots that way: "chaotic, messy, not a smooth music".
+What was heard as chaos was answers passed between several parts, and events added to every bar. Sounds that take
+turns in one seat are another thing: one voice at a time, in fixed bars of a 16-bar block, over drums and a pad
+that do not change. A minimal drum and bass drop written that way was kept over the same drop with one bass line
+throughout (`genres/garage-and-dnb.md`; three versions of one piece heard unlabelled at one loudness, not beside
+human tracks).
 
 **R4. Harmony holds.** 1.5 to 2 bars or more per chord, 3 or 4 chords in a cue, often a vamp of one or two. Hold
 the pad across a chord's bars instead of striking it again every bar. Wide rootless voicings over a root bass, one
