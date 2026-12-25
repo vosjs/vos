@@ -32,7 +32,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { chromium } from 'playwright'
 import { UsageError, parseArgs, strFlag } from './args'
-import { agentGuide, hostGuide } from './guide'
+import { agentGuide, composeGuide, filmGuide, hostGuide } from './guide'
 import { filePendingStore, forgetPendingLogins } from './loginPending'
 import {
   BROWSER_INSTALL,
@@ -757,18 +757,25 @@ function removeSetup(
 }
 
 /**
- * `vos guide [host]`: the setup procedure, printed from this package. The
+ * `vos guide [film|compose|host]`: a procedure, printed from this package. The
  * text an agent follows is then the text of an installed, versioned
  * package. No network and no file is read.
  */
+const GUIDES = new Map<string, () => string>([
+  ['film', filmGuide],
+  ['compose', composeGuide],
+  ['host', hostGuide],
+])
+
 export function cmdGuide(argv: string[]): number {
   const { flags, positionals } = parseArgs(argv, BOOLEAN_FLAGS)
   const which = positionals[0]
-  if (positionals.length > 1 || (which !== undefined && which !== 'host'))
+  const guide = which === undefined ? agentGuide : GUIDES.get(which)
+  if (positionals.length > 1 || !guide)
     throw new UsageError(
-      `vos guide prints the steps to record a product video, and vos guide host the steps to put a finished video on vos.so; there is no "${positionals.join(' ')}" guide`,
+      `vos guide prints the steps to record a product video, vos guide film the steps to write a film as code, vos guide compose the steps to compose a track as code, and vos guide host the steps to put a finished video on vos.so; there is no "${positionals.join(' ')}" guide`,
     )
-  const text = which === 'host' ? hostGuide() : agentGuide()
+  const text = guide()
   if (flags.json === true)
     process.stdout.write(
       `${JSON.stringify({ event: 'done', guide: which ?? 'record', text })}\n`,
