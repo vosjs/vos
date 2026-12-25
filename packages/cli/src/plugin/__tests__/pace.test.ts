@@ -92,15 +92,39 @@ describe('clockMotion', () => {
   })
 })
 
+/**
+ * A clock that moves only when the loop sleeps, and counts how often one
+ * instant is read: a loop that reads it for ever is a spin, and the clock
+ * says so. A timer beside the loop could not, since a loop that awaits
+ * nothing real never lets a timer run.
+ */
+function frozenClock() {
+  let t = 0
+  let reads = 0
+  let sleeps = 0
+  return {
+    now: () => {
+      if (++reads > 10_000) throw new Error('spun')
+      return t
+    },
+    sleep: async (ms: number) => {
+      t += ms
+      reads = 0
+      sleeps++
+    },
+    sleeps: () => sleeps,
+  }
+}
+
 describe('clockMotion on a clock that moves only across I/O', () => {
   it('still ends: a sample that awaits nothing yields a tick instead of spinning', async () => {
     // A Worker's Date.now advances only when the isolate awaits I/O. A
     // scroll tick that owes no pixels yet awaits nothing, so without the
     // yield the loop reads the same instant forever.
-    const frozen = fakeClock()
+    const frozen = frozenClock()
     let samples = 0
     const seen: number[] = []
-    const done = clockMotion(
+    await clockMotion(
       64,
       async (u) => {
         samples++
@@ -108,27 +132,26 @@ describe('clockMotion on a clock that moves only across I/O', () => {
       },
       frozen,
     )
-    const guard = new Promise<string>((r) => setTimeout(() => r('spun'), 2000))
-    const outcome = await Promise.race([done.then(() => 'ended'), guard])
-    expect(outcome).toBe('ended')
     expect(samples).toBeGreaterThanOrEqual(4)
     expect(seen[seen.length - 1]).toBe(1)
   })
 
-  it('types every character on such a clock too', async () => {
-    const frozen = fakeClock()
+  it('typing with no delay yields between keystrokes on such a clock too', async () => {
+    const frozen = frozenClock()
     const typed: string[] = []
-    const done = clockTyping(
+    await clockTyping(
       ['a', 'b', 'c'],
-      30,
+      0,
       async (ch) => {
         typed.push(ch)
       },
       frozen,
     )
-    const guard = new Promise<string>((r) => setTimeout(() => r('spun'), 2000))
-    expect(await Promise.race([done.then(() => 'ended'), guard])).toBe('ended')
     expect(typed).toEqual(['a', 'b', 'c'])
+    // The first keystroke cost no clock time and was due at once: the loop
+    // slept a millisecond before the next instead of running on.
+    expect(frozen.sleeps()).toBe(1)
+    expect(frozen.now()).toBe(1)
   })
 })
 

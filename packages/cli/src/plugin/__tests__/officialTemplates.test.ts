@@ -24,17 +24,14 @@ describe('officialTemplates', () => {
   })
 
   it('finds an official vos by title or slug, ignoring case, spaces and punctuation', () => {
-    expect(findOfficialByRef(shelf, 'End card')?.id).toBe('c')
+    // Two on the shelf share this title: the first in shelf order wins.
+    expect(findOfficialByRef(shelf, OFFICIAL_END_CARD_TITLE)?.id).toBe('c')
     expect(findOfficialByRef(shelf, 'end-card')?.id).toBe('c')
     expect(findOfficialByRef(shelf, 'split-cover-landscape')?.id).toBe('a')
     expect(findOfficialByRef(shelf, 'SPLIT COVER SQUARE')?.id).toBe('b')
     expect(findOfficialByRef(shelf, 'split-cover-landscape-x1')?.id).toBe('a')
     expect(findOfficialByRef(shelf, 'Split cover, portrait')).toBeNull()
     expect(findOfficialByRef(shelf, '')).toBeNull()
-  })
-
-  it('the first match in shelf order wins', () => {
-    expect(findOfficialByRef(shelf, OFFICIAL_END_CARD_TITLE)?.id).toBe('c')
   })
 
   it('names one poster per aspect class', () => {

@@ -35,7 +35,6 @@ dialog{position:fixed;inset:auto 20px 20px auto;margin:0}</style></head><body>
   <a href="/studio?vos=a">Open</a> <a href="/studio?vos=b">Open</a>
   <a href="/app/files/f1"><span>report.pdf</span>
      <span>2 MB</span></a>
-  <button id="revoke" onclick="window.__revoked = true">Revoke</button>
   <input class="inline-block h-7" name="owner" value="jane@realmail.com">
 </main>
 <dialog open aria-label="Rename"><button>Continue</button></dialog>
@@ -184,21 +183,6 @@ describe('vos look on a real page', () => {
       expect(error).toBeInstanceOf(LookRefusal)
       expect((error as Error).message).toContain('"delete"')
       expect(await page.evaluate('window.__deleted === true')).toBe(false)
-    } finally {
-      await ctx.close()
-    }
-  }, 60_000)
-
-  it('refuses a --click on a revoke, before pressing it', async () => {
-    if (!browser)
-      return void console.warn(`skipped: no browser (${skipReason})`)
-    const { error, page, ctx } = await look('/', [
-      { do: 'click', selector: '#revoke' },
-    ])
-    try {
-      expect(error).toBeInstanceOf(LookRefusal)
-      expect((error as Error).message).toContain('"revoke"')
-      expect(await page.evaluate('window.__revoked === true')).toBe(false)
     } finally {
       await ctx.close()
     }

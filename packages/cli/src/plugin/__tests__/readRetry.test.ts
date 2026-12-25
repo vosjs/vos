@@ -87,9 +87,16 @@ describe('a read that got no answer is asked once more', () => {
 describe('the platform request wrapper', () => {
   it('reads through one dropped connection', async () => {
     const calls = network(dropped('ECONNRESET'), json({ id: 'v1' }))
-    const res = await apiJson('https://vos.example', '/api/vos/v1')
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ id: 'v1' })
+    vi.useFakeTimers()
+    try {
+      const reading = apiJson('https://vos.example', '/api/vos/v1')
+      await vi.runAllTimersAsync()
+      const res = await reading
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ id: 'v1' })
+    } finally {
+      vi.useRealTimers()
+    }
     expect(calls.map((c) => c.method)).toEqual(['GET', 'GET'])
   })
 

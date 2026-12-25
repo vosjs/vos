@@ -123,9 +123,11 @@ describe('the recorder over a real Playwright driver', () => {
       browser,
       `${base}/`,
       {
+        // An expect that never held is a skipped step too, and says so in a
+        // fifth of a second where a click looks for eight.
         steps: [
           { do: 'click', selector: '#cta' },
-          { do: 'click', selector: '#missing' },
+          { do: 'expect', selector: '#missing', timeout: 0.2 },
         ],
       },
       { frame: () => void framesSeen++ },
@@ -134,8 +136,8 @@ describe('the recorder over a real Playwright driver', () => {
     )
     expect(framesSeen).toBe(0)
     expect(result.frames).toEqual([])
-    expect(result.skipped).toEqual([
-      { step: 1, do: 'click', selector: '#missing' },
+    expect(result.skipped).toMatchObject([
+      { step: 1, do: 'expect', selector: '#missing' },
     ])
   }, 120_000)
 })

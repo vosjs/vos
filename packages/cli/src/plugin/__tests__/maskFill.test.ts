@@ -199,6 +199,7 @@ afterAll(async () => {
 async function shown(
   masks: MaskRule[] | null,
   then?: (page: Page) => Promise<void>,
+  settleMs = 0,
 ): Promise<Read> {
   const context = await browser!.newContext({
     viewport: { width: 700, height: 860 },
@@ -210,7 +211,11 @@ async function shown(
     await page.setContent(PAGE, { waitUntil: 'load' })
     await page.evaluate('window.arrive()')
     await then?.(page)
-    await page.waitForTimeout(600)
+    // A mask lands in the turn of the change it covers: two frames draw it.
+    await page.evaluate(
+      'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))',
+    )
+    if (settleMs) await page.waitForTimeout(settleMs)
     const boxes: Record<string, unknown> = {}
     for (const id of [...IDS, 'face'])
       boxes[id] = await page.locator('#' + id).boundingBox()
@@ -262,7 +267,14 @@ async function shown(
   }
 }
 
+/** Past the mask's second pass, 350 ms after a theme switch. */
+const SECOND_PASS_MS = 600
+
 describe('a fill mask on the page', () => {
+  // The page under every mask, read once for the tests that look at it.
+  let all: Promise<Read> | undefined
+  const allMasked = () => (all ??= shown(MASKS))
+
   const skipped = () => {
     if (browser) return false
     console.warn(`skipped: no browser (${skipReason})`)
@@ -277,7 +289,7 @@ describe('a fill mask on the page', () => {
 
   it('leaves one flat colour over words, a picture, a field, a canvas and a frame', async () => {
     if (skipped()) return
-    const masked = await shown(MASKS)
+    const masked = await allMasked()
     for (const id of IDS) {
       expect(masked.box[id].red, `${id} still shows`).toBe(0)
       expect(masked.box[id].colours, `${id} is not flat`).toBe(1)
@@ -295,7 +307,7 @@ describe('a fill mask on the page', () => {
 
   it('changes nothing the app reads back, and keeps a round thing round', async () => {
     if (skipped()) return
-    const masked = await shown(MASKS)
+    const masked = await allMasked()
     expect(masked.value).toBe('secret-value-123')
     expect(masked.words).toBe('4242 4242 4242 4242 ACCOUNT')
     expect(masked.style).toBeNull()
@@ -305,9 +317,13 @@ describe('a fill mask on the page', () => {
 
   it('follows a theme switched mid-take', async () => {
     if (skipped()) return
-    const dark = await shown(MASKS, async (page) => {
-      await page.evaluate('document.documentElement.classList.add("dark")')
-    })
+    const dark = await shown(
+      MASKS,
+      async (page) => {
+        await page.evaluate('document.documentElement.classList.add("dark")')
+      },
+      SECOND_PASS_MS,
+    )
     for (const id of ['words', 'pic', 'cv', 'fr', 'late']) {
       expect(dark.box[id].red, id).toBe(0)
       expect(dark.box[id].top, id).toBe(ROW_DARK)
@@ -348,10 +364,11 @@ describe('a fill mask on the page', () => {
     if (skipped()) return
     // The body is watched for a theme switch, and a mask marks what it
     // reaches: two masks on the body used to be a pass that woke itself.
-    const masked = await shown([
-      { selector: 'body', as: 'fill' },
-      { selector: 'body' },
-    ])
+    const masked = await shown(
+      [{ selector: 'body', as: 'fill' }, { selector: 'body' }],
+      undefined,
+      SECOND_PASS_MS,
+    )
     expect(masked.hits).toEqual({ body: 1 })
     expect(masked.box.words).toEqual({
       red: 0,

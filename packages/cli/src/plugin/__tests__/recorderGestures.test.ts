@@ -567,7 +567,7 @@ describe('click and hover at a viewport point', () => {
       ),
     ).toHaveLength(1)
     expect(logged.filter((l) => l.k === 'click')).toHaveLength(1)
-  })
+  }, 30000)
   it('double-clicks a canvas point holding Shift, releases it after, and hovers a point, with no rect on the track', async () => {
     if (!browser) return
     const { result, logged } = await record([

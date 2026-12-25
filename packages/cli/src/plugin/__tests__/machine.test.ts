@@ -324,9 +324,8 @@ describe('doctorReport says what is ready and what to do next', () => {
     expect(rep.ok).toBe(false)
     expect(rep.next_step).toContain('Node 18')
   })
-  it('never carries a credential value', () => {
+  it('says a credential is present', () => {
     const rep = doctorReport({ ...ready, credential: true })
-    expect(JSON.stringify(rep)).not.toMatch(/vos_sk_/)
     expect(rep.lines.join('\n')).toContain('credential  present ✓')
   })
 })

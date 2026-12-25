@@ -12,11 +12,13 @@ import type { Server } from 'node:http'
 
 let server: Server | undefined
 
+/** Close the server now: Node 18 waits on a kept-alive connection otherwise. */
 afterEach(async () => {
-  await new Promise<void>((done) =>
-    server ? server.close(() => done()) : done(),
-  )
+  const s = server
   server = undefined
+  if (!s) return
+  s.closeAllConnections?.()
+  await new Promise<void>((done) => s.close(() => done()))
 })
 
 interface Seen {

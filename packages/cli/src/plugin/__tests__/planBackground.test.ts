@@ -234,9 +234,17 @@ describe('--background is said one way in every verb that takes it', () => {
     }
   })
 
-  it('vos backdrops has help of its own, under either spelling', () => {
+  it('vos backdrops has help of its own, under either spelling', async () => {
     const help = verbHelp('backdrops')
     expect(help).toContain('vos backdrops [--tone dark|mid|light]')
     expect(help).toContain('vos backdrops <name|url|none> [--apply <take>]')
+    const stdout = vi.mocked(process.stdout.write)
+    for (const verb of ['backdrops', 'backdrop']) {
+      stdout.mockClear()
+      expect(await run([verb, '--help']), verb).toBe(0)
+      expect(stdout.mock.calls.map((c) => String(c[0])).join(''), verb).toBe(
+        help,
+      )
+    }
   })
 })
