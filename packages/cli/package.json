@@ -67,7 +67,7 @@
     "@vosjs/driver": "^0.7.0",
     "@vosjs/editor": "workspace:^",
     "@vosjs/elements": "workspace:^",
-    "@vosjs/music": "^0.26.0",
+    "@vosjs/music": "^0.29.0",
     "@vosjs/render-core": "workspace:^",
     "@vosjs/shared": "workspace:^",
     "@vosjs/studio-core": "workspace:^",
