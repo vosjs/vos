@@ -195,9 +195,20 @@ describe('the compose guide', () => {
     expect(flat).toContain('add .vos-sounds/ to .gitignore')
     expect(text).not.toMatch(/~\/|\$HOME/)
   })
+  it('works the way the skill does: a loop first, the stock group named, the first render heard early', () => {
+    expect(flat).toContain('a loop of the main bars first')
+    expect(flat).toContain('--genre <group> --set cc0`')
+    expect(flat).toContain('`--stems groups`')
+    expect(flat).toContain('give the first whole render as a first pass')
+  })
+  it('holds over the skill it sends the agent to', () => {
+    expect(flat).toContain(
+      'the guide holds: its vos-music commands are `npx vos music` here, the CLI brought the engine so install nothing else, and the sounds stay here',
+    )
+  })
   it('never lets the agent say how the piece sounds', () => {
     expect(flat).toContain(
-      'a clean one does not mean the piece sounds good, so never say how it sounds',
+      "The check's numbers are advice: change what the piece needs, never only its rows, and never say how it sounds",
     )
     expect(flat).toContain('ask the person to listen')
   })

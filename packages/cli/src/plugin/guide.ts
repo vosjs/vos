@@ -227,45 +227,45 @@ order, saying what happened after each.
    \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write, and
    \`npx vos setup --remove\` undoes it). It copies the vos skills it ships into
    your skill directories and prints where (vos-compose carries the method;
-   open it by that path if your agent does not load it), finds a browser or
-   installs one, and ends with \`vos doctor\`.
-2. Fetch the sounds, once: \`npx vos music sounds fetch .vos-sounds\` (every
-   file is held to its hash, and a stopped run resumes), and add .vos-sounds/
-   to .gitignore. Set VOS_MUSIC_SOUNDS to that folder for every music command
-   below. When VOS_MUSIC_SOUNDS already names a folder that holds them, skip
-   the download and say so.
-3. Settle the brief. For a film or a recording in this repo,
-   \`npx vos music make <take|config.json> --out music\` writes music/BRIEF.md:
-   the length, the payoff, and the tempo that puts the payoff on a bar line.
-   For a track that stands alone, write down its use, its length in seconds,
-   and the genre and mood the person asked for. Ask only for what they did not
-   say.
+   open it by that path if your agent does not load it) and finds a browser.
+2. Fetch the sounds, once: \`npx vos music sounds fetch .vos-sounds\` (a stopped
+   run resumes), and add .vos-sounds/ to .gitignore. Put
+   VOS_MUSIC_SOUNDS=.vos-sounds in front of every music command below. When
+   that variable already names a folder, skip the download and say so: the
+   first render prints how many sound files it found.
+3. Settle the brief, in music/BRIEF.md. For a film or a recording in this
+   repo, \`npx vos music make <take|config.json> --out music\` writes it, with
+   the tempo that puts the payoff on a bar line. Otherwise write its use,
+   length, genre and mood. Ask for what the person did not say, the film
+   included; where you choose, say so.
 4. Write music/piece.js the vos-compose skill's way: read its SKILL.md and the
-   pages it sends you to before the first note, and write your own plan from
-   the brief. Its worked examples are not templates. Use the CC0 sounds unless
-   the person asks otherwise.
-5. Render and measure: \`npx vos music render music/piece.js <seconds>
-   music/out.wav --set cc0\`, then
-   \`npx vos music check music/piece.js <seconds> --set cc0\`, which reads the
-   render back as numbers beside its targets. Fix what it names and render
-   again, three rounds at least. Its report is advice: a clean one does not
-   mean the piece sounds good, so never say how it sounds.
-6. Hand it over to be heard: say where music/out.wav is and what you changed
-   in each round, and ask the person to listen. Under a recording,
-   \`npx vos score <take> --track music/out.wav\` places it. Only when they ask
-   to keep it on vos.so: \`npx vos login\` (relay its code and
-   https://vos.so/cli/auth, never print a credential), then
-   \`npx vos music push music --mix music/out.wav\` saves a private track and
-   prints its piece id: it opens at https://vos.so/studio/music/<piece id>.
-   \`npx vos music notes music --wait\` waits for the notes they leave there:
-   answer each with a new version, pushed with \`--resolves <note-id>\`.
+   pages it sends you to before the first note, and plan from the brief; its
+   examples are not templates. Where the skill differs from this guide, the
+   guide holds: its vos-music commands are \`npx vos music\` here, the CLI
+   brought the engine so install nothing else, and the sounds stay here.
+5. Render and measure, the skill's way: a loop of the main bars first, then
+   whole rounds, three at least, of
+   \`npx vos music render music/piece.js <seconds> music/out.wav --set cc0\`
+   (with the skill's \`--stems groups\`) and
+   \`npx vos music check music/piece.js <seconds> --genre <group> --set cc0\`.
+   The check's numbers are advice: change what the piece needs, never only its
+   rows, and never say how it sounds.
+6. Hand it over to be heard, and early: give the first whole render as a first
+   pass, then the last. Say where music/out.wav is and what changed each
+   round, and ask the person to listen.
+   \`npx vos score <take> --track music/out.wav\` puts it under a recording.
+   Only when they ask to keep it on vos.so: \`npx vos login\` (relay its code
+   and https://vos.so/cli/auth, never print a credential), then
+   \`npx vos music push music --mix music/out.wav\` saves a private track that
+   opens at https://vos.so/studio/music/<the id it prints>.
+   \`npx vos music notes music --wait\` waits for their notes there: answer each
+   with a version pushed with \`--resolves <note-id>\`.
 
-Reference: \`npx vos music pick\` finds a finished track in the free library,
-\`npx vos guide film\` writes a film, and https://vos.so/llms-full.txt is the
-complete CLI contract. Something broke? Tell the person what happened and ask
-whether to report it. With their yes, run
-\`npx vos feedback "<what happened>"\`, which prints what it sends before
-sending it.
+Reference: \`npx vos music pick\` finds a finished track, \`npx vos guide film\`
+writes a film, and https://vos.so/llms-full.txt is the CLI's contract.
+Something broke? Tell the person what happened and ask whether to report it.
+With their yes, run \`npx vos feedback "<what happened>"\`, which prints what it
+sends before sending it.
 `
 
 /** The steps from a clean machine to a recording of the product, open in the studio. */
