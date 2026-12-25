@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -302,5 +303,91 @@ describe('vos score', () => {
     await expect(
       cmdScore([dir, '--track', track, '--normalize', '-3']),
     ).rejects.toThrow(/--normalize expects LUFS from -30 to -6/)
+  })
+
+  /** A film written as code: a program directory of six seconds. */
+  async function writeFilm(name: string, file = 'config.json') {
+    const dir = join(root, name)
+    await mkdir(dir, { recursive: true })
+    const config = {
+      version: 2,
+      duration: 6,
+      createContent: '() => ({})',
+      createTimeline: '() => {}',
+    }
+    await writeFile(join(dir, file), JSON.stringify(config))
+    return dir
+  }
+  const readFilmDoc = async (dir: string) =>
+    JSON.parse(await readFile(join(dir, 'doc.json'), 'utf8')) as {
+      program: Record<string, unknown>
+      audio: { id: string; in: number; out: number; key: string }[]
+      still?: number
+    }
+
+  it('scores a film written as code, in the document beside its config', async () => {
+    const dir = await writeFilm('film')
+    const before = await readFile(join(dir, 'config.json'), 'utf8')
+    expect(await cmdScore([dir, '--track', track, '--at', '2'])).toBe(0)
+    const doc = await readFilmDoc(dir)
+    // The least a program document is, with the one clip; the config is
+    // the film's own and stays out of it.
+    expect(doc.program).toEqual({})
+    expect(doc.audio).toHaveLength(1)
+    expect(doc.audio[0]).toMatchObject({
+      id: SCORE_ID,
+      key: 'music/track.wav',
+      kind: 'music',
+      start: 0,
+    })
+    // The film is its config's six seconds, and the swell lands at 2 s.
+    expect(doc.audio[0].out - doc.audio[0].in).toBeCloseTo(6, 6)
+    expect(Math.abs(doc.audio[0].in - 6)).toBeLessThanOrEqual(0.5)
+    expect(await readFile(join(dir, 'config.json'), 'utf8')).toBe(before)
+  })
+
+  it('takes the config’s own path, and keeps what the document already holds', async () => {
+    const dir = await writeFilm('film-doc')
+    await writeFile(
+      join(dir, 'doc.json'),
+      JSON.stringify({
+        program: {},
+        still: 3,
+        audio: [
+          {
+            id: 'voice',
+            key: 'voice.wav',
+            kind: 'voice',
+            start: 1,
+            in: 0,
+            out: 2,
+            duration: 2,
+            gain: 1,
+          },
+        ],
+      }),
+    )
+    expect(await cmdScore([join(dir, 'config.json'), '--track', track])).toBe(0)
+    expect(await cmdScore([dir, '--track', track])).toBe(0)
+    const doc = await readFilmDoc(dir)
+    expect(doc.still).toBe(3)
+    expect(doc.audio.map((a) => a.id)).toEqual(['voice', SCORE_ID])
+    // Music under a voice goes under it.
+    expect(doc.audio[1]).toMatchObject({ duck: true })
+  })
+
+  it('names a moment in a film by seconds, never by a step', async () => {
+    const dir = await writeFilm('film-at')
+    await expect(
+      cmdScore([dir, '--track', track, '--at', 'payoff']),
+    ).rejects.toThrow(/no steps; name the moment in output seconds/)
+    expect(existsSync(join(dir, 'doc.json'))).toBe(false)
+  })
+
+  it('refuses a config with nowhere to keep a document', async () => {
+    const dir = await writeFilm('film-loose', 'launch.json')
+    await expect(
+      cmdScore([join(dir, 'launch.json'), '--track', track]),
+    ).rejects.toThrow(/keeps its sound in doc\.json beside config\.json/)
   })
 })

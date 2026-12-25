@@ -49,6 +49,7 @@ import {
   filmSummaryOf,
   findStep,
   hasVoice,
+  isRecordingDoc,
   ratedSegments,
   resolveAnchor,
 } from '@vosjs/studio-core'
@@ -68,8 +69,13 @@ import {
   createLoudnessMeter,
   loudnessFromEnergies,
 } from './videoChecks'
-import { loadTake, writeJson } from './take'
-import type { AudioClip, AudioLoudness, ProjectDoc } from '@vosjs/studio-core'
+import { loadFilm } from './film'
+import type {
+  AudioClip,
+  AudioLoudness,
+  ProjectDoc,
+  StudioDoc,
+} from '@vosjs/studio-core'
 
 /** The clip a score writes, and replaces on the next run. */
 export const SCORE_ID = SCORE_CLIP_ID
@@ -649,7 +655,7 @@ export function atStepNames(doc: ProjectDoc, most = 12): string {
  * carries the whole name.
  */
 export function resolveAt(
-  doc: ProjectDoc,
+  doc: StudioDoc,
   raw: string,
 ): { at: number; via: string } {
   const trimmed = raw.trim()
@@ -658,6 +664,11 @@ export function resolveAt(
     const at = parseFloat(trimmed)
     return { at, via: `${at}s` }
   }
+  // Steps are a recording's: a program has a clock and nothing else to name.
+  if (!isRecordingDoc(doc))
+    throw new UsageError(
+      `--at ${raw}: a film written as code has no steps; name the moment in output seconds`,
+    )
   const v = trimmed.startsWith('step:') ? trimmed.slice(5) : trimmed
   const pieces = ratedSegments(doc)
   const media = docMediaList(doc)
@@ -775,13 +786,13 @@ async function resolveTrack(
 const BOOLEAN_FLAGS = new Set(['json', 'help', 'dry-run'])
 
 const USAGE =
-  'vos score <take> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]'
+  'vos score <take|film> --track <slug|file|best> [--at <step id|m1:step id|output seconds>] [--mood <slug|tag>] [--words "…"] [--gain 0..1] [--normalize <lufs|off>] [--fade-in <s>] [--fade-out <s>] [--dry-run] [--json]'
 
 export async function cmdScore(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(argv, BOOLEAN_FLAGS)
-  const dir = positionals[0]
+  const ref = positionals[0]
   const trackRef = strFlag(flags, 'track')
-  if (!dir || !trackRef) throw new UsageError(USAGE)
+  if (!ref || !trackRef) throw new UsageError(USAGE)
   const r = createReporter(flags.json === true)
   const dryRun = flags['dry-run'] === true
   const gain = numFlag(flags, 'gain', 0.5)
@@ -804,10 +815,14 @@ export async function cmdScore(argv: string[]): Promise<number> {
   const fadeInFlag = strFlag(flags, 'fade-in')
   const fadeInAsked = numFlag(flags, 'fade-in', MID_SONG_FADE_IN)
   if (!(fadeInAsked >= 0)) throw new UsageError('--fade-in expects seconds ≥ 0')
-  const take = await loadTake(dir)
-  if (!take.doc)
-    throw new UsageError(`${dir} has no doc.json; run vos plan first`)
-  const doc = take.doc
+  const loaded = await loadFilm(ref)
+  // A program's score is kept in the document beside its config.json.
+  if (!loaded.dir)
+    throw new UsageError(
+      `${ref}: a program keeps its sound in doc.json beside config.json. Put the config in a directory of its own as config.json, then name that directory`,
+    )
+  const dir = loaded.dir
+  const doc = loaded.doc
   const atRaw = strFlag(flags, 'at')
   let at = atRaw !== undefined ? resolveAt(doc, atRaw) : null
 
@@ -1001,7 +1016,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
     )
   if (!dryRun) {
     doc.audio = [...doc.audio.filter((a) => a.id !== SCORE_ID), clip]
-    await writeJson(take.paths.doc, doc, true)
+    await loaded.writeAudio(doc.audio)
   }
   const label = measured.unit === 'LUFS' ? 'LUFS, K-weighted' : 'dBFS RMS'
   const played = clipGain(clip)
@@ -1030,6 +1045,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
   r.done(
     {
       take: resolve(dir),
+      kind: loaded.kind,
       dryRun,
       track: { key: track.key, name: track.name, duration: clip.duration },
       film: r3(film),
@@ -1051,7 +1067,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
         : {}),
       envelope,
     },
-    `${dryRun ? 'Would score' : 'Scored'} ${dir} with ${track.name} (${measured.duration.toFixed(1)}s, ${label})\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${gridLines}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json`}`,
+    `${dryRun ? 'Would score' : 'Scored'} ${ref} with ${track.name} (${measured.duration.toFixed(1)}s, ${label})\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${gridLines}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json${loaded.kind === 'program' ? ', the document beside config.json: render the film again to hear it' : ''}`}`,
   )
   return EXIT_OK
 }
