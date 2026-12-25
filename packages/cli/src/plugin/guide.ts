@@ -218,7 +218,7 @@ ${CONTRACT}
 Before you start, tell the person what you are about to do: install @vosjs/cli
 as a dev dependency (done, if you read this from the package), let \`vos setup\`
 add the vos skills and one block in AGENTS.md, download the engine's sounds
-(about 1.1 GB) into a folder of this repo that git ignores, write the piece
+(about 2.4 GB) into a folder of this repo that git ignores, write the piece
 and render it on this machine, and upload only if they asked. Tell them you
 cannot hear: you check by measurement, and they listen. Then do the steps in
 order, saying what happened after each.
