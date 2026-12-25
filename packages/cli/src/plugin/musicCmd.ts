@@ -26,7 +26,6 @@
  * each; `--json` carries every track, the refused ones with their reason.
  * When nothing fits it says so and points to composing a score.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { rankBeds, trackBySlug } from '@vosjs/shared/music'
@@ -44,16 +43,12 @@ import {
 import { privateMusicVerbs, workspaceMusic } from './musicWorkspace'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
-import {
-  fetchRead,
-  parseVosId,
-  platformOrigin,
-  readSyncState,
-} from './platform'
+import { fetchRead, parseVosId, platformOrigin } from './platform'
 import { resolveAt } from './score'
-import { loadTake, writeJson } from './take'
+import { loadFilm } from './film'
+import { writeJson } from './take'
 import type { BedTrack, FilmSummary, RankedBed } from '@vosjs/shared/music'
-import type { ProgramAnchorDoc, StudioDoc } from '@vosjs/studio-core'
+import type { StudioDoc } from '@vosjs/studio-core'
 
 const BOOLEAN_FLAGS = new Set([
   'json',
@@ -174,36 +169,6 @@ export function filterTracks(
   })
 }
 
-/** The document a path names: a take's doc.json, or a program's config.json. */
-export async function loadFilm(
-  ref: string,
-): Promise<{ doc: StudioDoc; seed: string; dir: string | null }> {
-  const path = resolve(ref)
-  if (!existsSync(path)) throw new UsageError(`${ref}: no such take or file`)
-  if (statSync(path).isDirectory()) {
-    const take = await loadTake(path)
-    if (!take.doc)
-      throw new UsageError(`${ref} has no doc.json; run vos plan first`)
-    const sync = readSyncState(path)
-    return { doc: take.doc, seed: sync?.vosId ?? basename(path), dir: path }
-  }
-  let config: Record<string, unknown>
-  try {
-    config = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
-  } catch {
-    throw new UsageError(`${ref}: not a take directory or a JSON config`)
-  }
-  if (!config || typeof config !== 'object' || !('version' in config))
-    throw new UsageError(`${ref}: a program's config.json carries a version`)
-  const doc = {
-    program: { config },
-    audio: [],
-    overlays: [],
-    objects: [],
-  } as unknown as ProgramAnchorDoc
-  return { doc, seed: basename(path, '.json'), dir: null }
-}
-
 /** The beds a `--like` names: a vos id's head document, or a slug as it is. */
 async function likedSlugs(
   refs: string[],
@@ -316,7 +281,7 @@ async function musicMake(
   if (!ref) throw new UsageError(USAGE)
   const { doc, seed, dir } = await loadFilm(ref)
   const atRaw = strFlag(flags, 'at')
-  const at = atRaw !== undefined ? resolveAt(doc as never, atRaw) : null
+  const at = atRaw !== undefined ? resolveAt(doc, atRaw) : null
   if (flags.voice === true && flags['no-voice'] === true)
     throw new UsageError('--voice and --no-voice together say nothing')
   const read = filmSummaryOf(doc, {
@@ -473,7 +438,7 @@ export async function cmdMusic(
   if (!ref) throw new UsageError(USAGE)
   const { doc, seed, dir } = await loadFilm(ref)
   const atRaw = strFlag(flags, 'at')
-  const at = atRaw !== undefined ? resolveAt(doc as never, atRaw) : null
+  const at = atRaw !== undefined ? resolveAt(doc, atRaw) : null
   if (flags.voice === true && flags['no-voice'] === true)
     throw new UsageError('--voice and --no-voice together say nothing')
   const liked = await likedSlugs(multi.like ?? [], origin)
