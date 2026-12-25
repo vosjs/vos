@@ -1,0 +1,17 @@
+id title duration bpmRange genre mood cues set cc0
+cell hits ARR lane
+VOS_MUSIC_SOUNDS check render
+js wav
+_ c3 eb3 a t dur
+RolandTR909 RolandTR808 LinnDrum vosclean
+maj9
+count up down seconds
+parts
+orbits
+tools film tempo bars
+oo aw ah uh ae eh ih er ee u o e i at fx root tail saw2sq basic tanh hard fold sinefold diode asym
+c2 vos909 vos808 vos80s
+MODE LOOP LOOPTEST cue
+upbeat chill groove cinematic minimal loop
+karlskirche notredame standrews
+space

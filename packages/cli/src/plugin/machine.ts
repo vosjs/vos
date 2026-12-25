@@ -137,6 +137,14 @@ export function fallbackSkillsHome(root: string): AgentHome {
   return { agent: 'codex', dir: join(root, '.agents'), scope: 'project' }
 }
 
+/**
+ * The skills this package ships that the catalog does not hold. They belong
+ * to the music engine and are copied from its repository at the version this
+ * package depends on (`scripts/engineSkills.mjs`), so an install through the
+ * catalog still takes them from the bundled copy.
+ */
+export const ENGINE_SKILLS: readonly string[] = ['vos-compose']
+
 /** The skills installed under one skills directory: every `<name>/SKILL.md`. */
 export function installedSkills(
   dir: string,
@@ -174,7 +182,7 @@ export const RULES_END = '<!-- vos:end -->'
 export const RULES_BODY = `## Video and music (vosso)
 - A recording of the real product: the skill product-video (installed by vos setup) records it from actions.json
 - A film written as code: the skill vos-authoring, or vos-create in the style of the person's own project; vos check, vos still and vos preview before a push
-- A track composed as code: vos music make writes the brief for a film, vos music render plays the piece, vos music check reads it back; you cannot hear it, so say what you changed and let the person listen
+- A track composed as code: the skill vos-compose (installed by vos setup); vos music make writes the brief for a film, vos music render plays the piece, vos music check reads it back; you cannot hear it, so say what you changed and let the person listen
 - Look before you cut: vos frames take --at-zooms; edit take/doc.json and re-render, never re-record
 - Hand back: vos open take serves the take into the studio at vos.so, doc.json intact
 - Local by default: vos push only when asked for a link, the shelf or a cloud render
