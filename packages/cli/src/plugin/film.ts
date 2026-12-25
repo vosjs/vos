@@ -20,13 +20,46 @@ import type { AudioClip, ProgramAnchorDoc, StudioDoc } from '@vosjs/studio-core'
 
 export interface LoadedFilm {
   doc: StudioDoc
-  /** What a ranking breaks its ties by: the film's vos, else its directory's name. */
+  /** What a ranking breaks its ties by: the film's vos, else the project it stands in. */
   seed: string
   /** Where the film's document and files live. Null for a config that stands alone. */
   dir: string | null
   kind: 'take' | 'program'
   /** Write the film's sound into its document on disk. */
   writeAudio: (audio: AudioClip[]) => Promise<void>
+}
+
+/**
+ * What tells one film from another when nothing else does. A film's own
+ * directory is `film` and a take's is `take` in every project that follows
+ * the guides, so its name alone gave every film the same order of equal
+ * tracks, and the same music. The project is what differs: the name of the
+ * nearest package above it, else the directory it stands in.
+ */
+export function filmSeed(dir: string): string {
+  const vos = readSyncState(dir)?.vosId
+  if (vos) return vos
+  let project = basename(dirname(dir))
+  let at = dirname(dir)
+  for (let up = 0; up < 6; up++) {
+    try {
+      const name = (
+        JSON.parse(readFileSync(join(at, 'package.json'), 'utf8')) as {
+          name?: unknown
+        }
+      ).name
+      if (typeof name === 'string' && name) {
+        project = name
+        break
+      }
+    } catch {
+      /* no package here: look one up */
+    }
+    const parent = dirname(at)
+    if (parent === at) break
+    at = parent
+  }
+  return `${project}/${basename(dir)}`
 }
 
 /** A program document as it lies on disk: no `source`, and no `program.config`. */
@@ -74,9 +107,7 @@ function loadProgram(ref: string, configPath: string, dir: string | null) {
   } as unknown as ProgramAnchorDoc
   const film: LoadedFilm = {
     doc,
-    seed: dir
-      ? (readSyncState(dir)?.vosId ?? basename(dir))
-      : basename(configPath, '.json'),
+    seed: dir ? filmSeed(dir) : basename(configPath, '.json'),
     dir,
     kind: 'program',
     writeAudio: async (audio) => {
@@ -113,7 +144,7 @@ export async function loadFilm(ref: string): Promise<LoadedFilm> {
   const doc = take.doc
   return {
     doc,
-    seed: readSyncState(path)?.vosId ?? basename(path),
+    seed: filmSeed(path),
     dir: path,
     kind: 'take',
     writeAudio: async (audio) => {

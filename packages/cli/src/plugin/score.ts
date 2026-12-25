@@ -58,12 +58,7 @@ import { gridWords, onGrid, planMade, readMade } from './madeMusic'
 import { UsageError, numFlag, parseArgs, strFlag } from './args'
 import { fetchMusicCatalog } from './music'
 import { EXIT_OK, createReporter } from './output'
-import {
-  fetchRead,
-  platformOrigin,
-  readSyncState,
-  unreachable,
-} from './platform'
+import { fetchRead, platformOrigin, unreachable } from './platform'
 import {
   SUB_BLOCK_SECONDS,
   createLoudnessMeter,
@@ -76,6 +71,12 @@ import type {
   ProjectDoc,
   StudioDoc,
 } from '@vosjs/studio-core'
+
+/** A library licence as a person reads it. */
+const LICENCE_WORDS: Record<string, string> = {
+  CC0: 'CC0 (public domain)',
+  Unminus: 'the Unminus License',
+}
 
 /** The clip a score writes, and replaces on the next run. */
 export const SCORE_ID = SCORE_CLIP_ID
@@ -736,6 +737,9 @@ async function resolveTrack(
   path: string
   key: string
   name: string
+  /** A library track's maker and licence, as the library lists them. */
+  artist?: string
+  license?: string
   cleanup?: () => Promise<void>
 }> {
   const local = resolve(ref)
@@ -772,6 +776,8 @@ async function resolveTrack(
     throw new Error(unreachable(new URL(track.url).origin, e))
   }
   if (!res.ok) throw new Error(`GET ${track.url} answered ${res.status}`)
+  // The wire says a track's licence; the ranking's own type has no use for it.
+  const license = (track as { license?: unknown }).license
   const tmp = await mkdtemp(join(tmpdir(), 'vos-score-'))
   const path = join(tmp, basename(new URL(track.url).pathname) || 'track')
   await writeFile(path, new Uint8Array(await res.arrayBuffer()))
@@ -779,6 +785,8 @@ async function resolveTrack(
     path,
     key: track.url,
     name: track.title,
+    ...(track.artist ? { artist: track.artist } : {}),
+    ...(typeof license === 'string' ? { license } : {}),
     cleanup: () => rm(tmp, { recursive: true, force: true }),
   }
 }
@@ -795,8 +803,9 @@ export async function cmdScore(argv: string[]): Promise<number> {
   if (!ref || !trackRef) throw new UsageError(USAGE)
   const r = createReporter(flags.json === true)
   const dryRun = flags['dry-run'] === true
-  const gain = numFlag(flags, 'gain', 0.5)
-  if (!(gain >= 0 && gain <= 1))
+  const gainAsked =
+    strFlag(flags, 'gain') === undefined ? null : numFlag(flags, 'gain', 0.5)
+  if (gainAsked !== null && !(gainAsked >= 0 && gainAsked <= 1))
     throw new UsageError('--gain expects a number from 0 to 1')
   const fadeOut = numFlag(flags, 'fade-out', 1.5)
   if (!(fadeOut >= 0)) throw new UsageError('--fade-out expects seconds ≥ 0')
@@ -823,6 +832,11 @@ export async function cmdScore(argv: string[]): Promise<number> {
     )
   const dir = loaded.dir
   const doc = loaded.doc
+  // Under a recording the music is a bed: half its level, with the page and
+  // a voice over it. In a film written as code that has no voice it is the
+  // only sound, and plays at its target.
+  const gain =
+    gainAsked ?? (loaded.kind === 'program' && !hasVoice(doc) ? 1 : 0.5)
   const atRaw = strFlag(flags, 'at')
   let at = atRaw !== undefined ? resolveAt(doc, atRaw) : null
 
@@ -837,7 +851,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
     })
     const catalog = await fetchMusicCatalog(origin)
     const film = filmSummaryOf(doc, {
-      seed: readSyncState(dir)?.vosId ?? basename(resolve(dir)),
+      seed: loaded.seed,
       ...(at ? { payoff: at.at } : {}),
       mood: strFlag(flags, 'mood'),
       words: strFlag(flags, 'words'),
@@ -886,7 +900,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
   const wanted = at ? at.at : (briefPayoff ?? null)
   const read = made
     ? filmSummaryOf(doc, {
-        seed: readSyncState(dir)?.vosId ?? basename(resolve(dir)),
+        seed: loaded.seed,
         ...(wanted !== null ? { payoff: wanted } : {}),
       })
     : null
@@ -1047,7 +1061,13 @@ export async function cmdScore(argv: string[]): Promise<number> {
       take: resolve(dir),
       kind: loaded.kind,
       dryRun,
-      track: { key: track.key, name: track.name, duration: clip.duration },
+      track: {
+        key: track.key,
+        name: track.name,
+        duration: clip.duration,
+        ...(track.artist ? { artist: track.artist } : {}),
+        ...(track.license ? { license: track.license } : {}),
+      },
       film: r3(film),
       swell,
       at: at?.at ?? null,
@@ -1067,7 +1087,7 @@ export async function cmdScore(argv: string[]): Promise<number> {
         : {}),
       envelope,
     },
-    `${dryRun ? 'Would score' : 'Scored'} ${ref} with ${track.name} (${measured.duration.toFixed(1)}s, ${label})\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${gridLines}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json${loaded.kind === 'program' ? ', the document beside config.json: render the film again to hear it' : ''}`}`,
+    `${dryRun ? 'Would score' : 'Scored'} ${ref} with ${track.name}${track.artist ? ` by ${track.artist}` : ''} (${measured.duration.toFixed(1)}s, ${label})${track.license ? `\n  licence: ${LICENCE_WORDS[track.license] ?? track.license}, as the vos.so library lists it` : ''}\n  ${sparkline(curve)}\n  ${swellLine}\n  ${placeLine}; it plays ${plan.in.toFixed(2)}..${plan.out.toFixed(2)} under the ${film.toFixed(1)}s film ${levelWords}${gridLines}${plan.notes.length ? `\n  note: ${plan.notes.join('\n  note: ')}` : ''}${dryRun ? '\n  (dry run: doc.json untouched)' : `\n  audio clip "${SCORE_ID}" ${doc.audio.length > 1 ? 'written beside the others' : 'written'} in doc.json${loaded.kind === 'program' ? ', the document beside config.json: render the film again to hear it' : ''}`}`,
   )
   return EXIT_OK
 }
