@@ -105,6 +105,10 @@ describe('the rules block is idempotent', () => {
   it('the block says the four things and names the reference', () => {
     for (const s of [
       'product-video (installed by vos setup)',
+      // the three things an agent makes, each with its way in
+      'A recording of the real product',
+      'A film written as code: the skill vos-authoring',
+      'A track composed as code: vos music make',
       'vos open take',
       'Local by default',
       'never print one',
