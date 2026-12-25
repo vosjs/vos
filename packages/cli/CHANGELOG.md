@@ -1,5 +1,15 @@
 # @vosjs/cli
 
+## 0.131.0
+
+### Minor Changes
+
+- f4b74e6: `vos music` runs on `@vosjs/music` 0.24. A piece can say who plays each bar of a job that several parts share: `cast('bass', { call, growl, turn }, 'call growl call turn')` returns each member heard only in the bars the plan names it, and a name that is not a member stops the render and says which bar. `instrument('brass-stab', notes, { orbit: 5 })` plays recorded short trumpets, trombones and a baritone sax with a quiet synth edge.
+
+### Patch Changes
+
+- c3f9507: `vos guide film` and `vos guide compose` have the agent say what `vos setup` wrote and that `npx vos setup --remove` undoes it, in a message once setup has run and again at the end. Step 1 no longer asks for the plan in a message of its own before setup: unattended agents wrote that announcement where the person may not see it, whatever the wording.
+
 ## 0.130.1
 
 ### Patch Changes
