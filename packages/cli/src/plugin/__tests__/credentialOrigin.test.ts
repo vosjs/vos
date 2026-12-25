@@ -104,8 +104,24 @@ describe('the words a refusal says', () => {
   })
 
   it('names the origin a request could not reach', async () => {
-    await expect(apiJson('http://127.0.0.1:1', '/api/vos')).rejects.toThrow(
-      /^could not reach http:\/\/127\.0\.0\.1:1 \(fetch failed.*\); is it the origin you meant\?/,
-    )
+    // Node's own fetch refuses this port before it opens a socket, with the
+    // same bare "fetch failed"; the stand-in says it without the real wait
+    // a read takes before it asks the one more time.
+    const asked = vi.fn(() => Promise.reject(new TypeError('fetch failed')))
+    vi.stubGlobal('fetch', asked)
+    vi.useFakeTimers()
+    try {
+      const refused = expect(
+        apiJson('http://127.0.0.1:1', '/api/vos'),
+      ).rejects.toThrow(
+        /^could not reach http:\/\/127\.0\.0\.1:1 \(fetch failed.*\); is it the origin you meant\?/,
+      )
+      await vi.runAllTimersAsync()
+      await refused
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+    expect(asked).toHaveBeenCalledTimes(2)
   })
 })

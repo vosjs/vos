@@ -302,9 +302,19 @@ describe('resolveBackground', () => {
 
   it('a name with the library out of reach is a usage error that says a URL needs no library', async () => {
     stubFetch(() => Promise.reject(new Error('offline')))
-    const err = await resolveBackground('mesh', opts).catch((e) => e)
-    expect(err).toBeInstanceOf(UsageError)
-    expect(err.message).toMatch(/could not be read from https:\/\/vos\.test/)
+    // A read that got no answer is asked once more after a wait: the clock
+    // here is a fake one, so the wait takes no time.
+    vi.useFakeTimers()
+    try {
+      const reading = resolveBackground('mesh', opts).catch((e) => e)
+      await vi.runAllTimersAsync()
+      const err = await reading
+      expect(err).toBeInstanceOf(UsageError)
+      expect(err.message).toMatch(/could not be read from https:\/\/vos\.test/)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -460,12 +470,23 @@ describe('openingBackdrop', () => {
 
   it('offline with nothing asked is the bare frame plus a note; an asked name is an error', async () => {
     stubFetch(() => Promise.reject(new Error('offline')))
-    const r = await openingBackdrop(undefined, 'https://vos.test')
-    expect(r.backdrop).toBeNull()
-    expect(r.note).toMatch(/could not read the backdrop library/)
-    await expect(openingBackdrop('mesh', 'https://vos.test')).rejects.toThrow(
-      UsageError,
-    )
+    // Each read waits once before it asks again: a fake clock runs the wait.
+    vi.useFakeTimers()
+    try {
+      const opening = openingBackdrop(undefined, 'https://vos.test')
+      await vi.runAllTimersAsync()
+      const r = await opening
+      expect(r.backdrop).toBeNull()
+      expect(r.note).toMatch(/could not read the backdrop library/)
+      const refused = expect(
+        openingBackdrop('mesh', 'https://vos.test'),
+      ).rejects.toThrow(UsageError)
+      await vi.runAllTimersAsync()
+      await refused
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(fetch).toHaveBeenCalledTimes(4)
   })
 
   it('a library with no ready loop is the bare frame plus a note', async () => {

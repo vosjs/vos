@@ -12,7 +12,7 @@ import {
 } from '../digestTake'
 import { planTake } from '../plan'
 import { ensureTakeDir, writeJson } from '../take'
-import type { CursorEvent } from '@vosjs/studio-core'
+import type { CursorEvent, StepSpan } from '@vosjs/studio-core'
 
 function track(): CursorEvent[] {
   const events: CursorEvent[] = []
@@ -28,7 +28,7 @@ function track(): CursorEvent[] {
   return events
 }
 
-async function makeTake(): Promise<string> {
+async function makeTake(steps?: StepSpan[]): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'vos-digest-'))
   const paths = await ensureTakeDir(dir)
   await writeJson(paths.cursor, track())
@@ -44,6 +44,7 @@ async function makeTake(): Promise<string> {
     captureHeight: 720,
     producer: 'cli',
     pageUrl: 'https://example.test/app',
+    ...(steps ? { steps } : {}),
   })
   await planTake(dir)
   return dir
@@ -91,8 +92,12 @@ describe('digestTake --no-frames', () => {
 
 describe('digestTake on a joined take', () => {
   it('digests every input after the first beside it, in the film’s time', async () => {
-    const a = await makeTake()
-    const b = await makeTake()
+    // Each take's script pressed once, at the first click of its track.
+    const pressed: StepSpan[] = [
+      { step: 0, id: 'press', do: 'click', tStart: 2, tEnd: 2.3 },
+    ]
+    const a = await makeTake(pressed)
+    const b = await makeTake(pressed)
     const alone = await digestTake(null, a, { frames: false })
     const first = alone.digest.take.outputDuration
     expect(alone.inputs).toEqual([])
@@ -151,10 +156,13 @@ describe('digestTake on a joined take', () => {
     )
     expect(m1.media).toBe('m1')
     // A step's window in the cut moves with the input, as a moment's does.
-    for (const [i, st] of m1.steps.entries()) {
-      const was = alone.digest.steps[i]!
-      if (was.output) expect(st.output.in).toBeCloseTo(was.output.in + first, 3)
-    }
+    expect(m1.steps).toHaveLength(1)
+    const stepAlone = alone.digest.steps[0]!
+    expect(stepAlone.id).toBe('press')
+    expect(stepAlone.output).not.toBeNull()
+    expect(m1.steps[0].source).toEqual(stepAlone.source)
+    expect(m1.steps[0].output.in).toBeCloseTo(stepAlone.output!.in + first, 3)
+    expect(m1.steps[0].output.out).toBeCloseTo(stepAlone.output!.out + first, 3)
     expect(m1.moments.length).toBe(alone.digest.moments.length)
     for (const [i, m] of m1.moments.entries()) {
       const was = alone.digest.moments[i]!

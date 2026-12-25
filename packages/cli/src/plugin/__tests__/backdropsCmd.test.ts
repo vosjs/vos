@@ -424,8 +424,17 @@ describe('vos backdrops, read from the platform', () => {
       'fetch',
       vi.fn(() => Promise.reject(new Error('getaddrinfo ENOTFOUND vos.test'))),
     )
-    await expect(
-      cmdBackdrops(['--origin', 'https://vos.test']),
-    ).rejects.toThrow(/vos\.test/)
+    // The read waits once before it asks again: a fake clock runs the wait.
+    vi.useFakeTimers()
+    try {
+      const refused = expect(
+        cmdBackdrops(['--origin', 'https://vos.test']),
+      ).rejects.toThrow(/vos\.test/)
+      await vi.runAllTimersAsync()
+      await refused
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

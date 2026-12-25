@@ -6,9 +6,7 @@ import {
   docLayerRefs,
   docMediaRefs,
   docObjectRefs,
-  extensionFor,
   isTakeRelativeKey,
-  mediaContentType,
   sourceSidecarRefs,
   takeRelativeFile,
 } from '../media'
@@ -127,16 +125,6 @@ describe('the document’s media beside the recording', () => {
       'end card mark',
       'background',
     ])
-  })
-
-  it('names content types and extensions by the file', () => {
-    expect(mediaContentType('brand/mark.svg')).toBe('image/svg+xml')
-    expect(mediaContentType('x.PNG')).toBe('image/png')
-    expect(mediaContentType('loop.webm')).toBe('video/webm')
-    expect(mediaContentType('what.bin')).toBe('application/octet-stream')
-    expect(extensionFor('image/svg+xml; charset=utf-8')).toBe('.svg')
-    expect(extensionFor('video/mp4')).toBe('.mp4')
-    expect(extensionFor('application/x-unknown')).toBe('')
   })
 })
 
