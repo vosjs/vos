@@ -1,5 +1,11 @@
 # @vosjs/cli
 
+## 0.131.1
+
+### Patch Changes
+
+- a8753ff: `vos guide compose` gives the size of the sound files as they are now, about 2.4 GB. It said 1.1 GB, which was the size of an earlier set.
+
 ## 0.131.0
 
 ### Minor Changes
