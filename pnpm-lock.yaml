@@ -45,8 +45,8 @@ importers:
         specifier: workspace:^
         version: link:../elements
       '@vosjs/music':
-        specifier: ^0.24.0
-        version: 0.24.0(playwright@1.61.1)
+        specifier: ^0.26.0
+        version: 0.26.0(playwright@1.61.1)
       '@vosjs/render-core':
         specifier: workspace:^
         version: link:../render-core
@@ -878,8 +878,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@vosjs/music@0.24.0':
-    resolution: {integrity: sha512-1hmA6+OMaVkCJbc60TuqM4Jgf7OP2BDMXkubcvScxYarY1aPj8npn4m1a9v3v5sPr/JwtYQUVGdO5q/7LAqQgA==}
+  '@vosjs/music@0.26.0':
+    resolution: {integrity: sha512-3CyJVHIMjdGtoe+vekU+0yYBujwT0mhTd7JFBihhFkq7GKqKyHidhoiBJsejK9iGLolxDqFnzFRlhkAwlWPgyg==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -2430,7 +2430,7 @@ snapshots:
     optionalDependencies:
       '@vosjs/driver-darwin': 0.7.0
 
-  '@vosjs/music@0.24.0(playwright@1.61.1)':
+  '@vosjs/music@0.26.0(playwright@1.61.1)':
     dependencies:
       acorn: 8.18.0
     optionalDependencies:

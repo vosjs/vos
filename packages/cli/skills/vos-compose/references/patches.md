@@ -38,7 +38,8 @@ dry. Pass the same sound on other notes with `--check`, and keep the patch only 
   of 3.7, and are `brass-stab`. The acid patch of 5.1 was picked over one with more resonance and drive, a sine sub, an echo and a
   cutoff that climbs. The bass of 3.2 was picked a second time, now over itself with a gliding cutoff and tube warmth. An organ
   with a click, warmth and a changing rotary was heard as alike with `organ_drawbar` through a slow `rotary`. The bed of 3.1 against itself
-  with a slower attack, more width and a long hall was left undecided: the wide one "like play in a large building", the plain one "more firm".
+  with a slower attack, more width and a long hall was left undecided: the wide one "like play in a large building", the plain one "more firm". So both went into one house track, the
+  same but for its eight-bar breakdown: the wide one was picked there, for the return of the drums, and as the track to keep. It is `wide-pad`.
 - In these tests every addition to a held drum and bass line or an acid line lost to the plain patch. The bouncing line of `round-bass` is the one
   bass that gained from layers.
 - Patches do not rescue a weak composition. A chill house piece whose hook and pad were moved to recorded guitar
@@ -369,13 +370,13 @@ $: keys(comp.s("sine").add(note(12))).gain(0.08)
 Start with: `lpf` and `lpenv` together (a lower `lpf` with more `lpenv` plucks; a higher `lpf` with less holds
 open), `decay` (0.4 a stab to 1.5 a held chord), `chorus` (0.3 to 0.6).
 
-### 3.10 Seven instruments by name
+### 3.10 Eight instruments by name
 
 `instrument(name, notes, { orbit, space })` plays a finished sound: its layers, the chain of its bus, and its share of a
-plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase.
-Five of them (all but `chord-stab` and `brass-stab`) then carried a one-minute nu-disco piece that the same listener picked, section by section and
+plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener, on one phrase (`wide-pad` in a track).
+Five of them (all but `chord-stab`, `brass-stab` and `wide-pad`) then carried a one-minute nu-disco piece that the same listener picked, section by section and
 whole, over the same piece on the patches in that column. Try them first when a part is one of these jobs, and design a patch
-when the part asks for something else. One piece in one style is what is known: other genres are unheard.
+when the part asks for something else. That piece and the house track of `wide-pad` are what is known: other genres are unheard.
 
 | name | what it is | picked over | range it was heard in |
 |---|---|---|---|
@@ -384,6 +385,7 @@ when the part asks for something else. One piece in one style is what is known: 
 | `glass-keys` | FM body and a glass partial over soft vibraphone and felt piano | the electric piano of 3.9 with the glassier tine | G3 to G5 |
 | `chord-stab` | two saws and a low pulse through a ladder, a hard piano on the front | the poly stab of 3.7 | A3 to B4 |
 | `brass-stab` | short trumpets, trombones an octave down, baritone sax, a quiet saw | the brass stab of 3.7 with `attack(0.03)` | G3 to B4 |
+| `wide-pad` | one soft supersaw a note, slow to open, in a long hall | 3.1, in a breakdown | D3 to Bb4 |
 | `pluck` | saw and narrow pulse with a short filter envelope, marimba and kalimba | 3.5 | D4 to E5 |
 | `lead` | gliding saw and pulse, late vibrato, a triangle below and a flute | the mono lead of 3.7 | A4 to F5 |
 
@@ -404,6 +406,10 @@ mix(10, { gain: 0 })
 - `mix()` changes any value of the bus and keeps the rest. The shared plate is bus 901 and the hall 902: `mix(902, { roomsize: 4 })`
   is a longer hall for all of them. `.duck(5)` on a kick ducks the instrument on orbit 5 and leaves its tail.
 - Controls written after `instrument(...)` reach every layer: `.late()` and `.mask()` are safe, `.lpf()` or `.gain()` replaces each layer's own.
+- `wide-pad` is for where the drums are out: a breakdown, an intro. Under a groove keep the firm bed of 3.1. In the track that was picked the bed
+  played under the drums and the pad took over for the breakdown, 4 to 5 dB louder, on a bus of its own. The kick
+  held its tail down when the drums came back: `mix(6, { comp: -24, ratio: 1.7, sidechain: 10, compattack: 0.004, comprelease: 0.2 })`, with
+  the silent key on orbit 10 as in the block above.
 - One lead and one or two others a piece. The same few in every piece will be heard as the same piece.
 
 ## 4. Not recommended: the chillwave Juno pad

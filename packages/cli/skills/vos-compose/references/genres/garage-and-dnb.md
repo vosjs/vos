@@ -87,37 +87,34 @@ the seat, and the band under 90 Hz stayed within 3 dB from bar to bar.
 ```js
 const BPM = 172
 setcpm(BPM / 4)
-// who holds each seat, a digit a bar:  1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
-const CALL  = "<1 0 1 0 1 0 0 0 1 0 1 0 1 0 0 0>"      // the line
-const GROWL = "<0 1 0 0 0 1 0 0 0 1 0 0 0 1 0 0>"      // an answer
-const NOISE = "<0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0>"      // another answer
-const TURN  = "<0 0 0 0 0 0 1 1 0 0 0 0 0 0 1 1>"      // alone for the last two bars of every eight
-const HATS  = "<1 1 1 1 1 1 0 0 1 1 1 1 1 1 0 0>"
-const RIDE  = "<0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0>"
+// who holds each seat, a name a bar
+const bass = cast('bass', {
+  call: note("e1@3 ~@2 e1 ~@2 g1@2 ~@2 e1@2 d1@2"),     // the line
+  growl: note("~@2 e2@2 ~ e2 ~@2 g2@3 ~ e2@2 ~@2"),     // an answer
+  noise: note("e1@4 ~@2 e1@2 ~@2 e1@6"),                // another answer
+  turn: note("<e1 [e1@3 d1]>"),                         // alone for the last two bars of every eight
+}, 'call growl call noise | call growl turn turn | call growl call noise | call growl turn turn')
+const tops = cast('tops', { hats: s("hh*8"), ride: s("rd*8") }, 'hats*6 ride*2 | hats*6 ~*2')
 const sub = (p) => p.s("sine").attack(0.005).release(0.05).clip(0.95).gain(0.5).orbit(2)   // one sub for the family
-const call = note("e1@3 ~@2 e1 ~@2 g1@2 ~@2 e1@2 d1@2").mask(CALL)
-const ans = note("~@2 e2@2 ~ e2 ~@2 g2@3 ~ e2@2 ~@2").mask(GROWL)
-const low = note("e1@4 ~@2 e1@2 ~@2 e1@6").mask(NOISE)
-const turn = note("<e1 [e1@3 d1]>").mask(TURN)
 // part: Kick
 $: s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").bank("RolandTR909").orbit(1)
 // part: Snare
 $: s("~ sd ~ sd").bank("RolandTR909").orbit(1)
 // part: Hats
-$: s("hh*8").bank("RolandTR909").velocity("[.5 .9]*4").hpf(6000).gain(0.4).mask(HATS).orbit(1)
+$: tops.hats.bank("RolandTR909").velocity("[.5 .9]*4").hpf(6000).gain(0.4).orbit(1)
 // part: Ride
-$: s("rd*8").bank("RolandTR909").velocity("[.85 .5]*4").decay(0.16).sustain(0).hpf(5000).gain(0.35).mask(RIDE).orbit(1)
+$: tops.ride.bank("RolandTR909").velocity("[.85 .5]*4").decay(0.16).sustain(0).hpf(5000).gain(0.35).orbit(1)
 // part: Bass
-$: stack(sub(call), call.add(note(12)).s("sawtooth").ftype("ladder").lpf(600).lpenv(2).lpdecay(0.12)
+$: stack(sub(bass.call), bass.call.add(note(12)).s("sawtooth").ftype("ladder").lpf(600).lpenv(2).lpdecay(0.12)
   .decay(0.2).sustain(0.4).release(0.05).clip(0.9).gain(0.5).orbit(2))
 // part: Growl
-$: stack(sub(ans.sub(note(12))), ans.s("sine").fmh(1).fmi(1).fmfb(0.2).lfosync(8).lfofm(5).clipper("hard").clipdb(6)
+$: stack(sub(bass.growl.sub(note(12))), bass.growl.s("sine").fmh(1).fmi(1).fmfb(0.2).lfosync(8).lfofm(5).clipper("hard").clipdb(6)
   .hpf(110).lpf(5000).clip(0.95).release(0.04).gain(0.07).orbit(3))
 // part: Noise bass
-$: stack(sub(low), low.s("sawtooth").noise(0.6).bpf(700).bpq(1.2).lfosync(4).lfobpf(2).hpf(110)
+$: stack(sub(bass.noise), bass.noise.s("sawtooth").noise(0.6).bpf(700).bpq(1.2).lfosync(4).lfobpf(2).hpf(110)
   .clip(0.95).release(0.05).gain(0.5).orbit(3))
 // part: Reese
-$: stack(sub(turn), turn.add(note(12)).s("supersaw").unison(2).detune(0.3).spread(0.7).ftype("ladder")
+$: stack(sub(bass.turn), bass.turn.add(note(12)).s("supersaw").unison(2).detune(0.3).spread(0.7).ftype("ladder")
   .lpf(saw.range(500, 2400).slow(2).cont()).res(0.15).hpf(90).clip(1).release(0.05).gain(0.5).orbit(3))
 mix(2, { monobass: 150 })
 ```
