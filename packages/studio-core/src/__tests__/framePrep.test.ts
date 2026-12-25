@@ -94,8 +94,10 @@ describe('frame prep wiring', () => {
   it('inlines ONE step source into both scopes, and syncVid runs it', () => {
     expect(config.setup).toContain('function stepPaused(vid, srcT)')
     expect(config.onFrame).toContain('function stepPaused(vid, srcT)')
-    expect(config.onFrame).toContain('stepPaused(vid, srcT)')
-    expect(config.onFrame).toContain('stepBg(bgEl, bgT)')
+    // A declaration's text holds its call's, so each call is matched where
+    // no `function ` stands before it.
+    expect(config.onFrame).toMatch(/(?<!function )stepPaused\(vid, srcT\)/)
+    expect(config.onFrame).toMatch(/(?<!function )stepBg\(bgEl, bgT\)/)
     // The paint's own copy is the fallback for stub harnesses that never
     // run setup; the two copies are the same string by construction.
     const src = FRAME_STEP_SRC.trim()
@@ -211,7 +213,9 @@ describe('the background loop on a capture page', () => {
       "if (ctx.data.videoDecodeMode === 'webcodecs' && !bgV.__vosWc)",
     )
     expect(config.setup).toContain('const bgWc = await makeWcProvider(bgm.key)')
-    expect(config.setup).toContain('seeks stay html5')
+    expect(config.setup).toContain(
+      'webcodecs provider unavailable for the background, seeks stay html5',
+    )
   })
 
   it("draws the provider's sample while paused, the element otherwise", () => {

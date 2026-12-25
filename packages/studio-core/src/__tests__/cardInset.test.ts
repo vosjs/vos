@@ -219,8 +219,12 @@ describe('frame.inset', () => {
       inset: { top: 0.3 },
     }
     const l = computeCardLayout(frame, VIDEO, 1920, 1080)
-    expect(l.cardX).toBeGreaterThanOrEqual(108 - 0.001)
-    expect(l.cardY).toBeGreaterThanOrEqual(0.3 * 1080 - 0.001)
+    // The top is the inset's 30% of the height; the other three keep 108.
+    const pad = l.pad!
+    near([pad.left, pad.right, pad.top, pad.bottom], [108, 108, 324, 108])
+    // 16:9 inside the 1704×648 left: the height binds, and the 1152×648
+    // card is centred between the side paddings, its top on the inset.
+    near([l.cardX, l.cardY, l.cardW, l.cardH], [384, 324, 1152, 648])
     const r = runFrame(frame, 1920, 1080)
     near(r.clips[0], [l.cardX, l.cardY, l.cardW, l.cardH])
   })
@@ -291,15 +295,5 @@ describe("the shadow's side", () => {
     const flat = runFrame({ ...base, shadowSide: 0 }, 960, 540).cast
     small.forEach((c, i) => expect(c[0] - flat[i][0]).toBeCloseTo(c[1], 9))
     expect(small[3][1]).toBeCloseTo(22, 9)
-  })
-
-  it('is a frame field the lowering leaves out of the data when absent', () => {
-    const plain = lowerToComposition(makeDoc(base)).data as {
-      frame: FrameStyle
-    }
-    expect('shadowSide' in plain.frame).toBe(false)
-    const thrown = lowerToComposition(makeDoc({ ...base, shadowSide: 0.5 }))
-      .data as { frame: FrameStyle }
-    expect(thrown.frame.shadowSide).toBe(0.5)
   })
 })

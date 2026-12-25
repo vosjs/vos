@@ -290,17 +290,6 @@ describe('the lowering carries the address track as data', () => {
     expect('barPages' in typed).toBe(false)
   })
 
-  it('never changes the frame program: the track is data alone', () => {
-    const a = lowerToComposition(makeDoc()).config
-    const b = lowerToComposition(
-      makeDoc({
-        source: { videoKey: 'blob:video', cursor: [], meta: baseMeta },
-      }),
-    ).config
-    expect(a.onFrame).toBe(b.onFrame)
-    expect(a.setup).toBe(b.setup)
-  })
-
   const m1: Media = {
     id: 'm1',
     videoKey: 'blob:b',

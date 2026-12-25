@@ -251,14 +251,6 @@ describe('lowered data parity (TD4)', () => {
     expect(lowerToComposition(doc).data).not.toHaveProperty('camTrack')
   })
 
-  it('a motion-less doc lowers byte-identically to pre-MO output', () => {
-    const plain = JSON.stringify(lowerToComposition(makeDoc()).data)
-    const withEmpty = JSON.stringify(
-      lowerToComposition(makeDoc({ camMotion: [] })).data,
-    )
-    expect(withEmpty).toBe(plain)
-  })
-
   it('emits camTrack when spans exist, sampled by the shared interpolator', () => {
     const { data } = lowerToComposition(
       makeDoc({

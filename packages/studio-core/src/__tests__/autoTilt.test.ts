@@ -64,6 +64,13 @@ describe('planAutoTilt', () => {
     )
     // offset 0.25 of 0.5 → half the max
     expect(half.ry).toBe(-TILT_INTENSITY_MAX.strong / 2)
+    // A focus past the frame's edge leans no farther than one on it.
+    const [past] = planAutoTilt(
+      [zoom({ in: 2, out: 5, cx: 1.4, cy: 0.5 })],
+      FULL,
+      { intensity: 'strong' },
+    )
+    expect(past.ry).toBe(-TILT_INTENSITY_MAX.strong)
   })
 
   it('skips centered focus entirely (both axes in the dead zone)', () => {

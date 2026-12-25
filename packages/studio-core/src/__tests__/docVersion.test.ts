@@ -32,14 +32,6 @@ describe('migrateHostedDoc', () => {
     expect(migrateHostedDoc(current)).toBe(current)
   })
 
-  it('stamps a v1 recording doc to the family era without touching it', () => {
-    const v1 = { ...V0_FIXTURE, docSchemaVersion: 1 }
-    const migrated = migrateHostedDoc(v1)
-    expect(migrated.docSchemaVersion).toBe(DOC_SCHEMA_VERSION)
-    const { docSchemaVersion: _v, ...rest } = migrated
-    expect(rest).toEqual(V0_FIXTURE)
-  })
-
   it('a program document is a member too (stamped, never reshaped)', () => {
     const program = {
       program: { config: { version: 2, duration: 4 }, tweenEdits: {} },

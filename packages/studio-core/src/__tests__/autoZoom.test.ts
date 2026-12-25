@@ -72,7 +72,7 @@ describe('planAutoZoom', () => {
       ],
       { width: W, height: H, style: 'snappy' },
     )[0]
-    expect(small.level).toBeGreaterThanOrEqual(large.level)
+    expect(small.level).toBeGreaterThan(large.level)
   })
 
   it('a cluster on a frame-sized element (a drag, a canvas) plans NO zoom', () => {
@@ -134,21 +134,6 @@ describe('planAutoZoom', () => {
     })
     expect(spans).toHaveLength(1) // one cluster → one span, not 3 separate zooms
     expect(spans[0].out).toBeCloseTo(3.1, 3) // last click 1.9s + hold 1.2
-  })
-
-  it('is deterministic (same track → identical spans)', () => {
-    const track: CursorTrack = [
-      {
-        t: 800,
-        x: 100,
-        y: 100,
-        type: 'down',
-        rect: { x: 50, y: 50, w: 100, h: 100 },
-      },
-    ]
-    expect(
-      planAutoZoom(track, { width: W, height: H, style: 'snappy' }),
-    ).toEqual(planAutoZoom(track, { width: W, height: H, style: 'snappy' }))
   })
 
   it('suggests a point zoom for a click-less dwell (parked cursor = sample gap)', () => {
@@ -901,14 +886,6 @@ describe('smoothCursor', () => {
     // the response never passes the endpoint
     expect(Math.max(...pts.map((p) => p.x))).toBeLessThanOrEqual(100)
     expect(pts[pts.length - 1].x).toBeGreaterThan(50)
-  })
-
-  it('is deterministic', () => {
-    const track: CursorTrack = [
-      { t: 0, x: 0, y: 0, type: 'move' },
-      { t: 500, x: 50, y: 50, type: 'move' },
-    ]
-    expect(smoothCursor(track)).toEqual(smoothCursor(track))
   })
 
   it('returns [] for an empty/position-less track', () => {

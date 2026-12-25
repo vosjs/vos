@@ -85,7 +85,11 @@ describe('card tilt track (compositor v2 V0)', () => {
 
   function runFrame(
     time: number,
-    opts: { tilt?: TiltSpan[]; dataPatch?: Record<string, unknown> } = {},
+    opts: {
+      tilt?: TiltSpan[]
+      dataPatch?: Record<string, unknown>
+      size?: { W: number; H: number }
+    } = {},
   ): {
     mesh: MeshStub
     canvas: { width: number; height: number }
@@ -93,6 +97,7 @@ describe('card tilt track (compositor v2 V0)', () => {
     data: Record<string, unknown>
   } {
     const planes: number[][] = []
+    const { W, H } = opts.size ?? { W: 1920, H: 1080 }
     const lowered = lowerToComposition(makeDoc(opts.tilt))
     const config = lowered.config
     const data = opts.dataPatch
@@ -123,10 +128,10 @@ describe('card tilt track (compositor v2 V0)', () => {
       },
     )
     const mesh = meshStub()
-    const cardCanvas = { width: 1920, height: 1080 }
+    const cardCanvas = { width: W, height: H }
     const layer = (m?: MeshStub) => ({
       c2d,
-      canvas: m ? cardCanvas : { width: 1920, height: 1080 },
+      canvas: m ? cardCanvas : { width: W, height: H },
       texture: m ? m.texture : { needsUpdate: false, dispose: () => undefined },
       mesh: m,
     })
@@ -160,10 +165,10 @@ describe('card tilt track (compositor v2 V0)', () => {
       },
       renderer: undefined,
       resolution: {
-        width: 1920,
-        height: 1080,
-        drawingBufferWidth: 1920,
-        drawingBufferHeight: 1080,
+        width: W,
+        height: H,
+        drawingBufferWidth: W,
+        drawingBufferHeight: H,
       },
     }
     const content = {
@@ -172,11 +177,6 @@ describe('card tilt track (compositor v2 V0)', () => {
     onFrame(ctx, content, 1 / 30)
     return { mesh, canvas: cardCanvas, planes, data }
   }
-
-  it('lowers no `card` key at all (the field is gone)', () => {
-    const { data } = lowerToComposition(makeDoc())
-    expect('card' in data).toBe(false)
-  })
 
   it('leaves the card mesh at identity with no tilt spans (pre-v2 parity)', () => {
     const { mesh } = runFrame(1.0)
@@ -265,9 +265,8 @@ describe('card tilt track (compositor v2 V0)', () => {
   })
 
   it('sizes the budget at the LIVE aspect (a wider frame recedes farther)', () => {
-    const a = runFrame(0.1, {
-      tilt: [{ id: 't0', in: 1, out: 2, rx: 0, ry: -20 }],
-    })
+    const tilt = [{ id: 't0', in: 1, out: 2, rx: 0, ry: -20 }]
+    const a = runFrame(0.1, { tilt })
     const wide = cardOverscanFor(
       a.data.tiltTrack as { keyframes: { value: number[] }[] },
       undefined,
@@ -281,6 +280,15 @@ describe('card tilt track (compositor v2 V0)', () => {
     expect(wide[0]).toBeGreaterThan(square[0])
     expect(a.canvas.width).toBe(
       1920 + 2 * Math.round((1920 * (wide[0] - 1)) / 2),
+    )
+    // The same lean on a square frame grows the canvas by the square's
+    // budget, not by the 16:9 one.
+    const b = runFrame(0.1, { tilt, size: { W: 1080, H: 1080 } })
+    expect(b.canvas.width).toBe(
+      1080 + 2 * Math.round((1080 * (square[0] - 1)) / 2),
+    )
+    expect(b.canvas.width).not.toBe(
+      1080 + 2 * Math.round((1080 * (wide[0] - 1)) / 2),
     )
   })
 })

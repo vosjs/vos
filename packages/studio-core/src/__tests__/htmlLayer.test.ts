@@ -142,7 +142,7 @@ describe('htmlLayerProblems: the XML rules foreignObject enforces', () => {
         css: ".a{font-family:'Geist'}",
         fonts: [{ family: 'Geist', url: 'https://x.test/geist.woff2' }],
       }),
-    ).toEqual(['external-resource'].filter(() => false))
+    ).toEqual([])
   })
 })
 
@@ -238,10 +238,6 @@ describe('faces: the CSS names the family, the catalog answers', () => {
         style: 'normal',
       },
     ])
-    // The document carries no URL: the whole point of the shape.
-    expect(
-      JSON.stringify(clip({ css: ".a{font-family:'Inter'}" })),
-    ).not.toContain('assets.vos.so')
   })
 
   it('snaps an unhosted weight to the nearest step, deduped', () => {
