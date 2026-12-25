@@ -26,6 +26,7 @@ import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
 import { run, stoppedBySkip } from '../run'
+import { browserMissing } from './browserMissing'
 
 // Each button tells the server it was pressed, so a step that ran is
 // counted by the page's own request, not by what the recorder says.
@@ -61,7 +62,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

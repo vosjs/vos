@@ -19,6 +19,7 @@ import type { Server } from 'node:http'
 import { pageSoundSink } from '../recorder'
 import { writeFixtureWav } from './fixtureMedia'
 import { makeFixtureVideo } from './videoFixture'
+import { browserMissing } from './browserMissing'
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Voices</title>
 <style>body{margin:0;font:16px system-ui}button{margin:24px;padding:12px 18px}</style>
@@ -54,7 +55,7 @@ beforeAll(async () => {
       tone: { amplitude: 0.3 },
     })
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
   server = createServer((req, res) => {
     if (req.url?.startsWith('/tone.wav')) {

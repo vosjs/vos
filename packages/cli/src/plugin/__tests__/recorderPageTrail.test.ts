@@ -18,6 +18,7 @@ import {
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
+import { browserMissing } from './browserMissing'
 
 const STYLE =
   '<style>body{margin:0;font:16px system-ui}a,button{display:inline-block;margin:24px;padding:12px 18px}</style>'
@@ -60,7 +61,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

@@ -22,6 +22,7 @@ import { recordTake as recordInto } from '../recorder'
 import { ensureTakeDir } from '../take'
 import { run } from '../run'
 import { formatShotList, shotList } from '../shotList'
+import { browserMissing } from './browserMissing'
 import type { ActionsFile } from '../actions'
 
 // The board: shapes, who is here and where their pointers are live on the
@@ -133,7 +134,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

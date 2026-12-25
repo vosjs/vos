@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { run } from '../run'
+import { browserMissing } from './browserMissing'
 import type { Server } from 'node:http'
 
 let server: Server | undefined
@@ -36,7 +37,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     await (await launchBrowser()).close()
   } catch (e) {
-    skip = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skip = browserMissing(e)
   }
 }, 60_000)
 

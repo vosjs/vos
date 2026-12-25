@@ -22,6 +22,7 @@ import {
 import { esmShModules } from '@vosjs/core/addons'
 import { ZOOM_UNRENDERED_BELOW, framesTake, zoomApexes } from '../framesTake'
 import { makeFixtureVideo } from './videoFixture'
+import { browserMissing } from './browserMissing'
 import type { ProjectDoc, RecordingMeta } from '@vosjs/studio-core'
 import type { Browser } from 'playwright'
 
@@ -128,7 +129,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
     return
   }
   dir = await mkdtemp(join(tmpdir(), 'vos-frames-zooms-'))

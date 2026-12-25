@@ -20,6 +20,7 @@ import {
   planFreshTake,
   recordTake,
 } from '@vosjs/render-core/record'
+import { browserMissing } from './browserMissing'
 import type { FrameSink, OutputSink } from '@vosjs/render-core/record'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
@@ -101,7 +102,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 
