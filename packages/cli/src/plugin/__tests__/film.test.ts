@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadFilm } from '../film'
 
@@ -30,9 +30,25 @@ describe('the film a path names', () => {
       expect(film.kind).toBe('program')
       expect(film.dir).toBe(dir)
       // One seed either way, so a pick and the score that follows agree.
-      expect(film.seed).toBe('launch')
+      expect(film.seed).toBe(`${basename(root)}/launch`)
       expect(film.doc).toMatchObject({ program: { config: CONFIG }, audio: [] })
     }
+  })
+
+  it('tells two films apart by the project each stands in, never by `film`', async () => {
+    // Every project that follows the guide keeps its film in `film/`.
+    const seeds: string[] = []
+    for (const name of ['tally', 'larder']) {
+      const project = join(root, `project-${name}`)
+      await mkdir(join(project, 'film'), { recursive: true })
+      await writeFile(join(project, 'package.json'), JSON.stringify({ name }))
+      await writeFile(
+        join(project, 'film', 'config.json'),
+        JSON.stringify(CONFIG),
+      )
+      seeds.push((await loadFilm(join(project, 'film'))).seed)
+    }
+    expect(seeds).toEqual(['tally/film', 'larder/film'])
   })
 
   it('reads the document beside the config, and writes sound back into it alone', async () => {
