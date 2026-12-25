@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeBrowser } from './closeBrowser'
 import { encodeRecording } from '../encode'
+import { browserMissing } from './browserMissing'
 import type { Browser } from 'playwright'
 
 let browser: Browser | null = null
@@ -24,7 +25,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skip = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skip = browserMissing(e)
   }
 }, 60_000)
 

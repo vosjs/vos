@@ -70,6 +70,10 @@ it('rejects invalid contact and out-of-source precision ranges', () => {
   expect(lintDoc(doc).problems.join()).toContain('cursor.precision')
   doc.cursor.precision = [{ in: 2, out: 3 }]
   expect(lintDoc(doc).problems).toEqual([])
+  Object.assign(doc.cursor, { contact: 'yes' })
+  expect(lintDoc(doc).problems).toEqual([
+    'cursor.contact must be true or false',
+  ])
 })
 it('keeps the take’s own timing mode through style copies and checks its type', () => {
   const old = sample(),

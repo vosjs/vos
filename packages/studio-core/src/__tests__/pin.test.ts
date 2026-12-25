@@ -295,7 +295,8 @@ describe('pinPlacement', () => {
       zoomTrack: null,
       base,
     })
-    expect(['right', 'left', 'below', 'above']).toContain(p.side)
+    // Nothing holds an 1800 x 1000 box whole; the left leaves the most of it.
+    expect(p.side).toBe('left')
     expect(p.clamped).toBeGreaterThan(0)
   })
 })
@@ -445,8 +446,17 @@ describe('lowering', () => {
     const pinned = lowerToComposition(
       makeDoc({ overlays: [note({ step: 'copy' })] }),
     )
-    expect(pinned.config.onFrame).toBe(plain.config.onFrame)
-    expect(pinned.config.setup).toBe(plain.config.setup)
+    // The program is the anchor's code and the studio entry's, which draws
+    // the pinned layer: with every data taken out, nothing is left to differ.
+    const program = (lowered: typeof plain) =>
+      JSON.stringify({
+        ...lowered.config,
+        data: null,
+        stack: (lowered.config.stack as Record<string, unknown>[]).map(
+          (entry) => ({ ...entry, data: null }),
+        ),
+      })
+    expect(program(pinned)).toBe(program(plain))
     expect(JSON.stringify(Object.keys(plain.data))).not.toContain('pins')
     const plainOv = (
       plain.stack[STUDIO_ENTRY_ID].overlays as Record<string, unknown>[]

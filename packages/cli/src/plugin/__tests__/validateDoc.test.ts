@@ -1925,9 +1925,20 @@ describe('styled text (overlays[].text as runs)', () => {
     ).toEqual([])
   })
 
-  it('reads the words of runs wherever it reads words', () => {
-    const r = lintDoc(textDoc([{ text: 'Ship ' }, { text: 'it', weight: 700 }]))
+  it('reads the words of runs when it says how long a caption takes to read', () => {
+    // Two words across two runs, on screen for one second.
+    const r = lintDoc(
+      textDoc([{ text: 'Ship ' }, { text: 'it', weight: 700 }], {
+        preset: 'caption',
+        duration: 1,
+      }),
+    )
     expect(r.problems).toEqual([])
+    expect(r.warnings).toContainEqual(
+      expect.stringContaining(
+        'overlays[0] (t0): “Ship it” is on screen 1.00s and its 2 words need 2.00s to be read',
+      ),
+    )
   })
 
   it('says emphasis is retired and prints the runs to write, never refuses', () => {

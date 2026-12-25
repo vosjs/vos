@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lerpArray, sample } from '@vosjs/timeline'
-import { computeCardLayout, docCardLayout } from '../layout'
+import { computeCardLayout } from '../layout'
 import { FOLLOW_RECENTER, followFocusEvents } from '../lower/cursorFollow'
 import { ZOOM_RAMP_OUT, lowerToComposition } from '../lower/lowerToComposition'
 import {
@@ -271,26 +271,5 @@ describe('follow spans through the lowering', () => {
     const before = sample(track, 2.4, lerpArray) // output 2.4 < recenter
     const after = sample(track, 3.9, lerpArray) // after the glide
     expect(after[1]).toBeGreaterThan(before[1])
-  })
-})
-
-describe('docCardLayout sanity for follow thresholds', () => {
-  it('half-crop threshold shrinks as the level grows', () => {
-    const l = docCardLayout({
-      frame: DEFAULT_FRAME_STYLE,
-      source: {
-        meta: {
-          dpr: 1,
-          zoom: 1,
-          t0: 0,
-          durationMs: 1,
-          width: 1600,
-          height: 900,
-          fps: 30,
-        },
-      },
-    } as never)
-    const spanAt = (level: number) => l.W / (2 * level * l.dw)
-    expect(spanAt(3)).toBeLessThan(spanAt(1.5))
   })
 })

@@ -41,6 +41,11 @@ const ENGINE_REPO = resolveMusicRepo(REPO_ROOT)
 const ENGINE_RANGE: string = JSON.parse(
   readFileSync(resolve(__dirname, '..', '..', '..', 'package.json'), 'utf8'),
 ).dependencies['@vosjs/music']
+const ENGINE_TAG = engineTagFor(ENGINE_RANGE)
+const ENGINE_AT_TAG =
+  ENGINE_TAG !== null &&
+  existsSync(ENGINE_REPO) &&
+  hasTag(ENGINE_REPO, ENGINE_TAG)
 const fromEngine = (rel: string): boolean =>
   ENGINE_SKILLS.some((name) => rel.startsWith(`${name}/`))
 
@@ -74,28 +79,29 @@ describe('the bundled skills', () => {
     expect(existsSync(join(BUNDLED, 'VERSION'))).toBe(true)
   })
 
-  it('match the sibling vosjs/skills checkout byte for byte, where it exists', () => {
-    const src = join(SIBLING, 'skills')
-    if (!existsSync(src)) {
-      // A clone without the sibling (CI) can only check the shape above.
-      return
-    }
-    const ours = walk(BUNDLED)
-      .filter((p) => !p.endsWith('/VERSION'))
-      .map((p) => relative(BUNDLED, p))
-      .filter((rel) => !fromEngine(rel))
-    const theirs = walk(src).map((p) => relative(src, p))
-    expect(ours, 'run: pnpm sync-skills').toEqual(theirs)
-    for (const rel of ours) {
-      expect(
-        readFileSync(join(BUNDLED, rel)),
-        `${rel} differs: run pnpm sync-skills`,
-      ).toEqual(readFileSync(join(src, rel)))
-    }
-    expect(readFileSync(join(BUNDLED, 'VERSION'), 'utf8').trim()).toBe(
-      readFileSync(join(SIBLING, 'version.txt'), 'utf8').trim(),
-    )
-  })
+  // A clone without the sibling (CI) can only check the shape above: there
+  // this is skipped, and the run says so.
+  it.skipIf(!existsSync(join(SIBLING, 'skills')))(
+    'match the sibling vosjs/skills checkout byte for byte, where it exists',
+    () => {
+      const src = join(SIBLING, 'skills')
+      const ours = walk(BUNDLED)
+        .filter((p) => !p.endsWith('/VERSION'))
+        .map((p) => relative(BUNDLED, p))
+        .filter((rel) => !fromEngine(rel))
+      const theirs = walk(src).map((p) => relative(src, p))
+      expect(ours, 'run: pnpm sync-skills').toEqual(theirs)
+      for (const rel of ours) {
+        expect(
+          readFileSync(join(BUNDLED, rel)),
+          `${rel} differs: run pnpm sync-skills`,
+        ).toEqual(readFileSync(join(src, rel)))
+      }
+      expect(readFileSync(join(BUNDLED, 'VERSION'), 'utf8').trim()).toBe(
+        readFileSync(join(SIBLING, 'version.txt'), 'utf8').trim(),
+      )
+    },
+  )
 })
 
 describe("the music engine's skills", () => {
@@ -122,27 +128,31 @@ describe("the music engine's skills", () => {
     expect(engineTagFor(undefined)).toBeNull()
   })
 
-  it('match the engine repository at the version this package depends on, where it exists', () => {
-    const tag = engineTagFor(ENGINE_RANGE)
-    expect(tag, `@vosjs/music is "${ENGINE_RANGE}"`).not.toBeNull()
-    if (!existsSync(ENGINE_REPO) || !hasTag(ENGINE_REPO, tag!)) {
-      // A clone without the engine's checkout (CI) can only check the shape.
-      return
-    }
-    for (const name of ENGINE_SKILLS) {
-      const theirs = engineSkillAt(ENGINE_REPO, tag!, name)
-      const ours = walk(join(BUNDLED, name)).map((p) =>
-        relative(join(BUNDLED, name), p),
-      )
-      expect(ours, 'run: pnpm sync-skills').toEqual(theirs.map((f) => f.rel))
-      for (const { rel, bytes } of theirs) {
-        expect(
-          readFileSync(join(BUNDLED, name, rel)).equals(bytes),
-          `${name}/${rel} differs from ${tag}: run pnpm sync-skills`,
-        ).toBe(true)
-      }
-    }
+  it('depend on an engine version that names a tag', () => {
+    expect(ENGINE_TAG, `@vosjs/music is "${ENGINE_RANGE}"`).not.toBeNull()
   })
+
+  // A clone without the engine's checkout at that tag (CI) can only check
+  // the shape: there this is skipped, and the run says so.
+  it.skipIf(!ENGINE_AT_TAG)(
+    'match the engine repository at the version this package depends on, where it exists',
+    () => {
+      const tag = ENGINE_TAG!
+      for (const name of ENGINE_SKILLS) {
+        const theirs = engineSkillAt(ENGINE_REPO, tag, name)
+        const ours = walk(join(BUNDLED, name)).map((p) =>
+          relative(join(BUNDLED, name), p),
+        )
+        expect(ours, 'run: pnpm sync-skills').toEqual(theirs.map((f) => f.rel))
+        for (const { rel, bytes } of theirs) {
+          expect(
+            readFileSync(join(BUNDLED, name, rel)).equals(bytes),
+            `${name}/${rel} differs from ${tag}: run pnpm sync-skills`,
+          ).toBe(true)
+        }
+      }
+    },
+  )
 
   it('look for the engine checkout beside the main checkout, or at MUSIC_REPO', () => {
     expect(

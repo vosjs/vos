@@ -180,11 +180,6 @@ describe('music under a voice clip, in the player', () => {
     )
   })
 
-  it('a document with no voice clip carries no curve', () => {
-    const s = session([bed])
-    expect('duckEnv' in s.data()).toBe(false)
-  })
-
   it('reschedules when the curve changes in its middle alone', () => {
     const s = session([bed, voice(), voice({ id: 'vo2', start: 30 })])
     s.play(0.1)

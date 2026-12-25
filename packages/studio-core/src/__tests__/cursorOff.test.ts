@@ -242,11 +242,23 @@ describe('ON_FRAME reads cursor.off at output time', () => {
   })
 
   it('multiplies into the idle fade, never lifts it', () => {
-    const doc = makeDoc({ off: [{ in: 4, out: 6 }] })
-    // hidden outright wins too
-    expect(
-      dotAlpha({ ...doc, cursor: { ...doc.cursor, visible: false } }, 3),
-    ).toBe(0)
+    // The pointer parks from 0 s, so its idle fade runs from 1 s to 1.35 s.
+    // A range whose leading fade crosses the same moment halves the dot
+    // again: each alone leaves half, the two together a quarter.
+    const t = 1.175
+    const off = [{ in: t + F / 2, out: 3 }]
+    const idle = dotAlpha(makeDoc({ hideWhenIdle: true }), t)
+    const ranged = dotAlpha(makeDoc({ off }), t)
+    expect(idle).toBeCloseTo(0.5, 6)
+    expect(ranged).toBeCloseTo(0.5, 6)
+    expect(dotAlpha(makeDoc({ hideWhenIdle: true, off }), t)).toBeCloseTo(
+      0.25,
+      6,
+    )
+    // Where the idle fade has hidden the dot, a range elsewhere leaves it
+    // hidden.
+    const later = [{ in: 8, out: 9 }]
+    expect(dotAlpha(makeDoc({ hideWhenIdle: true, off: later }), 3)).toBe(0)
   })
 })
 

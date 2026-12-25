@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeBrowser } from './closeBrowser'
 import { checkVideo } from '../checkVideo'
 import { makeFixtureVideo } from './videoFixture'
+import { browserMissing } from './browserMissing'
 import type { FixtureSpec } from './videoFixture'
 import type { Browser } from 'playwright'
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

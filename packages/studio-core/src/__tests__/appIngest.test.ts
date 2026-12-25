@@ -90,16 +90,18 @@ describe("ingesting an app window's take", () => {
       height: doc.source.meta.height,
       duration: doc.source.meta.durationMs / 1000,
     })
-    expect(spans.length).toBeGreaterThan(0)
-    for (const s of spans) {
-      expect(s.in).toBeGreaterThanOrEqual(0)
+    // The press, the typing, the press again.
+    expect(spans.map((s) => s.id)).toEqual(['z0', 'k0', 'z1'])
+    // Each focus is a fraction of the WINDOW, not of a screen: the button's
+    // centre (600, 17) and the field's (176, 74) over 656×422.
+    expect(spans[0].cx).toBeCloseTo(600 / 656, 2)
+    expect(spans[0].cy).toBeCloseTo(17 / 422, 2)
+    expect(spans[1].cx).toBeCloseTo(176 / 656, 2)
+    expect(spans[1].cy).toBeCloseTo(74 / 422, 2)
+    expect(spans[2].cx).toBeCloseTo(600 / 656, 2)
+    expect(spans[2].cy).toBeCloseTo(17 / 422, 2)
+    for (const s of spans)
       expect(s.out).toBeLessThanOrEqual(meta.durationMs / 1000 + 1e-6)
-      // the focus is a fraction of the WINDOW, not of a screen
-      expect(s.cx).toBeGreaterThanOrEqual(0)
-      expect(s.cx).toBeLessThanOrEqual(1)
-      expect(s.cy).toBeGreaterThanOrEqual(0)
-      expect(s.cy).toBeLessThanOrEqual(1)
-    }
   })
 
   it('a page take is untouched: it still wears the platform bar', () => {

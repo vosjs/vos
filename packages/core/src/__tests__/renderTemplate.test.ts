@@ -20,8 +20,9 @@ describe('generateRenderTemplate', () => {
         mode: 'playback',
         threeVersion: '0.170.0',
       })
-      expect(html).toContain('esm.sh/three@0.170.0')
-      expect(html).toContain('libs/draco/')
+      expect(html).toContain(
+        "window.__THREE_DRACO_PATH__ = 'https://esm.sh/three@0.170.0&target=es2022/examples/jsm/libs/draco/';",
+      )
     })
 
     it('injects DRACO path in capture modes too', () => {
@@ -183,9 +184,17 @@ describe('generateRenderTemplate', () => {
       expect(html).toContain('height: 600px')
     })
 
-    it('includes elements block placeholder when no bundle provided', () => {
+    it('inlines the elements bundle a host hands in, and names no factory without one', () => {
       const html = generateRenderTemplate(sampleCode, { mode: 'playback' })
-      expect(html).toContain('window.__vos__')
+      expect(html).not.toContain('__vosElementsFactory')
+      const withBundle = generateRenderTemplate(sampleCode, {
+        mode: 'playback',
+        elementsBundleCode: '/* the elements bundle */',
+      })
+      expect(withBundle).toContain('/* the elements bundle */')
+      expect(withBundle).toContain(
+        'window.__vos__.elements = __vosElementsFactory.createVosElements(THREE);',
+      )
     })
   })
 
@@ -333,7 +342,7 @@ describe('generateRenderTemplate', () => {
         mode: 'playback',
         threeVersion: '0.170.0',
       })
-      expect(html).toContain('three@0.170.0')
+      expect(html).toContain('"three": "https://esm.sh/three@0.170.0')
     })
 
     it('uses custom gsap version in importmap', () => {

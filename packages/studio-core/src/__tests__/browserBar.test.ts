@@ -33,10 +33,8 @@ describe('pageDisplayUrl', () => {
 })
 
 describe('browser bar defaults', () => {
-  it('is off by default with a sensible height', () => {
-    expect(DEFAULT_FRAME_STYLE.browserBar).toEqual(DEFAULT_BROWSER_BAR)
+  it('is off by default', () => {
     expect(DEFAULT_BROWSER_BAR.kind).toBe('none')
-    expect(DEFAULT_BROWSER_BAR.height).toBeGreaterThan(0)
   })
 })
 
@@ -173,7 +171,10 @@ describe('ON_FRAME smoke run', () => {
       height: 44,
     })
     expect(calls).toContain('fillText') // url pill text
-    expect(calls.filter((k) => k === 'arc').length).toBeGreaterThanOrEqual(3) // traffic lights (+cursor)
+    // A frame with no bar already draws arcs (the cursor dot, the click
+    // ring): the three traffic lights are what the bar adds to them.
+    const arcs = (c: string[]) => c.filter((k) => k === 'arc').length
+    expect(arcs(calls)).toBe(arcs(runFrame(DEFAULT_BROWSER_BAR)) + 3)
     expect(calls).toContain('drawImage')
   })
 

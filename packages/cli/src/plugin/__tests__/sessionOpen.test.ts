@@ -22,6 +22,9 @@ import { openSessionWindow, systemChromePath } from '../session'
 import { parseProcessTable, readCookieRows } from '../sessionWindow'
 import type { Server } from 'node:http'
 
+/** A real window opens on the screen, so the test runs only when asked. */
+const asked = process.env.VOS_TEST_SESSION_WINDOW === '1'
+
 let server: Server | undefined
 let base = ''
 let skip = ''
@@ -29,14 +32,11 @@ let skip = ''
 const opened: string[] = []
 
 beforeAll(async () => {
-  if (process.env.VOS_TEST_SESSION_WINDOW !== '1')
-    skip = 'opens a real Chrome window; set VOS_TEST_SESSION_WINDOW=1 to run it'
-  if (!skip)
-    try {
-      systemChromePath()
-    } catch (e) {
-      skip = e instanceof Error ? e.message.split(':')[0] : String(e)
-    }
+  try {
+    systemChromePath()
+  } catch (e) {
+    skip = e instanceof Error ? e.message.split(':')[0] : String(e)
+  }
   if (!skip && process.platform === 'linux' && !process.env.DISPLAY)
     skip = 'no display to open a window on'
   if (!skip && process.platform === 'win32')
@@ -112,7 +112,7 @@ async function closeOnlyPage(dir: string): Promise<void> {
   throw new Error('the session window never showed its page')
 }
 
-describe('vos session open saves when the window closes', () => {
+describe.skipIf(!asked)('vos session open saves when the window closes', () => {
   it('quits its own Chrome on the last page closed, and the cookie is on disk', async () => {
     if (skip) {
       console.warn(`skipped: ${skip}`)

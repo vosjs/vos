@@ -198,15 +198,17 @@ describe('the door a recording comes home through', () => {
     const dir = takeDir({ meta: { durationMs: 80 } })
     const server = await startTakeServer(dir, {})
     try {
+      // The door has no rule about size: four megabytes cross a stream's
+      // buffer as many times over as a recording's hundreds do.
       const part = Buffer.alloc(1024 * 1024, 7)
       const status = await post(server.base, 'recording.webm', (req) => {
-        for (let i = 0; i < 24; i++) req.write(part)
+        for (let i = 0; i < 4; i++) req.write(part)
         req.end()
       })
       expect(status).toBe(200)
       const saved = readFileSync(join(dir, 'recording.webm'))
-      expect(saved.length).toBe(24 * 1024 * 1024)
-      expect(saved.every((b) => b === 7)).toBe(true)
+      expect(saved.length).toBe(4 * 1024 * 1024)
+      expect(saved.equals(Buffer.alloc(4 * 1024 * 1024, 7))).toBe(true)
       expect(readdirSync(dir).filter((n) => n.endsWith('.part'))).toEqual([])
     } finally {
       server.close()

@@ -73,7 +73,8 @@ describe('applyTemplate with a program document', () => {
       from: 'vos-callout',
     })
     const clip = out.doc.overlays?.find((o) => o.id === 'callout')
-    expect(clip).toBeDefined()
+    // Four seconds of program, ending with the twenty of footage.
+    expect(clip).toMatchObject({ start: 16, from: 'vos-callout' })
     expect(out.doc.freeze ?? []).toEqual([])
   })
 })

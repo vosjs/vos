@@ -93,9 +93,9 @@ describe('zoom', () => {
     expect(
       one({ do: 'expect', gone: '#stop', timeout: 1200, zoom: false }),
     ).toEqual([])
-    expect(one({ do: 'expect', selector: '#done', zoom: true })[0]).toMatch(
-      /an expect shows nothing to zoom on|a expect shows nothing to zoom on/,
-    )
+    expect(one({ do: 'expect', selector: '#done', zoom: true })).toEqual([
+      'steps[0]: zoom marks a gesture (click, drag, type, paste, press, hover); a expect shows nothing to zoom on ("zoom": false on it is allowed: the wait is watched whole)',
+    ])
   })
 })
 

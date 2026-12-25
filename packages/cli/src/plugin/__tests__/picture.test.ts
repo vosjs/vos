@@ -123,14 +123,15 @@ describe('decodePng', () => {
 
   it('refuses what is not a readable PNG rather than guessing', () => {
     expect(decodePng(new Uint8Array([1, 2, 3]))).toBeNull()
-    expect(
-      decodePng(new Uint8Array(Buffer.from('RIFF....WEBP', 'ascii'))),
-    ).toBeNull()
+    // A whole picture under another format's first bytes is not a PNG.
+    const renamed = encodePng(cardOnPlate())
+    renamed.set(Buffer.from('RIFF', 'ascii'))
+    expect(decodePng(renamed)).toBeNull()
   })
 })
 
 describe('measureStill', () => {
-  it('reads the ground, the card, its width, padding and the shadow band', () => {
+  it('reads the ground, the card, its width and padding, and no shadow in a flat band', () => {
     const m = measureStill(cardOnPlate())
     expect(m.ground).toBe('#f0f2f4')
     expect(m.card).not.toBeNull()
@@ -139,6 +140,9 @@ describe('measureStill', () => {
     expect(m.bleed).toEqual([])
     expect(m.separation).toBeGreaterThan(2)
     expect(m.ink).toBeGreaterThan(0.02)
+    // The band under the card is one flat colour: a hard edge. A shadow
+    // is read only where the dark rises toward the card.
+    expect(m.shadow).toBe(0)
   })
 
   it('a full-bleed frame bleeds on all four sides with no shadow to read', () => {

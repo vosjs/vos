@@ -12,6 +12,7 @@ import { createServer } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeBrowser } from './closeBrowser'
 import { recordTake } from '@vosjs/render-core/record'
+import { browserMissing } from './browserMissing'
 import type { FrameSink } from '@vosjs/render-core/record'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
@@ -40,7 +41,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 
@@ -123,9 +124,11 @@ describe('the recorder over a real Playwright driver', () => {
       browser,
       `${base}/`,
       {
+        // An expect that never held is a skipped step too, and says so in a
+        // fifth of a second where a click looks for eight.
         steps: [
           { do: 'click', selector: '#cta' },
-          { do: 'click', selector: '#missing' },
+          { do: 'expect', selector: '#missing', timeout: 0.2 },
         ],
       },
       { frame: () => void framesSeen++ },
@@ -134,8 +137,8 @@ describe('the recorder over a real Playwright driver', () => {
     )
     expect(framesSeen).toBe(0)
     expect(result.frames).toEqual([])
-    expect(result.skipped).toEqual([
-      { step: 1, do: 'click', selector: '#missing' },
+    expect(result.skipped).toMatchObject([
+      { step: 1, do: 'expect', selector: '#missing' },
     ])
   }, 120_000)
 })

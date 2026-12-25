@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cmdIngest, readTraceFile } from '../ingest'
+import { writeFixtureMp4 } from './fixtureMedia'
 
 let dir: string
 beforeAll(async () => {
@@ -132,20 +133,23 @@ describe('cmdIngest', () => {
   })
 
   it('refuses a bad trace before touching the output directory', async () => {
-    const video = join(dir, 'fake.webm')
-    await writeFile(video, 'not a video')
+    // A video the probe reads, so the trace is what the command refuses.
+    const video = join(dir, 'shot.mp4')
+    await writeFixtureMp4(video, { seconds: 2 })
+    const trace = join(dir, 'bad-trace.txt')
+    await writeFile(trace, 'hello')
     const out = join(dir, 'take-untouched')
     await expect(
       cmdIngest([
         video,
         '--cursor',
-        join(dir, 'notes.txt'),
+        trace,
         '--out',
         out,
         '--background',
         'none',
       ]),
-    ).rejects.toThrow()
+    ).rejects.toThrow(/bad-trace\.txt: not a trace the recorder reads/)
     const { existsSync } = await import('node:fs')
     expect(existsSync(out)).toBe(false)
   })

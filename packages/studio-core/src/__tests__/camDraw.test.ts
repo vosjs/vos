@@ -270,6 +270,77 @@ describe('camBubbleRect mirrors the painted geometry', () => {
 })
 
 describe('cam bubble look knobs (radius / border / shadow)', () => {
+  const g = globalThis as Record<string, unknown>
+
+  afterEach(() => {
+    delete g.window
+    delete g.__vosTimeline
+  })
+
+  /**
+   * What ON_FRAME does to the 2D context around the bubble, a call as its
+   * name and an assignment as `key:value`: `before` runs from the screen
+   * video's draw to the bubble's own (the last drawImage), `after` from
+   * there to the end of the frame.
+   */
+  function camPaint(camStyle: Partial<CamStyle> = {}) {
+    const doc = makeCamDoc()
+    doc.cam = { ...doc.cam, ...camStyle }
+    const { config, data } = lowerToComposition(doc)
+    const onFrame = new Function(
+      `"use strict"; return (${config.onFrame as string})`,
+    )() as (ctx: unknown, content: unknown, dt: number) => void
+    g.window = { __vos__: { isPaused: true } }
+    g.__vosTimeline = { mapTime, rateAt, sample, lerpArray }
+    const log: string[] = []
+    const c2d = new Proxy(
+      {},
+      {
+        get: (_t, key: string) => {
+          if (key === 'measureText') return () => ({ width: 42 })
+          if (key === 'createLinearGradient')
+            return () => ({ addColorStop: () => {} })
+          return () => {
+            log.push(key)
+          }
+        },
+        set: (_t, key: string, v: unknown) => {
+          log.push(`${key}:${String(v)}`)
+          return true
+        },
+      },
+    )
+    const refs = {
+      c2d,
+      canvas: { width: 1920, height: 1080 },
+      texture: { needsUpdate: false, dispose: () => undefined },
+      video: makeVideoStub(2),
+      cam: makeVideoStub(2),
+    }
+    onFrame(
+      {
+        time: 1,
+        data,
+        renderer: undefined,
+        resolution: {
+          width: 1920,
+          height: 1080,
+          drawingBufferWidth: 1920,
+          drawingBufferHeight: 1080,
+        },
+      },
+      { refs },
+      1 / 30,
+    )
+    const screen = log.indexOf('drawImage')
+    const bubble = log.lastIndexOf('drawImage')
+    expect(bubble).toBeGreaterThan(screen)
+    return {
+      before: log.slice(screen + 1, bubble),
+      after: log.slice(bubble + 1),
+    }
+  }
+
   it('the rounded radius follows cam.radius, default 18·s', () => {
     const rounded = { ...DEFAULT_CAM_STYLE, shape: 'rounded' as const }
     expect(camBubbleRect(rounded, 1920, 1080).radius).toBe(18)
@@ -291,9 +362,21 @@ describe('cam bubble look knobs (radius / border / shadow)', () => {
   })
 
   it('ON_FRAME defaults absent shadow to soft and the ring to the house 3px', () => {
-    const { config } = lowerToComposition(makeCamDoc())
-    const onFrame = (config as { onFrame: string }).onFrame
-    expect(onFrame).toContain("camS.shadow || 'soft'")
-    expect(onFrame).toContain('camS.border ? camS.border.width : 3')
+    const { before, after } = camPaint()
+    expect(before).toContain('shadowColor:rgba(0,0,0,0.4)')
+    expect(before).toContain('shadowBlur:30')
+    expect(before).toContain('shadowOffsetY:10')
+    expect(after).toContain('strokeStyle:rgba(255,255,255,0.9)')
+    expect(after).toContain('lineWidth:3')
+    // They are the bubble's own: with its shadow and its ring off, the frame
+    // sets none of them there.
+    const bare = camPaint({
+      shadow: 'none',
+      border: { width: 0, color: '#fff' },
+    })
+    expect(bare.before.filter((k) => k.startsWith('shadow'))).toEqual([])
+    expect(
+      bare.after.filter((k) => /^(strokeStyle|lineWidth):/.test(k)),
+    ).toEqual([])
   })
 })

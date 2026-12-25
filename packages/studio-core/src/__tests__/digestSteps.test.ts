@@ -47,7 +47,9 @@ function doc(): ProjectDoc {
     'recording.webm',
   ).doc
   d.segments = [{ in: 0, out: 6 }]
-  d.speed = [{ id: 's', in: 2, out: 6, rate: 2 }]
+  // The kept footage plays at double speed: a step's window in the cut is
+  // half as far in, and half as long, as its window in the footage.
+  d.speed = [{ id: 's', in: 0, out: 6, rate: 2 }]
   return d
 }
 
@@ -59,7 +61,7 @@ describe('digestSteps', () => {
       do: 'click',
       selector: '#share',
       source: { in: 1, out: 1.4 },
-      output: { in: 1, out: 1.4 },
+      output: { in: 0.5, out: 0.7 },
       navigated: true,
       url: 'https://x.test/share',
       text: 'https://x.test/s/abc123',

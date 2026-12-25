@@ -15,6 +15,7 @@ import { planAutoZoom } from '@vosjs/studio-core'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
+import { browserMissing } from './browserMissing'
 
 // The picture stands at (320, 60), 640 x 360, and appears 250 ms after
 // Play is pressed; Play is a small button at the bottom left. Further down
@@ -51,7 +52,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

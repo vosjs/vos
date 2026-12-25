@@ -3,13 +3,14 @@
  * makes with it, against a fake client: an answer it can read, every way
  * it cannot (each a warning, never a block), and the refusal's words.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CAM_STYLE,
   DEFAULT_CURSOR_STYLE,
   DEFAULT_FRAME_STYLE,
 } from '@vosjs/studio-core'
 import {
+  ENGINE_TIMEOUT_MS,
   PlatformBehindError,
   checkPlatformPlays,
   readPlatformEngine,
@@ -179,13 +180,20 @@ describe('checkPlatformPlays', () => {
       fetchImpl: answer(200, { studioCore: '0.44.0' }),
     })
     expect(current).toEqual({ doc: d, lines: [], baked: [] })
-    const unknown = await checkPlatformPlays(d, {
-      origin,
-      fetchImpl: hang,
-    })
+    // The platform never answers: the check gives up at its own two seconds,
+    // on a clock the test moves.
+    vi.useFakeTimers()
+    let unknown: Awaited<ReturnType<typeof checkPlatformPlays>>
+    try {
+      const checking = checkPlatformPlays(d, { origin, fetchImpl: hang })
+      await vi.advanceTimersByTimeAsync(ENGINE_TIMEOUT_MS)
+      unknown = await checking
+    } finally {
+      vi.useRealTimers()
+    }
     expect(unknown.doc).toBe(d)
     expect(unknown.lines[0]).toMatch(
       /^could not read which studio-core vos\.example renders with \(GET https:\/\/vos\.example\/api\/engine did not answer within 2 s\); pushing without checking/,
     )
-  }, 10_000)
+  })
 })

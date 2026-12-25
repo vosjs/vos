@@ -4,7 +4,6 @@ import {
   clickTimes,
   destinationMechanics,
   endCardInk,
-  pickTrack,
   proposeMotion,
   templateWords,
 } from '../motionPlan'
@@ -188,7 +187,9 @@ describe('proposeTransitions (a page change is a cut that moves)', () => {
 
 describe('proposeMotion (the cut’s motion as data on the document)', () => {
   it('writes the entrance, the end card, a caption per beat, a bed and clicks onto the document', () => {
-    const p = proposeMotion(doc(), {
+    const input = doc()
+    const before = structuredClone(input)
+    const p = proposeMotion(input, {
       words: { headline: 'Ship it', brand: 'vosso', release: '1.7' },
       launch: { music: 'upbeat' },
       captions: [{ step: 1, id: 'hover', caption: 'Every program is a video' }],
@@ -249,7 +250,7 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     // The document it writes is a document the lint accepts.
     expect(lintDoc(p.doc).problems).toEqual([])
     // Pure: the input is untouched.
-    expect(doc().endCard).toBeUndefined()
+    expect(input).toEqual(before)
   })
 
   it('replaces only its own proposals on a second pass and keeps the maker’s clips', () => {
@@ -652,10 +653,7 @@ describe('proposeMotion (the cut’s motion as data on the document)', () => {
     )
   })
 
-  it('pickTrack and clickTimes', () => {
-    expect(pickTrack(catalog, 'calm')!.slug).toBe('slow-tide')
-    expect(pickTrack(catalog, 'none')).toBeNull()
-    expect(pickTrack(null, 'upbeat')).toBeNull()
+  it('clickTimes reads the take’s clicks in output seconds, inside the range', () => {
     expect(clickTimes(doc(), [3, 34])).toEqual([1, 6])
   })
 
@@ -822,6 +820,7 @@ describe('the end card keeps a freeze the take owns at its end', () => {
     expect(atEnd).toHaveLength(1)
     expect(atEnd[0]).toMatchObject({ id: 'rest' })
     expect(atEnd[0].from).toBeUndefined()
-    expect(atEnd[0].seconds).toBeGreaterThanOrEqual(1)
+    // It came in at 1 s; the card's words stay up for 2.5.
+    expect(atEnd[0].seconds).toBe(2.5)
   })
 })

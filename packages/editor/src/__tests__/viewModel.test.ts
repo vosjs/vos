@@ -23,6 +23,8 @@ describe('viewModel math', () => {
     ).toBe(true)
     // majors land on the step grid
     const step = majors[1].t - majors[0].t
+    // 10 s across 800 px: 1 s is the first step with majors 72 px apart.
+    expect(step).toBe(1)
     for (let i = 1; i < majors.length; i++) {
       expect(majors[i].t - majors[i - 1].t).toBeCloseTo(step, 6)
     }

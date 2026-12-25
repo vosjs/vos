@@ -243,7 +243,7 @@ function harness(objects?: ObjectClip[]) {
 }
 
 describe('object clips (V3)', () => {
-  it('omits objects from data when absent (byte parity) and skips with no pool', () => {
+  it('omits objects from data when absent (byte parity)', () => {
     expect('objects' in lowerToComposition(makeDoc()).data).toBe(false)
   })
 

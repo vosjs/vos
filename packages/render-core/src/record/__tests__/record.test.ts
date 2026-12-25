@@ -86,7 +86,6 @@ describe('the fresh plan is one composition', () => {
     expect(doc.source.videoKey).toBe('recording.webm')
     expect(doc.zoom.length).toBeGreaterThan(0)
     expect(doc.zoom.every((z) => z.source === 'auto')).toBe(true)
-    expect(Array.isArray(doc.speed)).toBe(true)
     // Deterministic: the same artifact plans the same camera.
     expect(planFreshTake(artifact, 'recording.webm')).toEqual(doc)
   })

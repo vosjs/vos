@@ -20,6 +20,7 @@ import {
   planFreshTake,
   recordTake,
 } from '@vosjs/render-core/record'
+import { browserMissing } from './browserMissing'
 import type { FrameSink, OutputSink } from '@vosjs/render-core/record'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
@@ -101,7 +102,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 
@@ -242,9 +243,10 @@ describe('a guarded step', () => {
 })
 
 describe('await waits off camera', () => {
-  it('cuts the wait out of the footage: no gap, the cut in meta.skips, a segment boundary', async () => {
+  it('cuts the wait out of the footage: no gap, the cut in meta.skips, a segment boundary; and says start, a heartbeat while it waits, and end', async () => {
     if (!browser) return
     const frames: number[] = []
+    const events: Record<string, unknown>[] = []
     const started = Date.now()
     const result = await recordTake(
       browser,
@@ -264,7 +266,11 @@ describe('await waits off camera', () => {
       },
       { frame: () => void frames.push(0) },
       () => {},
-      { env: {} },
+      {
+        env: {},
+        onEvent: (e) => void events.push(e),
+        awaitHeartbeatMs: 500,
+      },
     )
     const wallMs = Date.now() - started
     const skips = result.meta.skips ?? []
@@ -304,6 +310,18 @@ describe('await waits off camera', () => {
     )
     expect(doc.segments.map((s) => s.in)).toEqual([0, skip.at])
     expect(doc.segments[0].out).toBe(skip.at)
+    // A long await reports progress, so a host reading the events is never
+    // left with silence. Each step also says when it starts and ends; these
+    // are the await's own.
+    const awaits = events.filter((e) => e.event === 'await')
+    const phases = awaits.map((e) => e.phase)
+    expect(phases[0]).toBe('start')
+    expect(phases.at(-1)).toBe('end')
+    expect(phases.filter((p) => p === 'wait').length).toBeGreaterThanOrEqual(3)
+    expect(awaits.every((e) => e.id === 'ready')).toBe(true)
+    const end = awaits.at(-1)!
+    expect(end.held).toBe(true)
+    expect(end.ms).toBeGreaterThan(2000)
   }, 60_000)
 
   it('stops the take when it times out, and goes on when told to', async () => {
@@ -569,72 +587,45 @@ describe('a rehearsal of a step that spends', () => {
   }, 90_000)
 })
 
-describe('a long await reports progress', () => {
-  it('says start, a heartbeat while it waits, and end', async () => {
-    if (!browser) return
-    const events: Record<string, unknown>[] = []
-    await recordTake(
-      browser,
-      `${base}/`,
-      {
-        viewport: VIEWPORT,
-        steps: [
-          { do: 'click', selector: '#start', ms: 50 },
-          {
-            id: 'ready',
-            do: 'await',
-            until: { selector: '#result' },
-            poll: 0.2,
-          },
-        ],
-      },
-      frameSink(),
-      () => {},
-      {
-        dryRun: true,
-        env: {},
-        onEvent: (e) => void events.push(e),
-        awaitHeartbeatMs: 500,
-      },
-    )
-    // Each step also says when it starts and ends; these are the await's own.
-    const awaits = events.filter((e) => e.event === 'await')
-    const phases = awaits.map((e) => e.phase)
-    expect(phases[0]).toBe('start')
-    expect(phases.at(-1)).toBe('end')
-    expect(phases.filter((p) => p === 'wait').length).toBeGreaterThanOrEqual(3)
-    expect(awaits.every((e) => e.id === 'ready')).toBe(true)
-    const end = awaits.at(-1)!
-    expect(end.held).toBe(true)
-    expect(end.ms).toBeGreaterThan(2000)
-  }, 60_000)
-
-  it('records no skip and splits nothing when it held at once', async () => {
-    if (!browser) return
-    const result = await recordTake(
-      browser,
-      `${base}/`,
-      {
-        viewport: VIEWPORT,
-        steps: [
-          { do: 'await', until: { selector: '#buy' } },
-          { do: 'wait', ms: 200 },
-        ],
-      },
-      frameSink(),
-      () => {},
-      { env: {} },
-    )
-    expect(result.meta.skips).toBeUndefined()
-    // Held on its first read: a second read comes a poll interval (2 s)
-    // later, so anything under that is one read, however slow the machine.
-    expect(result.meta.steps?.[0].offCameraMs).toBeLessThan(AWAIT_POLL_S * 1000)
-    const doc = planFreshTake(
-      { videoKey: 'recording.webm', cursor: result.events, meta: result.meta },
-      'recording.webm',
-    )
-    expect(doc.segments).toHaveLength(1)
-  }, 60_000)
+describe('an await that held on its first read', () => {
+  // A wait of 250 ms or more is cut, and one read can take that long on a
+  // busy machine: a run or two may be cut, never every one.
+  it(
+    'records no skip and splits nothing when it held at once',
+    { retry: 2, timeout: 60_000 },
+    async () => {
+      if (!browser) return
+      const result = await recordTake(
+        browser,
+        `${base}/`,
+        {
+          viewport: VIEWPORT,
+          steps: [
+            { do: 'await', until: { selector: '#buy' } },
+            { do: 'wait', ms: 200 },
+          ],
+        },
+        frameSink(),
+        () => {},
+        { env: {} },
+      )
+      expect(result.meta.skips).toBeUndefined()
+      // Held on its first read: a second read comes a poll interval (2 s)
+      // later, so anything under that is one read, however slow the machine.
+      expect(result.meta.steps?.[0].offCameraMs).toBeLessThan(
+        AWAIT_POLL_S * 1000,
+      )
+      const doc = planFreshTake(
+        {
+          videoKey: 'recording.webm',
+          cursor: result.events,
+          meta: result.meta,
+        },
+        'recording.webm',
+      )
+      expect(doc.segments).toHaveLength(1)
+    },
+  )
 })
 
 describe('vos record --dry-run', () => {

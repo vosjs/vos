@@ -40,10 +40,10 @@ interface Seen {
   body: Record<string, unknown> | null
 }
 
-/** The platform: an engine answer (or none), the upload door, the create. */
+/** The platform: an engine answer, the upload door, the create. */
 function serve(
   seen: Seen[],
-  engine: { status: number; body: unknown } | 'hang',
+  engine: { status: number; body: unknown },
 ): Promise<string> {
   let n = 0
   const door = uploadDoor(() => ({ id: `a${++n}`, kind: 'video', size: 9 }))
@@ -64,10 +64,7 @@ function serve(
         res.writeHead(status, { 'content-type': 'application/json' })
         res.end(JSON.stringify(payload))
       }
-      if (url === '/api/engine') {
-        if (engine === 'hang') return
-        return send(engine.status, engine.body)
-      }
+      if (url === '/api/engine') return send(engine.status, engine.body)
       const upload = door(req.method ?? '', url, body)
       if (upload) return send(upload.status, upload.payload)
       if (url === '/api/vos' && req.method === 'POST')

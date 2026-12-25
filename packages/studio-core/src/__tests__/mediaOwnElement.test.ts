@@ -1,4 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  lerpArray,
+  mapTime,
+  rateAt,
+  sample,
+  totalDuration,
+} from '@vosjs/timeline'
 import { lowerToComposition } from '../lower/lowerToComposition'
 import {
   DEFAULT_CAM_STYLE,
@@ -148,9 +155,74 @@ describe('two media on one file get their own elements', () => {
   })
 
   it('the rest-the-others loop never pauses the element under the playhead', () => {
-    const { config } = lowerToComposition(doc)
-    expect(String(config.onFrame)).toContain(
-      'amK !== amId && amE && amE !== video && amE.pause',
+    const { config, data } = lowerToComposition(doc)
+    const onFrame = new Function(
+      `"use strict"; return (${config.onFrame as string})`,
+    )() as (ctx: unknown, content: unknown, dt: number) => void
+    g.window = { __vos__: { isPaused: false, pendingDecodes: new Set() } }
+    g.__vosTimeline = { mapTime, sample, lerpArray, rateAt, totalDuration }
+    const playing = (currentTime: number) => {
+      const v = {
+        paused: false,
+        pauses: 0,
+        currentTime,
+        readyState: 4,
+        videoWidth: 1280,
+        videoHeight: 720,
+        duration: 10,
+        playbackRate: 1,
+        play: () => Promise.resolve(),
+        pause() {
+          v.paused = true
+          v.pauses++
+        },
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }
+      return v
+    }
+    // The cache as it was: ONE element under both names for blob:shot, here
+    // playing the teaser at the playhead. A media off the playhead that was
+    // left playing is the one the loop rests.
+    const shared = playing(1)
+    const other = playing(3)
+    const c2d = new Proxy(
+      {},
+      {
+        get: (_t, key: string) => {
+          if (key === 'measureText') return () => ({ width: 42 })
+          if (key === 'createLinearGradient')
+            return () => ({ addColorStop: () => {} })
+          return () => undefined
+        },
+        set: () => true,
+      },
     )
+    onFrame(
+      {
+        time: 1,
+        data,
+        renderer: undefined,
+        resolution: {
+          width: 1920,
+          height: 1080,
+          drawingBufferWidth: 1920,
+          drawingBufferHeight: 1080,
+        },
+      },
+      {
+        refs: {
+          c2d,
+          canvas: { width: 1920, height: 1080 },
+          texture: { needsUpdate: false, dispose: () => undefined },
+          video: playing(0),
+          media: { teaser: shared, shot: shared, again: other },
+          cam: null,
+        },
+      },
+      1 / 30,
+    )
+    expect(shared.pauses).toBe(0)
+    expect(other.pauses).toBe(1)
   })
 })

@@ -140,8 +140,11 @@ describe('vos music pick', () => {
   })
 
   it('refuses a sung lead under a voice and says why when nothing fits', () => {
-    const voiced = pickBed(catalog, 'chill', { ...film, voice: true })!
-    expect(voiced.track.slug).toBe('slow-tide')
+    // Alone in the library, the sung track answers a film with no voice,
+    // and nothing answers one that has a voice.
+    const sung: MusicCatalog = { tracks: [catalog.tracks[2]], sfx: [] }
+    expect(pickBed(sung, 'chill', film)?.track.slug).toBe('sung-thing')
+    expect(pickBed(sung, 'chill', { ...film, voice: true })).toBeNull()
     const words = pickWords(
       [],
       [

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compileVosConfig } from '../compiler/compileVosConfig'
 import { generateRenderTemplate } from '../runtime/renderTemplate'
-import { VOS_BRIDGE_PROTOCOL } from '../runtime/bridge'
 
 // Protocol 6: SET_MUTED (playback) and OBJECT_BOUNDS → OBJECT_RECT (editor).
 
@@ -10,7 +9,6 @@ const sample =
 
 describe('SET_MUTED', () => {
   it('is a playback command that reaches every media element', () => {
-    expect(VOS_BRIDGE_PROTOCOL).toBe(11)
     const html = generateRenderTemplate(sample, { mode: 'playback' })
     expect(html).toContain("case 'SET_MUTED':")
     expect(html).toContain('window.__vos__.setGlobalMuted(!!msg.muted)')

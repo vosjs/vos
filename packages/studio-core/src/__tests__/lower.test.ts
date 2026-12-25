@@ -76,8 +76,10 @@ describe('lowerToComposition', () => {
     const arrival = (data.zoomTrack as { keyframes: { value: number[] }[] })
       .keyframes[1]
     expect(arrival.value[0]).toBe(5)
-    expect(arrival.value[1]).toBeGreaterThan(0) // cx pulled off the raw edge
-    expect(arrival.value[2]).toBeLessThan(1) // cy likewise
+    // Pulled off the raw corner as far as the magnifier needs at 5x. The
+    // stage camera's band puts the same focus at (0.109, 0.9).
+    expect(arrival.value[1]).toBeCloseTo(0.025, 3)
+    expect(arrival.value[2]).toBeCloseTo(0.975, 3)
   })
 
   it('clamps a focus only to the cover band under the stage camera (a new take opens on it)', () => {
@@ -112,25 +114,13 @@ describe('lowerToComposition', () => {
     expect(String(config.onFrame)).toContain('drawImage')
   })
 
-  it('is a constant interpreter: duration lives in data, program never varies', () => {
+  it('is a constant interpreter: duration lives in data, the config bakes a placeholder', () => {
     const { config, data, duration } = lowerToComposition(doc)
     expect(duration).toBeCloseTo(3, 3)
     expect(data.duration).toBeCloseTo(3, 3)
-    // the config bakes a PLACEHOLDER duration — trims must not change the program
+    // the config bakes a PLACEHOLDER duration — trims must not change the
+    // program (liveEdit.test.ts pins that for every edit)
     expect(config.duration).toBe(1)
-
-    const trimmed = lowerToComposition({
-      ...doc,
-      segments: [{ in: 0.5, out: 2 }],
-    })
-    expect(trimmed.duration).toBeCloseTo(1.5, 3)
-    const programOf = (c: Record<string, unknown>) => {
-      const { data: _d, ...rest } = c
-      return JSON.stringify(rest)
-    }
-    expect(programOf(trimmed.config)).toBe(
-      programOf(lowerToComposition(doc).config),
-    )
   })
 
   it('declares the carrier (vosCarrier) and reads duration from ctx.data', () => {

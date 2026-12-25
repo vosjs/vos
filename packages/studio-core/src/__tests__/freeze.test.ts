@@ -7,7 +7,6 @@ import {
   docRestTime,
   migrateMotion,
   placeFreezes,
-  withHolds,
 } from '../lower/motion'
 import { freezeLane, speedLane, videoLane } from '../timeline/lanes'
 import {
@@ -128,14 +127,35 @@ describe('placeFreezes', () => {
       { in: 0, out: 4, hold: 2 },
       { in: 6, out: 10, hold: 3 },
     ]
-    const legacy = withHolds(segs, segs)
     const freezes = docFreezes({ segments: segs, freeze: undefined })
     expect(freezes).toEqual([
       { id: 'h0', at: 4, seconds: 2 },
       { id: 'h1', at: 10, seconds: 3 },
     ])
-    expect(placeFreezes(segs, freezes).pieces).toEqual(legacy)
-    expect(ratedSegments(doc({ segments: segs }))).toEqual(legacy)
+    // The lowering holds the last frame of each segment after it: 4 s of
+    // footage and 2 s held, then 4 s and 3 s, 13 s of output.
+    const bare = (l: { in: number; out: number; rate?: number }[]) =>
+      l.map((x) => [x.in, x.out, x.rate ?? 1])
+    const held = ratedSegments(doc({ segments: segs }))
+    expect(held.map((p) => [p.in, p.out])).toEqual([
+      [0, 4],
+      [3.998, 4],
+      [6, 10],
+      [9.998, 10],
+    ])
+    expect(totalDuration(held)).toBeCloseTo(13, 6)
+    // The same pieces as a document that spells the two as freezes.
+    const spelled = doc({
+      segments: [
+        { in: 0, out: 4 },
+        { in: 6, out: 10 },
+      ],
+      freeze: [
+        { id: 'a', at: 4, seconds: 2 },
+        { id: 'b', at: 10, seconds: 3 },
+      ],
+    })
+    expect(bare(held)).toEqual(bare(ratedSegments(spelled)))
   })
 })
 
@@ -181,7 +201,6 @@ describe('migrateMotion: a segment hold becomes a freeze', () => {
     }
     const out = migrateHostedDoc(raw)
     expect(out.docSchemaVersion).toBe(DOC_SCHEMA_VERSION)
-    expect(DOC_SCHEMA_VERSION).toBeGreaterThanOrEqual(5)
     expect(out.segments).toEqual([{ in: 0, out: 10 }])
     expect(out.freeze).toEqual([{ id: 'f0', at: 10, seconds: 2 }])
   })

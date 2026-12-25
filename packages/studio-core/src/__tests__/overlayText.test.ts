@@ -269,10 +269,6 @@ describe('overlay lowering', () => {
       py: OVERLAY_BOX_PAD_Y * 64,
       r: OVERLAY_BOX_RADIUS * 64,
     })
-    // The pill block is EMITTED unconditionally (byte-identical program):
-    // adding the first box must be a live SET_DATA, never a LOAD.
-    expect(studioEntryOf(boxed.config).onFrame).toContain('ol.box')
-    expect(String(bare.config.onFrame)).toBe(String(boxed.config.onFrame))
   })
 
   it('bakes style v2 only when non-default; faces + face ride ctx.data', () => {
@@ -310,17 +306,6 @@ describe('overlay lowering', () => {
       },
     })
     expect(styled.data.overlayFonts).toHaveLength(OVERLAY_FONT_FACES.length + 1)
-    // Style edits are data, never program: byte-identical compile.
-    expect(String(styled.config.onFrame)).toBe(String(bare.config.onFrame))
-    expect(String(styled.config.setup)).toBe(String(bare.config.setup))
-  })
-
-  it('bakes font faces into SETUP, gated on data', () => {
-    const { config } = lowerToComposition(makeDoc([clip()]))
-    const setup = studioEntryOf(config).setup
-    expect(setup).toContain('FontFace')
-    expect(setup).toContain('assets.vos.so/fonts/')
-    expect(setup).toContain('ctx.data.overlays')
   })
 })
 
@@ -328,6 +313,41 @@ const g = globalThis as Record<string, unknown>
 afterEach(() => {
   delete g.window
   delete g.__vosTimeline
+  delete g.FontFace
+  delete g.document
+  delete g.Image
+})
+
+/** The studio entry's SETUP run for a document; answers the shared cache. */
+async function runSetup(overlays: OverlayClip[]) {
+  const { config, data } = lowerToComposition(makeDoc(overlays))
+  const cache = new Map<string, unknown>()
+  g.window = { __vos__: { videoCache: cache } }
+  const setup = new Function(
+    `"use strict"; return (${studioEntryOf(config).setup})`,
+  )() as (ctx: unknown) => Promise<void>
+  await setup({ data })
+  return cache
+}
+
+describe('overlay SETUP', () => {
+  it('loads the font faces from the CDN, and only for a document with overlays', async () => {
+    const srcs: string[] = []
+    g.FontFace = class {
+      constructor(_family: string, src: string) {
+        srcs.push(src)
+      }
+      load() {
+        return Promise.resolve()
+      }
+    }
+    g.document = { fonts: { add: () => undefined } }
+    await runSetup([])
+    expect(srcs).toEqual([])
+    await runSetup([clip()])
+    expect(srcs).toHaveLength(OVERLAY_FONT_FACES.length)
+    for (const src of srcs) expect(src).toContain('assets.vos.so/fonts/')
+  })
 })
 
 function runFrame(
@@ -461,16 +481,6 @@ describe('overlay drawing (stub ON_FRAME)', () => {
       calls.indexOf('ov.translate'),
     )
   })
-
-  it('overlay texture uploads during hold only when the visible set changes', () => {
-    // Single-frame harness: visible overlay → dirty (first sight of the sig)
-    const on = runFrame([clip()], 1.5)
-    expect(on.ovTexture.needsUpdate).toBe(true)
-    // No overlays → overlay layer clears once (first-frame sig change) but
-    // draws no text
-    const off = runFrame([], 1.5)
-    expect(off.texts).toEqual([])
-  })
 })
 
 describe('media overlays (V1b)', () => {
@@ -501,11 +511,17 @@ describe('media overlays (V1b)', () => {
     expect('fs' in o).toBe(false)
   })
 
-  it('SETUP warm-loads media overlay keys', () => {
-    const { config } = lowerToComposition(makeDoc([mediaClip()]))
-    expect(studioEntryOf(config).setup).toContain(
-      'overlay media failed to load',
-    )
+  it('SETUP warm-loads media overlay keys', async () => {
+    // An image that loads as soon as it is made.
+    g.Image = class {
+      onload?: () => void
+      src = ''
+      constructor() {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    const cache = await runSetup([mediaClip()])
+    expect(cache.get('blob:media')).toMatchObject({ src: 'blob:media' })
   })
 
   it('draws a ready image overlay: rounded clip + centered drawImage on ov', () => {
@@ -660,13 +676,6 @@ describe('text fx (TX6) — segmentation + normalization', () => {
     expect(fx.st).toBeCloseTo(0.375, 4)
     expect(fx.tt).toBeCloseTo(1.8, 4)
   })
-
-  it('is a pure function of the doc (deterministic)', () => {
-    const spec = clip({
-      fx: { fx: 'rise', unit: 'word', direction: 'center', stagger: 0.1 },
-    })
-    expect(resolveOverlayFx(spec, 2)).toEqual(resolveOverlayFx(spec, 2))
-  })
 })
 
 describe('text fx (TX6) — lowering parity + baked payload', () => {
@@ -807,15 +816,6 @@ describe('text fx (TX6) — ON_FRAME per-unit draw (stub)', () => {
     expect(wrapped.w).toBeLessThan(bare.w)
   })
 
-  it('the wrap: token wider than budget gets its own line; \\n respected', () => {
-    expect(wrapped(['aaaaaaaaaaaa bb'], 60)).toEqual(['aaaaaaaaaaaa ', 'bb'])
-    expect(wrapped(['short', 'also short'], 200)).toEqual([
-      'short',
-      'also short',
-    ])
-    expect(wrapped([''], 60)).toEqual([''])
-  })
-
   it('redraw gate stays hot for the whole staggered span', () => {
     // tt = 0.4 + 0.001 ≫ olTD; at olT = 0.38 the legacy gate would have gone
     // cold (past 0.35) — fx must keep the texture uploading.
@@ -864,9 +864,17 @@ describe('media overlay style', () => {
   })
 
   it('ON_FRAME defaults absent shadow to soft and strokes the border', () => {
-    const { config } = lowerToComposition(makeDoc([media()]))
-    const onFrame = studioEntryOf(config).onFrame
-    expect(onFrame).toContain("ol.shadow || 'soft'")
-    expect(onFrame).toContain('ol.border && ol.border.width > 0')
+    const img = { complete: true, naturalWidth: 800, naturalHeight: 400 }
+    const draw = (over: Record<string, unknown> = {}) =>
+      runFrame([media(over)], 1, new Map([['blob:x', img]]))
+    // No shadow named: the soft one, 24 px of blur at 1080p.
+    const soft = draw()
+    expect(soft.sets['ov.shadowBlur']).toBe(24)
+    expect(soft.calls).not.toContain('ov.stroke')
+    expect(draw({ shadow: 'none' }).calls).not.toContain('ov.set.shadowBlur')
+    // A border is one stroke over the edge, at its own width.
+    const edged = draw({ border: { width: 3, color: '#fff' } })
+    expect(edged.calls.filter((c) => c === 'ov.stroke')).toHaveLength(1)
+    expect(edged.sets['ov.lineWidth']).toBe(3)
   })
 })

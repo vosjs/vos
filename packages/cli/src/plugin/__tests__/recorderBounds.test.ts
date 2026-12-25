@@ -13,6 +13,7 @@ import type { FrameSink } from '@vosjs/render-core/record'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
+import { browserMissing } from './browserMissing'
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Freeze</title>
 <style>body{margin:0;font:16px system-ui}button{margin:24px;padding:12px 18px}</style>
@@ -42,7 +43,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

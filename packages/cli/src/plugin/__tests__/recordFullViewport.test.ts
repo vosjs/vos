@@ -11,8 +11,9 @@ import { createServer } from 'node:http'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { run } from '../run'
+import { browserMissing } from './browserMissing'
 import type { Server } from 'node:http'
 
 let server: Server | undefined
@@ -25,8 +26,8 @@ beforeAll(async () => {
     res.end(`<!doctype html><html><head><title>Full</title></head>
 <body style="margin:0;height:100vh;background:linear-gradient(#e33,#33e)">
 <button id="go" style="margin:40px;padding:10px 16px">Go</button>
-<div id="n">0</div>
-<script>setInterval(function(){document.getElementById('n').textContent=Date.now()},100)</script>
+<style>@keyframes slide{to{transform:translateX(200px)}}</style>
+<div style="width:20px;height:20px;background:#fff;animation:slide 1s linear infinite"></div>
 </body></html>`)
   })
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()))
@@ -36,7 +37,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     await (await launchBrowser()).close()
   } catch (e) {
-    skip = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skip = browserMissing(e)
   }
 }, 60_000)
 
@@ -83,6 +84,12 @@ describe('a --storage-state take records the whole viewport', () => {
       }),
     )
     const out = join(dir, 'take')
+    const asked = vi.spyOn(globalThis, 'fetch')
+    const lines: string[] = []
+    const said = vi.spyOn(process.stdout, 'write').mockImplementation((c) => {
+      lines.push(String(c))
+      return true
+    })
     const code = await run([
       'record',
       '--actions',
@@ -93,9 +100,30 @@ describe('a --storage-state take records the whole viewport', () => {
       out,
       '--storage-state',
       state,
+      '--background',
+      'none',
+      '--max-duration',
+      '60',
       '--json',
     ])
+    // With a cap and a ground given, the take reads nothing from the
+    // platform: every address it asked for is on this machine.
+    const away = asked.mock.calls
+      .map(([to]) => (to instanceof Request ? to.url : String(to)))
+      .filter((url) => !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url))
+    asked.mockRestore()
+    said.mockRestore()
+    expect(away).toEqual([])
     expect(code).toBe(0)
+    // The page keeps painting, so the size below is read off the footage's
+    // own frames, never the viewport that was asked for.
+    const done = lines
+      .join('')
+      .split('\n')
+      .filter((l) => l.startsWith('{'))
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((e) => e.event === 'done')
+    expect(done?.frames).toBeGreaterThan(0)
     const meta = JSON.parse(await readFile(join(out, 'meta.json'), 'utf8')) as {
       width: number
       height: number

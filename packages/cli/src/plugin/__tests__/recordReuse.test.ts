@@ -21,6 +21,7 @@ import {
   vi,
 } from 'vitest'
 import { run } from '../run'
+import { browserMissing } from './browserMissing'
 import type { Server } from 'node:http'
 
 let server: Server | undefined
@@ -42,7 +43,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     await (await launchBrowser()).close()
   } catch (e) {
-    skip = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skip = browserMissing(e)
   }
 }, 60_000)
 
@@ -53,6 +54,12 @@ afterAll(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+/** What a run asked the network for beyond this machine. */
+const askedAway = (asked: { mock: { calls: unknown[][] } }): string[] =>
+  asked.mock.calls
+    .map(([to]) => (to instanceof Request ? to.url : String(to)))
+    .filter((url) => !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url))
 
 /** The done event a `--json` record prints. */
 async function record(
@@ -66,6 +73,7 @@ async function record(
     return true
   })
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  const asked = vi.spyOn(globalThis, 'fetch')
   const code = await run([
     'record',
     '--actions',
@@ -76,10 +84,15 @@ async function record(
     out,
     '--background',
     'none',
+    '--max-duration',
+    '60',
     '--json',
     ...extra,
   ])
+  // With a cap and a ground given, a record reads nothing from the platform.
+  const away = askedAway(asked)
   vi.restoreAllMocks()
+  expect(away).toEqual([])
   const done = lines
     .join('')
     .split('\n')
@@ -164,6 +177,7 @@ describe('recording again into a take keeps its cut', () => {
       err.push(String(c))
       return true
     })
+    const asked = vi.spyOn(globalThis, 'fetch')
     const code = await run([
       'record',
       '--actions',
@@ -171,8 +185,14 @@ describe('recording again into a take keeps its cut', () => {
       '--out',
       join(dir, 'take'),
       '--reuse',
+      '--background',
+      'none',
+      '--max-duration',
+      '60',
     ])
     expect(code).toBe(2)
     expect(err.join('')).toContain('has no cut to keep')
+    // Refused before the platform is asked for anything, too.
+    expect(askedAway(asked)).toEqual([])
   })
 })

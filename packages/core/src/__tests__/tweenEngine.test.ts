@@ -42,22 +42,6 @@ describe('generateRenderTemplate tweenEngine', () => {
     expect(html).toContain('const __gsapDep = () => gsap;')
   })
 
-  it('vos mode: no gsap import/preload, bundle inlined, recorder deps, importmap kept', () => {
-    const html = generateRenderTemplate('', {
-      mode: 'playback',
-      tweenEngine: 'vos',
-      tweenBundleCode: tweenRuntimeCode,
-    })
-    expect(html).not.toContain("import gsap from 'gsap';")
-    expect(html).not.toMatch(/modulepreload.*gsap/)
-    // Legacy compiled artifacts still resolve their (shadowed) gsap import.
-    expect(html).toContain('"gsap":')
-    expect(html).toContain('globalThis.__vosTween = __vosTween')
-    expect(html).toContain(
-      'const __gsapDep = () => globalThis.__vosTween.createTweenRecorder();',
-    )
-  })
-
   it('supplies the tween runtime by default, and refuses an empty one', () => {
     // The default no longer asks the caller for a bundle: core depends on
     // @vosjs/tween, so it inlines that runtime itself.
@@ -152,26 +136,6 @@ describe('engine transport sequences against the vos backend', () => {
     expect(tl.time()).toBe(2)
   })
 
-  it('mirrors the warm-LOAD transport snapshot/restore', () => {
-    const tl = master()
-    tl.timeScale(2)
-    tl.seek(3, false)
-    // __load snapshots …
-    const prev = {
-      time: tl.time(),
-      paused: tl.paused(),
-      rate: tl.timeScale(),
-    }
-    expect(prev).toEqual({ time: 3, paused: true, rate: 2 })
-    // … and restores onto the incoming instance
-    const next = master()
-    next.seek(prev.time as number, false)
-    next.timeScale(prev.rate as number)
-    if (prev.paused) next.pause()
-    expect(next.time()).toBe(3)
-    expect(next.paused()).toBe(true)
-  })
-
   it('mirrors __attachProgress (eventCallback getter + chained onUpdate)', () => {
     const tl = master()
     const calls: string[] = []
@@ -193,10 +157,16 @@ describe('engine transport sequences against the vos backend', () => {
   })
 
   it('__finiteDuration works on a recorder master', () => {
-    const tl = master()
-    // The template helper prefers duration(), falling back to totalDuration().
-    let d = tl.duration()
-    if (!isFinite(d) || d <= 0) d = tl.totalDuration()
-    expect(d).toBe(5)
+    // The page's own helper, lifted out of the generated document and run.
+    const html = generateRenderTemplate('', { mode: 'playback' })
+    const start = html.indexOf('const __finiteDuration = (tl) => {')
+    const end = html.indexOf('};', start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    const finiteDuration = new Function(
+      `${html.slice(start, end + 2)}\nreturn __finiteDuration;`,
+    )() as (tl: unknown) => number
+    expect(finiteDuration(master())).toBe(5)
+    expect(finiteDuration(null)).toBe(0)
   })
 })

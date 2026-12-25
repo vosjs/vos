@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from 'vitest'
+import { DESKTOP_POLL_MS } from '@vosjs/render-core/record'
 import {
   SCREEN_RECORDING,
   cmdRecordApp,
@@ -74,6 +75,29 @@ async function run(argv: string[], o: FakeOptions = {}) {
     events,
     text: out.join(''),
     notes: err.join(''),
+  }
+}
+
+/**
+ * Runs `work` on a clock the test moves. A step off camera looks for its
+ * selector for eight seconds before it misses; here they pass at once, a
+ * poll at a time, and the files the take writes land between two polls.
+ */
+async function onAMovedClock<T>(work: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    let settled = false
+    const done = work().finally(() => {
+      settled = true
+    })
+    done.catch(() => {})
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(DESKTOP_POLL_MS)
+      await new Promise((r) => setImmediate(r))
+    }
+    return await done
+  } finally {
+    vi.useRealTimers()
   }
 }
 
@@ -571,18 +595,13 @@ describe('vos record --app --actions: a scripted desktop take', () => {
       ...SAVE_AND_TYPE,
       teardown: [{ do: 'click', selector: "button[name='Delete']" }],
     })
-    const b = await run([
-      '--app',
-      'TextEdit',
-      '--actions',
-      misses,
-      '--out',
-      join(dir, 't3'),
-    ])
+    const b = await onAMovedClock(() =>
+      run(['--app', 'TextEdit', '--actions', misses, '--out', join(dir, 't3')]),
+    )
     expect(b.code).toBe(0)
     expect(existsSync(join(dir, 't3', 'recording.mp4'))).toBe(true)
     expect(b.text).toMatch(/TEARDOWN FAILED at teardown\[0\]/)
-  }, 20_000)
+  })
 
   it('a setup that misses records nothing', async () => {
     const file = await script('t4', {
@@ -590,10 +609,12 @@ describe('vos record --app --actions: a scripted desktop take', () => {
       setup: [{ do: 'click', selector: "button[name='Nope']" }],
     })
     await expect(
-      run(['--app', 'TextEdit', '--actions', file, '--out', join(dir, 't4')]),
+      onAMovedClock(() =>
+        run(['--app', 'TextEdit', '--actions', file, '--out', join(dir, 't4')]),
+      ),
     ).rejects.toThrow(/setup stopped at setup\[0\][\s\S]*Nothing was recorded/)
     expect(existsSync(join(dir, 't4', 'recording.mp4'))).toBe(false)
-  }, 20_000)
+  })
 
   it('refuses, before anything is recorded, what a desktop take cannot run', async () => {
     const page = await script('r1', {

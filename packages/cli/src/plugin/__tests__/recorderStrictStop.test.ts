@@ -26,6 +26,7 @@ import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
 import { run, stoppedBySkip } from '../run'
+import { browserMissing } from './browserMissing'
 
 // Each button tells the server it was pressed, so a step that ran is
 // counted by the page's own request, not by what the recorder says.
@@ -61,7 +62,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 
@@ -89,6 +90,20 @@ const MISSING: ActionsFile = {
   steps: [
     { id: 'first', do: 'click', selector: '#a' },
     { id: 'gone', do: 'click', selector: '#missing' },
+    { id: 'second', do: 'click', selector: '#b' },
+    { id: 'check', do: 'expect', selector: '#done', timeout: 3 },
+  ],
+}
+
+/**
+ * The same script with a miss that costs a fifth of a second: an expect
+ * that never held is a skipped step too, and a take stops on either alike.
+ */
+const SKIPPED: ActionsFile = {
+  viewport,
+  steps: [
+    { id: 'first', do: 'click', selector: '#a' },
+    { id: 'gone', do: 'expect', selector: '#missing', timeout: 0.2 },
     { id: 'second', do: 'click', selector: '#b' },
     { id: 'check', do: 'expect', selector: '#done', timeout: 3 },
   ],
@@ -130,7 +145,7 @@ describe('a strict take stops at the first step that is skipped', () => {
     const result = await recordTake(
       browser!,
       `${base}/`,
-      MISSING,
+      SKIPPED,
       sink,
       () => {},
       {
@@ -152,7 +167,7 @@ describe('a strict take stops at the first step that is skipped', () => {
         viewport,
         steps: [
           { id: 'first', do: 'click', selector: '#a' },
-          { id: 'check', do: 'expect', selector: '#done', timeout: 1 },
+          { id: 'check', do: 'expect', selector: '#done', timeout: 0.2 },
           { id: 'second', do: 'click', selector: '#b' },
         ],
       },
@@ -171,7 +186,7 @@ describe('a strict take stops at the first step that is skipped', () => {
     expect(pressed).toEqual(['a'])
   }, 90_000)
 
-  it('the last step missing stops nothing that was left to run', async () => {
+  it('the last step skipped stops nothing that was left to run', async () => {
     if (noBrowser()) return
     const result = await recordTake(
       browser!,
@@ -180,7 +195,7 @@ describe('a strict take stops at the first step that is skipped', () => {
         viewport,
         steps: [
           { do: 'click', selector: '#a' },
-          { do: 'click', selector: '#missing' },
+          { do: 'expect', selector: '#missing', timeout: 0.2 },
         ],
       },
       sink,
@@ -189,7 +204,8 @@ describe('a strict take stops at the first step that is skipped', () => {
     )
     expect(result.stopped).toEqual({
       step: 1,
-      reason: "#1 click: '#missing' never appeared, so the take stopped there",
+      reason:
+        "#1 expect: '#missing' never appeared in 0.2 s, so the take stopped there",
       cause: 'skip',
     })
   }, 90_000)
@@ -203,9 +219,9 @@ describe('a strict take stops at the first step that is skipped', () => {
         viewport,
         steps: [
           { do: 'click', selector: '#a' },
-          { do: 'click', selector: '#missing' },
+          { do: 'expect', selector: '#missing', timeout: 0.2 },
           { do: 'click', selector: '#b' },
-          { do: 'click', selector: '#also-missing' },
+          { do: 'expect', selector: '#also-missing', timeout: 0.2 },
         ],
       },
       sink,
@@ -234,21 +250,34 @@ describe('vos record --strict on a script with a missing selector', () => {
     const errSpy = vi
       .spyOn(process.stderr, 'write')
       .mockImplementation(() => true)
+    const asked = vi.spyOn(globalThis, 'fetch')
     try {
       const code = await run(argv)
+      // With a cap and a ground given, the command reads nothing from the
+      // platform: every address it asked for is on this machine.
+      expect(
+        asked.mock.calls
+          .map(([to]) => (to instanceof Request ? to.url : String(to)))
+          .filter(
+            (url) => !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url),
+          ),
+      ).toEqual([])
       return { code, out: out.join('') }
     } finally {
       spy.mockRestore()
       errSpy.mockRestore()
+      asked.mockRestore()
     }
   }
 
-  async function scriptDir(): Promise<{ file: string; take: string }> {
+  async function scriptDir(
+    script: ActionsFile = MISSING,
+  ): Promise<{ file: string; take: string }> {
     const dir = await mkdtemp(join(tmpdir(), 'vos-strict-stop-'))
     const file = join(dir, 'actions.json')
     await writeFile(
       file,
-      JSON.stringify({ url: `${base}/`, ...MISSING }, null, 2),
+      JSON.stringify({ url: `${base}/`, ...script }, null, 2),
     )
     return { file, take: join(dir, 'take') }
   }
@@ -272,6 +301,8 @@ describe('vos record --strict on a script with a missing selector', () => {
       '--strict',
       '--background',
       'none',
+      '--max-duration',
+      '60',
       '--json',
     ])
     expect(code).toBe(2)
@@ -302,6 +333,8 @@ describe('vos record --strict on a script with a missing selector', () => {
       '--strict',
       '--background',
       'none',
+      '--max-duration',
+      '60',
     ])
     expect(code).toBe(2)
     expect(out).toContain(
@@ -312,9 +345,9 @@ describe('vos record --strict on a script with a missing selector', () => {
     )
   }, 120_000)
 
-  it('without --strict the same script records to its end', async () => {
+  it('without --strict a script with a step that is skipped records to its end', async () => {
     if (noBrowser()) return
-    const { file, take } = await scriptDir()
+    const { file, take } = await scriptDir(SKIPPED)
     const { code, out } = await capture([
       'record',
       '--actions',
@@ -323,6 +356,8 @@ describe('vos record --strict on a script with a missing selector', () => {
       take,
       '--background',
       'none',
+      '--max-duration',
+      '60',
       '--json',
     ])
     expect(code).toBe(0)
@@ -334,7 +369,7 @@ describe('vos record --strict on a script with a missing selector', () => {
 
   it('--dry-run with --strict still runs every step', async () => {
     if (noBrowser()) return
-    const { file } = await scriptDir()
+    const { file } = await scriptDir(SKIPPED)
     const { code, out } = await capture([
       'record',
       '--actions',
@@ -343,6 +378,8 @@ describe('vos record --strict on a script with a missing selector', () => {
       '--strict',
       '--background',
       'none',
+      '--max-duration',
+      '60',
       '--json',
     ])
     // A rehearsal with a miss fails, by the strict exit, having tried it all.

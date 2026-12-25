@@ -132,12 +132,7 @@ describe('calloutClip', () => {
 })
 
 describe('the starters', () => {
-  it("lead with the grammar's three shapes in the house register", () => {
-    expect(HTML_STARTERS.slice(0, 3).map((s) => s.id)).toEqual([
-      'note',
-      'tag',
-      'code',
-    ])
+  it('lead with the note in the house register', () => {
     const note = HTML_STARTERS[0]
     expect(calloutGroundOf(note.css)).toBe(
       calloutLook(HOUSE_REGISTER, 1.4).cardGround,
@@ -213,5 +208,10 @@ describe('pinCandidates', () => {
       pinCandidates(doc, { start: 5, duration: 3 }).map((x) => x.step),
     ).toEqual(['later'])
     expect(pinCandidates(doc, { start: 8, duration: 1 })).toEqual([])
+    // A window over both: 0.5 s of `later`, 0.4 s of `copy`, so the later
+    // step leads though the take runs it second.
+    expect(
+      pinCandidates(doc, { start: 2, duration: 5 }).map((x) => x.step),
+    ).toEqual(['later', 'copy'])
   })
 })

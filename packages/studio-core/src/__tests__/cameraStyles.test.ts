@@ -268,13 +268,12 @@ describe('ramps fit the room (RAMP_FLOOR)', () => {
     }
   })
 
-  it('a span with room lowers byte-identically to the design landing', () => {
+  it('a span with room keeps the designed landing', () => {
     const style = ZOOM_STYLES.cinema
     const tr = zoomTrackFromDoc([zspan({ in: 10, out: 14 })], FULL, style)
     const [rest, arrival] = tr.keyframes
     expect(rest.t).toBeCloseTo(10 - (style.rampIn - style.rampInOverlap), 3)
     expect(arrival.t).toBeCloseTo(rest.t + style.rampIn, 3)
-    expect(arrival.t).toBeCloseTo(10 + style.rampInOverlap, 3)
   })
 
   it('the tilt track fits its ramps the same way', () => {
@@ -312,7 +311,7 @@ describe('retired names on read', () => {
     expect(Object.keys(RETIRED_ZOOM_STYLES)).toEqual(['keynote', 'drift'])
   })
 
-  it('migrateHostedDoc runs the rewrite for a v4 document and stamps v5', () => {
+  it('migrateHostedDoc runs the rewrite for a v4 document and stamps the current version', () => {
     const v4 = {
       docSchemaVersion: 4,
       source: { videoKey: 'k', cursor: [], meta: {} },

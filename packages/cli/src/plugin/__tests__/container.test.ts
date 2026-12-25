@@ -97,6 +97,7 @@ describe('the extension table', () => {
   it('maps both ways, with one spelling out', () => {
     expect(mediaContentType('brand/mark.svg')).toBe('image/svg+xml')
     expect(mediaContentType('x.PNG')).toBe('image/png')
+    expect(mediaContentType('loop.webm')).toBe('video/webm')
     expect(mediaContentType('what.bin')).toBe('application/octet-stream')
     expect(extensionFor('video/mp4')).toBe('.mp4')
     expect(extensionFor('image/jpeg')).toBe('.jpg')

@@ -1,22 +1,49 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileVosConfig } from '../compiler/compileVosConfig'
 import type { VosConfigJson } from '../types'
 
-// TODO: migrate these JSON fixtures into the repo (e.g. src/__tests__/fixtures)
-// and drop the skipIf. They are not yet part of the open-source repo.
-const configsDir = join(__dirname, '../../../../data/test/configs')
-const hasFixtures = existsSync(configsDir)
-
-function loadConfig(name: string): VosConfigJson {
-  return JSON.parse(readFileSync(join(configsDir, name), 'utf-8'))
+// The smallest programs that reach each loader path: what a setup names is
+// what the compiler imports and wires.
+const program: VosConfigJson = {
+  version: 2,
+  duration: 3,
+  camera: { preset: 'perspective' },
+  createContent: '(ctx) => ({ objects: [] })',
+  createTimeline: '(ctx) => ctx.gsap.timeline({ paused: true })',
+}
+const modelDracoAuto: VosConfigJson = {
+  ...program,
+  setup:
+    "async (ctx) => { const gltf = await ctx.loaders.gltf.loadAsync('model.glb'); return { model: gltf.scene }; }",
+}
+const exrEnvironment: VosConfigJson = {
+  ...program,
+  setup:
+    "async (ctx) => { const env = await new ctx.loaders.EXRLoader().loadAsync('studio.exr'); return { env }; }",
+}
+const hdrEnvironment: VosConfigJson = {
+  ...program,
+  setup:
+    "async (ctx) => { const env = await new ctx.loaders.HDRLoader().loadAsync('studio.hdr'); return { env }; }",
+}
+const combinedModelHdr: VosConfigJson = {
+  ...program,
+  setup:
+    "async (ctx) => { const env = await new ctx.loaders.HDRLoader().loadAsync('studio.hdr'); const gltf = await ctx.loaders.gltf.loadAsync('model.glb'); return { env, model: gltf.scene }; }",
+}
+const modelWithAnimations: VosConfigJson = {
+  ...program,
+  setup:
+    "async (ctx) => { const gltf = await ctx.loaders.gltf.loadAsync('model.glb'); return { gltf }; }",
+  createContent:
+    '(ctx, setupData) => { const mixer = new ctx.THREE.AnimationMixer(setupData.gltf.scene); return { objects: [setupData.gltf.scene], mixer }; }',
+  onFrame: '(ctx, content, deltaTime) => { content.mixer.update(deltaTime); }',
 }
 
-describe.skipIf(!hasFixtures)('compileVosConfig', () => {
+describe('compileVosConfig', () => {
   describe('DRACO auto-config', () => {
     it('includes DRACOLoader import when config has setup', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain(
         "import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';",
@@ -24,7 +51,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
     })
 
     it('creates DRACO loader and sets decoder path', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain('const _dracoLoader = new DRACOLoader()')
       expect(output).toContain('_dracoLoader.setDecoderPath(')
@@ -32,14 +59,14 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
     })
 
     it('attaches DRACO loader to GLTFLoader', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain('const _gltfLoader = new GLTFLoader()')
       expect(output).toContain('_gltfLoader.setDRACOLoader(_dracoLoader)')
     })
 
     it('provides loaders registry with gltf and draco instances', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain('gltf: _gltfLoader')
       expect(output).toContain('draco: _dracoLoader')
@@ -48,7 +75,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
 
   describe('EXRLoader support', () => {
     it('includes EXRLoader import when config has setup', () => {
-      const config = loadConfig('exr-environment.json')
+      const config = exrEnvironment
       const output = compileVosConfig(config)
       expect(output).toContain(
         "import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';",
@@ -56,7 +83,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
     })
 
     it('includes HDRLoader import for HDR config', () => {
-      const config = loadConfig('hdr-environment.json')
+      const config = hdrEnvironment
       const output = compileVosConfig(config)
       expect(output).toContain(
         "import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';",
@@ -66,7 +93,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
 
   describe('setup vs no-setup', () => {
     it('includes loaders registry when setup is present', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain('const loaders = {')
       expect(output).toContain('const utils = {')
@@ -92,7 +119,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
 
   describe('combined config', () => {
     it('compiles model + HDR combined config with detected loader imports', () => {
-      const config = loadConfig('combined-model-hdr.json')
+      const config = combinedModelHdr
       const output = compileVosConfig(config)
       // Config uses loaders.HDRLoader() and loaders.gltf → detects these
       expect(output).toContain('GLTFLoader')
@@ -106,11 +133,11 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
 
   describe('selective addon detection', () => {
     it('only includes detected loaders when setup is present', () => {
-      const config = loadConfig('model-draco-auto.json')
+      const config = modelDracoAuto
       const output = compileVosConfig(config)
       expect(output).toContain('GLTFLoader')
       expect(output).toContain('DRACOLoader')
-      // These aren't referenced in model-draco-auto.json
+      // The setup names none of these
       expect(output).not.toContain('FontLoader')
       expect(output).not.toContain('EXRLoader')
       expect(output).not.toContain('HDRLoader')
@@ -119,7 +146,7 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
 
   describe('animation config', () => {
     it('compiles config with onFrame hook', () => {
-      const config = loadConfig('model-with-animations.json')
+      const config = modelWithAnimations
       const output = compileVosConfig(config)
       expect(output).toContain('const onFrame =')
       expect(output).toContain('mixer')
@@ -148,23 +175,6 @@ describe.skipIf(!hasFixtures)('compileVosConfig', () => {
       } as unknown as VosConfigJson
 
       expect(() => compileVosConfig(config)).toThrow('Invalid VosConfigJson')
-    })
-  })
-
-  describe('v1 backward compatibility', () => {
-    it('compiles a v1 config with repeat field', () => {
-      const config: VosConfigJson = {
-        version: 1,
-        duration: 3,
-        repeat: -1,
-        camera: { preset: 'perspective' },
-        createContent: '(ctx) => { return { objects: [], refs: {} }; }',
-        createTimeline:
-          '(ctx, content, duration) => { return ctx.gsap.timeline({ paused: true }); }',
-      } as any
-      const output = compileVosConfig(config)
-      expect(output).toContain('tl.repeat(-1)')
-      expect(output).not.toContain('REPEAT')
     })
   })
 })

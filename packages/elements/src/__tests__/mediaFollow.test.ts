@@ -459,71 +459,72 @@ describe.each([
     expect(m.unmutes).toBe(1)
   })
 
-  it('Safari pauses an element unmuted outside a gesture: one try a gesture, never a loop', async () => {
-    if (!follower) return
-    const m = makeModel({})
-    m.refuses = true
-    m.pausesOnUnmute = true
-    const props = element(m)
-    props.playing = true
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(m.muted).toBe(true)
-    gesture()
-    // A second of frames: unmuted once, paused by the browser, refused
-    // again, muted again, and left muted and playing.
-    for (let i = 0; i < 60; i++) {
-      run(m, props, 1 / FPS)
+  // Lifting the mute is the follower's work: with none in the document there
+  // is nothing to ask.
+  if (follower) {
+    it('Safari pauses an element unmuted outside a gesture: one try a gesture, never a loop', async () => {
+      const m = makeModel({})
+      m.refuses = true
+      m.pausesOnUnmute = true
+      const props = element(m)
+      props.playing = true
       await Promise.resolve()
       await Promise.resolve()
-    }
-    expect(m.unmutes).toBe(1)
-    expect(m.muted).toBe(true)
-    expect(m.paused).toBe(false)
-    // The next gesture is one more try, and no more.
-    gesture()
-    for (let i = 0; i < 60; i++) {
-      run(m, props, 1 / FPS)
-      await Promise.resolve()
-      await Promise.resolve()
-    }
-    expect(m.unmutes).toBe(2)
-  })
+      expect(m.muted).toBe(true)
+      gesture()
+      // A second of frames: unmuted once, paused by the browser, refused
+      // again, muted again, and left muted and playing.
+      for (let i = 0; i < 60; i++) {
+        run(m, props, 1 / FPS)
+        await Promise.resolve()
+        await Promise.resolve()
+      }
+      expect(m.unmutes).toBe(1)
+      expect(m.muted).toBe(true)
+      expect(m.paused).toBe(false)
+      // The next gesture is one more try, and no more.
+      gesture()
+      for (let i = 0; i < 60; i++) {
+        run(m, props, 1 / FPS)
+        await Promise.resolve()
+        await Promise.resolve()
+      }
+      expect(m.unmutes).toBe(2)
+    })
 
-  it("the instance's mute outlasts the follower's", async () => {
-    if (!follower) return
-    const m = makeModel({})
-    m.refuses = true
-    const props = element(m)
-    props.playing = true
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(m.muted).toBe(true)
-    vos.isMuted = true
-    gesture()
-    run(m, props, 0.1)
-    // The follower lifted its own; the host's still says muted.
-    expect((m as Record<string, any>).__vosAutoMuted).toBe(false)
-    expect(m.muted).toBe(true)
-  })
+    it("the instance's mute outlasts the follower's", async () => {
+      const m = makeModel({})
+      m.refuses = true
+      const props = element(m)
+      props.playing = true
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(m.muted).toBe(true)
+      vos.isMuted = true
+      gesture()
+      run(m, props, 0.1)
+      // The follower lifted its own; the host's still says muted.
+      expect((m as Record<string, any>).__vosAutoMuted).toBe(false)
+      expect(m.muted).toBe(true)
+    })
 
-  it('a host that lifts the mute itself, inside its gesture, is not second-guessed', async () => {
-    if (!follower) return
-    const m = makeModel({})
-    m.refuses = true
-    const props = element(m)
-    props.playing = true
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(m.muted).toBe(true)
-    // What a host's sound gate does in the gesture: unmute, drop the flag.
-    gesture()
-    m.refuses = false
-    m.muted = false
-    delete (m as Record<string, any>).__vosAutoMuted
-    run(m, props, 0.5)
-    expect(m.muted).toBe(false)
-    expect(m.unmutes).toBe(1)
-    expect(m.paused).toBe(false)
-  })
+    it('a host that lifts the mute itself, inside its gesture, is not second-guessed', async () => {
+      const m = makeModel({})
+      m.refuses = true
+      const props = element(m)
+      props.playing = true
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(m.muted).toBe(true)
+      // What a host's sound gate does in the gesture: unmute, drop the flag.
+      gesture()
+      m.refuses = false
+      m.muted = false
+      delete (m as Record<string, any>).__vosAutoMuted
+      run(m, props, 0.5)
+      expect(m.muted).toBe(false)
+      expect(m.unmutes).toBe(1)
+      expect(m.paused).toBe(false)
+    })
+  }
 })

@@ -189,10 +189,22 @@ describe('house faces on a live text overlay', () => {
     expect((g.window as Record<string, unknown>).__vosFontSet).toBe(undefined)
   })
 
-  it('SETUP marks the faces it loads under the same key', () => {
-    const { config } = lowerMerged(makeDoc([title]))
-    const setup = studioEntryOf(config).setup
-    expect(setup).toContain('__vosFontSet')
-    expect(setup).toContain("f.family + '|' + f.weight")
+  it('SETUP marks the faces it loads under the same key', async () => {
+    const { made } = fakeFonts()
+    const { config, data } = lowerMerged(makeDoc([title]))
+    const win: Record<string, unknown> = {}
+    g.window = win
+    const setup = new Function(
+      `"use strict"; return (${studioEntryOf(config).setup})`,
+    )() as (ctx: unknown) => Promise<void>
+    await setup({ data })
+    expect(made).toEqual(BASE_KEYS)
+    // The first frame the overlay paints finds every face marked: none is
+    // registered a second time.
+    const marked = win.__vosFontSet
+    const frame = frameRunner([title])
+    ;(g.window as Record<string, unknown>).__vosFontSet = marked
+    frame(1.5)
+    expect(made).toEqual(BASE_KEYS)
   })
 })

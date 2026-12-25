@@ -245,43 +245,43 @@ describe('on the system Chrome', () => {
   if (!skip && process.platform === 'win32')
     skip = 'the lock names nobody on Windows'
 
-  it('refuses a second opener in words while the first holds the profile, and the first goes on', async () => {
-    if (skip) {
-      console.warn(`skipped: ${skip}`)
-      return
-    }
-    const dir = mkdtempSync(join(tmpdir(), 'vos-held-'))
-    try {
-      const inside = await withProfile(
-        dir,
-        async (ctx) => {
-          const holder = await profileHolder(dir)
-          const second = await withProfile(dir, async () => 'opened', {
-            label: 'session "held"',
-          }).then(
-            (v) => ({ opened: v }),
-            (e: unknown) => ({ refused: e }),
-          )
-          // The first still has its browser: it can open a page.
-          const page = await ctx.newPage()
-          await page.setContent('<title>still here</title>')
-          return { holder, second, title: await page.title() }
-        },
-        { label: 'session "held"' },
-      )
-      expect(inside.holder?.hold).toBe('command')
-      expect(inside.second).toHaveProperty('refused')
-      const refused = (inside.second as { refused: unknown }).refused
-      expect(refused).toBeInstanceOf(ProfileInUseError)
-      expect((refused as Error).message).toBe(
-        inUseLine('session "held"', inside.holder),
-      )
-      expect(inside.title).toBe('still here')
-      // Closed, the profile is free again, and opens.
-      expect(await profileHolder(dir)).toBeNull()
-      expect(await withProfile(dir, async () => 'opened')).toBe('opened')
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  }, 120_000)
+  it.skipIf(skip)(
+    'refuses a second opener in words while the first holds the profile, and the first goes on',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'vos-held-'))
+      try {
+        const inside = await withProfile(
+          dir,
+          async (ctx) => {
+            const holder = await profileHolder(dir)
+            const second = await withProfile(dir, async () => 'opened', {
+              label: 'session "held"',
+            }).then(
+              (v) => ({ opened: v }),
+              (e: unknown) => ({ refused: e }),
+            )
+            // The first still has its browser: it can open a page.
+            const page = await ctx.newPage()
+            await page.setContent('<title>still here</title>')
+            return { holder, second, title: await page.title() }
+          },
+          { label: 'session "held"' },
+        )
+        expect(inside.holder?.hold).toBe('command')
+        expect(inside.second).toHaveProperty('refused')
+        const refused = (inside.second as { refused: unknown }).refused
+        expect(refused).toBeInstanceOf(ProfileInUseError)
+        expect((refused as Error).message).toBe(
+          inUseLine('session "held"', inside.holder),
+        )
+        expect(inside.title).toBe('still here')
+        // Closed, the profile is free again, and opens.
+        expect(await profileHolder(dir)).toBeNull()
+        expect(await withProfile(dir, async () => 'opened')).toBe('opened')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    120_000,
+  )
 })

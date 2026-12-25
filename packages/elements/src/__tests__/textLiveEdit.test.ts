@@ -93,12 +93,14 @@ describe('live text re-render', () => {
 
   it('rerender(font.size) rescales the block height', () => {
     const r = renderTextElement(element(), RESOLUTION, THREE)
-    const before = r.mesh.geometry as THREE.PlaneGeometry
-    expect(before.parameters.height).toBe(45) // 20+5 metrics + 2×10 padding
-    r.rerender({ font: { size: 48 } })
-    const after = r.mesh.geometry as THREE.PlaneGeometry
-    // Stubbed metrics are size-independent; the geometry still rebuilt.
-    expect(after).not.toBe(before)
+    const height = () =>
+      (r.mesh.geometry as THREE.PlaneGeometry).parameters.height
+    expect(height()).toBe(45) // 20+5 metrics + 2×10 padding
+    // The stubbed metrics do not scale, so the size is seen in the line
+    // advance (size × line height), which only a second line adds.
+    expect(r.rerender({ content: 'Hi\nYo' }).height).toBe(74) // + 24 × 1.2, rounded up
+    expect(r.rerender({ font: { size: 48 } }).height).toBe(103) // + 48 × 1.2
+    expect(height()).toBe(103)
   })
 
   it('rerender(stroke) grows padding; stroke null removes it', () => {

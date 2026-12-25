@@ -257,17 +257,19 @@ describe('vos folder', () => {
 
   it('an unknown folder reference is a usage error naming the shelf', async () => {
     const origin = await serve([])
-    await expect(
-      cmdFolder([
-        'move',
-        'vos-1',
-        '--to',
-        'no-such',
-        '--origin',
-        origin,
-        ...KEY,
-      ]),
-    ).rejects.toThrowError(UsageError)
+    const refused = await cmdFolder([
+      'move',
+      'vos-1',
+      '--to',
+      'no-such',
+      '--origin',
+      origin,
+      ...KEY,
+    ]).catch((e: unknown) => e)
+    expect(refused).toBeInstanceOf(UsageError)
+    expect((refused as Error).message).toBe(
+      'no folder "no-such" on your shelf — have: official-candidates, velour',
+    )
   })
 
   it('pull writes recipes (own + inherited), every member tracked, and doc.json for takes', async () => {

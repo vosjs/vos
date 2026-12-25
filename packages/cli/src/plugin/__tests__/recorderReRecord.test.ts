@@ -18,6 +18,7 @@ import type { Server } from 'node:http'
 import { closeBrowser } from './closeBrowser'
 import { recordTake as recordInto } from '../recorder'
 import { ensureTakeDir } from '../take'
+import { browserMissing } from './browserMissing'
 import type { ActionsFile } from '../actions'
 
 const CANVAS = `<!doctype html><html><head><meta charset="utf-8"><title>Canvas</title>
@@ -107,7 +108,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 

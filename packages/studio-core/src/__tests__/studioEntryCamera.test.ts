@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { lerpArray, sample } from '@vosjs/timeline'
 import { describe, expect, it } from 'vitest'
-import { STUDIO_ENTRY_ID, studioEntry } from '../lower/studioEntry'
+import { studioEntry } from '../lower/studioEntry'
 import { CARD_FOV, CARD_Z } from '../stage'
 
 // A prop sits on the ANCHOR's camera frustum plane at its depth, at the
@@ -158,9 +158,5 @@ describe('the studio entry places props on the anchor camera', () => {
         (c) => (c as { isLight?: boolean }).isLight === true,
       ),
     ).toHaveLength(0)
-  })
-
-  it('is the same entry either anchor mounts', () => {
-    expect(studioEntry({}).id).toBe(STUDIO_ENTRY_ID)
   })
 })

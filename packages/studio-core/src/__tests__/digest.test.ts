@@ -11,7 +11,7 @@ import {
 } from '../digest/moments'
 import { sceneChanges } from '../digest/scenes'
 import { zoomCoversRect, zoomWindow } from '../digest/framing'
-import { STYLE_FIELDS, copyStyle, pickStyle } from '../digest/style'
+import { copyStyle, pickStyle } from '../digest/style'
 import { planAutoZoom } from '../planner/autoZoom'
 import type { CursorEvent, ProjectDoc, RecordingMeta } from '../types'
 
@@ -253,11 +253,6 @@ describe('copyStyle', () => {
     expect(next.frame.padding).toBe(96)
     expect(next.tiltStyle).toBeUndefined()
     expect(next.zoom).toEqual(to.zoom) // the cut is untouched
-    expect(
-      Object.keys(pickStyle(from)).every((k) =>
-        (STYLE_FIELDS as readonly string[]).includes(k),
-      ),
-    ).toBe(true)
     expect(next.frame).not.toBe(from.frame) // cloned
   })
 

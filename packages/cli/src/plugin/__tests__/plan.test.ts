@@ -2,7 +2,6 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STYLE_FIELDS } from '@vosjs/studio-core'
 import { planTake } from '../plan'
 import { pressMargins, reviewReuse } from '../reuseReview'
 import { ensureTakeDir, readJson, writeJson } from '../take'
@@ -495,9 +494,16 @@ describe('planTake', () => {
 
     const s = await planTake(dir, { style: { from: 'seed', doc: seed } })
     expect(s.styleFrom).toBe('seed')
-    expect(s.styleFields).toEqual(
-      STYLE_FIELDS.filter((k) => seed[k] !== undefined),
-    )
+    // The fields this seed has, of the nine a style is made of: it has no
+    // zoomParams, speedParams or tiltStyle, and none is said to be copied.
+    expect(s.styleFields).toEqual([
+      'zoomStyle',
+      'motionBlur',
+      'frame',
+      'cursor',
+      'cam',
+      'export',
+    ])
     const doc = await readJson<ProjectDoc>(join(dir, 'doc.json'))
     expect(doc.zoomStyle).toBe('none')
     expect(doc.frame.padding).toBe(96)

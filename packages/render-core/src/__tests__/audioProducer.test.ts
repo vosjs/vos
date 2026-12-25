@@ -169,8 +169,9 @@ describe('audioProducerCode', () => {
     expect(code).toContain('window.__vosStreamSplice__')
     // Fallback must survive: a stream-splice failure degrades to the
     // decodeAudioData path, never to a lost mix.
-    expect(code).toContain('decodeAudio')
-    expect(code).toContain('spliceAudio')
+    expect(code).toMatch(
+      /const raw = await decodeAudio\(url\);\s*return raw && segments\.length \? spliceAudio\(raw, segments\) : raw;/,
+    )
   })
 
   it("decodes every source at the mix rate, never the output device's", () => {

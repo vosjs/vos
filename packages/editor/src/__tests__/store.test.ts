@@ -90,18 +90,28 @@ describe('createProjectStore', () => {
 
   it('notifies subscribers with patches', () => {
     const s = createProjectStore<Doc>(initial)
-    let calls = 0
-    const off = s.subscribe(() => {
-      calls++
+    const seen: Array<{ padding: number; patches: unknown }> = []
+    const off = s.subscribe((doc, patches) => {
+      seen.push({ padding: doc.padding, patches })
     })
     s.apply((d) => {
       d.padding = 99
     })
-    expect(calls).toBe(1)
+    s.undo()
+    s.redo()
+    const forward = [{ op: 'replace', path: ['padding'], value: 99 }]
+    expect(seen).toEqual([
+      { padding: 99, patches: forward },
+      {
+        padding: initial.padding,
+        patches: [{ op: 'replace', path: ['padding'], value: initial.padding }],
+      },
+      { padding: 99, patches: forward },
+    ])
     off()
     s.apply((d) => {
       d.padding = 100
     })
-    expect(calls).toBe(1)
+    expect(seen).toHaveLength(3)
   })
 })

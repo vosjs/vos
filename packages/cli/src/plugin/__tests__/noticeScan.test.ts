@@ -20,6 +20,7 @@ import {
 import { recordTake } from '@vosjs/render-core/record'
 import type { Notice, ScannedNotice } from '@vosjs/render-core/record'
 import { run, strictFails } from '../run'
+import { browserMissing } from './browserMissing'
 import type { Browser } from 'playwright'
 import type { Server } from 'node:http'
 
@@ -70,7 +71,7 @@ beforeAll(async () => {
     const { launchBrowser } = await import('../../browser')
     browser = await launchBrowser()
   } catch (e) {
-    skipReason = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    skipReason = browserMissing(e)
   }
 }, 60_000)
 
@@ -94,13 +95,17 @@ async function scan(html: string): Promise<ScannedNotice[]> {
   }
 }
 
+/** The signed-in page's notices, scanned once for the tests that read them. */
+let signedIn: Promise<ScannedNotice[]> | undefined
+const scanSignedIn = () => (signedIn ??= scan(SIGNED_IN))
+
 describe('the scan notices', () => {
   it("the account's own name, every place it shows, and never says it", async () => {
     if (!browser) {
       console.warn(`skipped: no browser (${skipReason})`)
       return
     }
-    const notices = await scan(SIGNED_IN)
+    const notices = await scanSignedIn()
     const name = notices.find((n) => n.kind === 'account-name')
     expect(name?.sure).toBe(true)
     // The greeting, the menu's own words, the line in the page.
@@ -119,7 +124,7 @@ describe('the scan notices', () => {
 
   it('a list of recent items, with the mask that hides it', async () => {
     if (!browser) return
-    const list = (await scan(SIGNED_IN)).find((n) => n.kind === 'personal-list')
+    const list = (await scanSignedIn()).find((n) => n.kind === 'personal-list')
     expect(list).toMatchObject({
       heading: 'Recents',
       items: 4,

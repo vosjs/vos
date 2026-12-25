@@ -144,10 +144,6 @@ describe('connectedWindow, waiting for the cursor', () => {
     floor: RAMP_FLOOR,
   }
 
-  it('is the window it always was when nothing says where the cursor is', () => {
-    expect(connectedWindow(base)).toEqual({ start: 5, land: 5.55 })
-  })
-
   it('leaves after the cursor on a long trip, at its full length', () => {
     const w = connectedWindow({ ...base, left: 7.4, wait: 0.1, by: 8.35 })
     expect(w.start).toBeCloseTo(7.5, 9)

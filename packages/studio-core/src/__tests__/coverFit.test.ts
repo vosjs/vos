@@ -75,24 +75,23 @@ describe('computeCardLayout cover', () => {
   })
 
   it('padding insets the card; the bar rides the card top at cf = 1', () => {
-    const l = computeCardLayout(
-      coverFrame({
-        padding: 54, // 54 design px × s(=560/1080) = 28 comp px
-        browserBar: { ...DEFAULT_BROWSER_BAR, kind: 'minimal', height: 44 },
-      }),
-      VIDEO,
-      1400,
-      560,
-    )
+    const frame = coverFrame({
+      padding: 54, // 54 design px × s(=560/1080) = 28 comp px
+      browserBar: { ...DEFAULT_BROWSER_BAR, kind: 'minimal', height: 44 },
+    })
+    const l = computeCardLayout(frame, VIDEO, 1400, 560)
     const s = 560 / 1080
     const pad = 54 * s
-    const barH = 44 * s // cf = 1 under cover
     expect(l.cardX).toBeCloseTo(pad, 5)
     expect(l.cardY).toBeCloseTo(pad, 5)
     expect(l.cardW).toBeCloseTo(1400 - pad * 2, 5)
     expect(l.cardH).toBeCloseTo(560 - pad * 2, 5)
-    // The video area sits under the bar.
-    expect(l.dy).toBeLessThanOrEqual(pad + barH + 0.001)
+    // On a frame narrower than the footage contain shrinks the bar with the
+    // card (cf = 608/1080 ÷ 16/9, a 14 px bar). Under cover it keeps its 44:
+    // the video area starts one whole bar under the card top.
+    const tall = computeCardLayout(frame, VIDEO, 608, 1080)
+    expect(tall.cardY).toBeCloseTo(54, 5)
+    expect(tall.dy).toBeCloseTo(54 + 44, 5)
   })
 
   it('contain keeps cardX/cardW equal to the video rect (the old contract)', () => {
@@ -120,6 +119,15 @@ describe('focusBounds under cover', () => {
         const hi = lo + l.W / level
         expect(lo).toBeGreaterThanOrEqual(l.cardX - 0.5)
         expect(hi).toBeLessThanOrEqual(l.cardX + l.cardW + 0.5)
+      }
+      // The axis the footage overflows the card on: the window stays on the
+      // card, never on the rows of video cropped away above and below it.
+      for (const cy of [b.minY, b.maxY]) {
+        const f = l.dy + cy * l.dh
+        const lo = f * (1 - 1 / level)
+        const hi = lo + l.H / level
+        expect(lo).toBeGreaterThanOrEqual(l.cardY - 0.5)
+        expect(hi).toBeLessThanOrEqual(l.cardY + l.cardH + 0.5)
       }
       const c = clampFocus(0.5, 0.5, level, l)
       expect(c.cx).toBeGreaterThanOrEqual(b.minX)
@@ -279,8 +287,11 @@ describe('ON_FRAME cover parity', () => {
         showControls: false,
       },
     })
-    const l = computeCardLayout(frame, VIDEO, 1400, 560)
-    const { fills } = runFrame(frame, 1400, 560)
+    // A frame taller than the footage: the video overflows the card to
+    // either side, so the card's width and the video's are two numbers.
+    const l = computeCardLayout(frame, VIDEO, 1200, 1000)
+    expect(l.dw).toBeGreaterThan(l.cardW + 100)
+    const { fills } = runFrame(frame, 1200, 1000)
     // The bar fill is the first fillRect at the card's own width (grown by
     // the overdraw past the clip on each side) and the bar's height; the
     // background's full-canvas fill is as wide, so width alone is not it.
