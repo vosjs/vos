@@ -35,7 +35,7 @@ Until 0.9 the take pipeline and the vos.so verbs shipped separately as `@vosso/v
 
 ## Requirements
 
-Node 18 or newer and a Chromium-family browser. A system Chrome is used when present; otherwise `npx playwright install chromium` once, or set `VOS_BROWSER_PATH`. mp4 output needs Chrome (Chromium ships no AVC encoder). Recording a desktop app (`vos record --app`) is macOS 14 or later, and needs no browser. Render pages load `three` and mediabunny from a CDN, so rendering needs network access.
+Node 18 or newer and a Chromium-family browser. Run `npx playwright install chromium` once: vos uses that build, and a system Chrome where it is not installed. On a Mac, rendering in your own Chrome can take the links you open from other apps meanwhile. `VOS_BROWSER_PATH` names another browser. mp4 output needs a build with an H.264 encoder: Chrome has one, and so does the Chrome for Testing that Playwright downloads on a Mac. A saved sign-in (`vos session`, `--session`) always opens in the system Chrome. Recording a desktop app (`vos record --app`) is macOS 14 or later, and needs no browser. Render pages load `three` and mediabunny from a CDN, so rendering needs network access.
 
 ```bash
 vos setup [--agent claude,cursor,codex,copilot|all] [--global] [--no-skills] [--skills-from-catalog] [--no-rules] [--no-browser] [--url <dev server>]

@@ -332,8 +332,8 @@ export function chromeCandidates(
 
 /**
  * The browser the recorder will use, in the recorder's own order:
- * VOS_BROWSER_PATH, then the system Chrome, then Playwright's bundled
- * Chromium (`bundled` answers its path when it is installed).
+ * VOS_BROWSER_PATH, then Playwright's Chromium (`bundled` answers its path
+ * when it is installed), then the system Chrome.
  */
 export function probeBrowser(opts: {
   platform: NodeJS.Platform
@@ -351,15 +351,23 @@ export function probeBrowser(opts: {
           line: `VOS_BROWSER_PATH points at ${explicit}, which does not exist`,
         }
   }
-  const chrome = chromeCandidates(opts.platform, opts.env).find(opts.exists)
-  if (chrome) return { kind: 'chrome', path: chrome, line: 'Chrome (system)' }
   const chromium = opts.bundled()
   if (chromium)
     return { kind: 'chromium', path: chromium, line: 'Chromium (Playwright)' }
+  const chrome = chromeCandidates(opts.platform, opts.env).find(opts.exists)
+  if (chrome)
+    return {
+      kind: 'chrome',
+      path: chrome,
+      line:
+        opts.platform === 'darwin'
+          ? 'Chrome (system). A link you open while it renders can go to it: npx playwright install chromium gives vos a browser of its own'
+          : 'Chrome (system)',
+    }
   return {
     kind: 'none',
     path: null,
-    line: 'none: install Google Chrome, or run npx playwright install chromium',
+    line: 'none: run npx playwright install chromium, or install Google Chrome',
   }
 }
 
@@ -494,7 +502,8 @@ export function doctorReport(facts: DoctorFacts): DoctorReport {
   if (!nodeOk)
     next_step = `Install Node ${NODE_MIN_MAJOR} or newer, then run npx vos doctor again`
   else if (!browserOk)
-    next_step = 'Install Google Chrome, or run: npx playwright install chromium'
+    next_step =
+      'Run: npx playwright install chromium (or install Google Chrome)'
   else if (facts.devServer && !facts.devServer.ok)
     next_step = `Start the dev server so ${facts.devServer.url} answers, then record`
   else if (!withSkills.length) next_step = 'Run: npx vos setup'

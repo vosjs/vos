@@ -6,8 +6,8 @@ export class BrowserUnavailableError extends Error {
     super(
       `Could not launch a Chromium-family browser (${cause}).\n` +
         `Fixes, in order of preference:\n` +
-        `  1. Install Google Chrome (used automatically), or\n` +
-        `  2. npx playwright install chromium, or\n` +
+        `  1. npx playwright install chromium (used automatically), or\n` +
+        `  2. Install Google Chrome, or\n` +
         `  3. Set VOS_BROWSER_PATH to a Chrome/Chromium executable.`,
     )
   }
@@ -32,8 +32,28 @@ export const BROWSER_SWITCHES: readonly string[] = [
 ]
 
 /**
- * Launch headless Chromium: explicit VOS_BROWSER_PATH → system Chrome
- * (no download needed) → Playwright's bundled Chromium.
+ * The browsers to try, in order, when VOS_BROWSER_PATH names none.
+ *
+ * Playwright's own full Chromium first, and the system Chrome only where it
+ * is not installed, because the system Chrome is also the person's: a Mac
+ * tells apps apart by bundle id, so while the CLI has a second Chrome up
+ * (or after a stopped run left one) the links they open from other apps can
+ * go to it, and a headless one shows none of them. Playwright's build has
+ * an id of its own. It is asked for by channel, which is the full browser
+ * with the machine's GPU: left to choose, Playwright takes its headless
+ * shell, which lost its WebGL context as soon as it had one (measured,
+ * build 149 on an Apple GPU), so the shell is the last resort.
+ */
+const BROWSERS: readonly { channel?: string }[] = [
+  { channel: 'chromium' },
+  { channel: 'chrome' },
+  {},
+]
+
+/**
+ * Launch headless Chromium: explicit VOS_BROWSER_PATH → Playwright's
+ * Chromium → system Chrome → Playwright's headless shell. A saved sign-in
+ * is not opened here: only the system Chrome can read one (session.ts).
  *
  * `args` are extra Chromium switches (`--browser-arg` on the verbs that
  * record). Some product surfaces cannot be reached without one: a recorder
@@ -57,15 +77,15 @@ export async function launchBrowser(
       )
     })
   }
-  try {
-    return await chromium.launch({ ...opts, channel: 'chrome' })
-  } catch {
+  let last: unknown
+  for (const browser of BROWSERS) {
     try {
-      return await chromium.launch(opts)
+      return await chromium.launch({ ...opts, ...browser })
     } catch (e) {
-      throw new BrowserUnavailableError(
-        (e as Error).message.split('\n')[0] ?? 'unknown',
-      )
+      last = e
     }
   }
+  throw new BrowserUnavailableError(
+    (last as Error).message.split('\n')[0] ?? 'unknown',
+  )
 }

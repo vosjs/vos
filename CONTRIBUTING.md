@@ -16,7 +16,7 @@ pnpm test
 
 `pnpm build` matters before anything else: packages resolve each other through their built `dist/`, so a fresh clone with no build fails typecheck in the packages that import a sibling.
 
-The CLI's tests and verbs need a Chromium-family browser. A system Chrome is used when present; otherwise run `npx playwright install chromium` once, or point `VOS_BROWSER_PATH` at a binary.
+The CLI's tests and verbs need a Chromium-family browser. Run `pnpm --filter @vosjs/cli exec playwright install chromium` once. A system Chrome is used where that build is missing, and `VOS_BROWSER_PATH` names another binary. The session tests need the system Chrome.
 
 One test opens a real Chrome window on your screen (`vos session open`, in `packages/cli/src/plugin/__tests__/sessionOpen.test.ts`) and runs only with `VOS_TEST_SESSION_WINDOW=1`. Run it when you change how a session window opens, is watched or is closed.
 

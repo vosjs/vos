@@ -72,7 +72,7 @@ importers:
         specifier: ^1.55.7
         version: 1.55.7
       playwright:
-        specifier: ^1.49.0
+        specifier: ^1.57.0
         version: 1.61.1
     devDependencies:
       '@types/node':
