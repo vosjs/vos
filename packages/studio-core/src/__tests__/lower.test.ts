@@ -76,13 +76,13 @@ describe('lowerToComposition', () => {
     const arrival = (data.zoomTrack as { keyframes: { value: number[] }[] })
       .keyframes[1]
     expect(arrival.value[0]).toBe(5)
-    // Pulled off the raw corner as far as the magnifier needs at 5x. The
-    // stage camera's band puts the same focus at (0.109, 0.9).
+    // The magnifier leaves the focus where it is on screen, so a corner
+    // needs only a small pull at 5x for the card to cover the frame.
     expect(arrival.value[1]).toBeCloseTo(0.025, 3)
     expect(arrival.value[2]).toBeCloseTo(0.975, 3)
   })
 
-  it('clamps a focus only to the cover band under the stage camera (a new take opens on it)', () => {
+  it('clamps a focus to the padding line under the stage camera (a new take opens on it)', () => {
     expect(DEFAULT_FRAME_STYLE.camera).toBe('stage')
     const { data } = lowerToComposition({
       ...doc,
@@ -91,12 +91,13 @@ describe('lowerToComposition', () => {
     const arrival = (data.zoomTrack as { keyframes: { value: number[] }[] })
       .keyframes[1]
     expect(arrival.value[0]).toBe(5)
-    // Pulled off the raw corner by the band only: far less than the
-    // magnifier's pull at the same level.
-    expect(arrival.value[1]).toBeGreaterThan(0)
-    expect(arrival.value[1]).toBeLessThan(0.12)
-    expect(arrival.value[2]).toBeLessThan(1)
-    expect(arrival.value[2]).toBeGreaterThan(0.88)
+    // The stage camera brings the focus to the centre, so a corner is
+    // pulled in further than under the magnifier: until the ground beside
+    // the card is the 90 px of padding it has at rest. Of the 1600×900
+    // card: (960 − 90) / 5 / 1600 across, to three places, and
+    // (540 − 90) / 5 / 900 up.
+    expect(arrival.value[1]).toBeCloseTo(0.109, 5)
+    expect(arrival.value[2]).toBeCloseTo(0.9, 5)
   })
 
   it('emits a Canvas2D compositor (setup loads video, onFrame paints from ctx.data)', () => {
