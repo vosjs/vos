@@ -714,6 +714,31 @@ $: tops.hats.bank("RolandTR909").velocity("[.5 .9]*4").hpf(6000).gain(0.4).orbit
 $: tops.ride.bank("RolandTR909").decay(0.16).sustain(0).hpf(5000).gain(0.35).orbit(1)
 ```
 
+### The sections of a piece, named: `sections()`
+
+`sections(plan, { block, phrase })`. The plan names each section and its length in bars, in order from bar 1:
+`sections('intro 16 | drop 32 | break 16 | drop 32 | outro 8')`. It is a label. It changes no note, so a piece
+sounds the same with it and without it. Write it once, at the top, under the tempo.
+
+- A name is your own word, and may be several: `'build up 8'`. A name that comes again is counted for you: the
+  two drops above are read as "drop 1" and "drop 2".
+- A section is read in blocks of 16 bars, counted from its own first bar, and a block in phrases of 4. Another
+  genre's unit is the second argument: `{ block: 8, phrase: 2 }`. A block is a whole number of phrases.
+- Name every bar that sounds. A piece longer than its plan has bars with no section, and the checks say so.
+- It does not arrange anything. What plays in a section is still what the patterns play there (`arrange()`,
+  masks, `cast()`): keep the plan and the patterns in step when you move a section.
+- The note checks read it. "sections" prints the plan back. "blocks that close" asks whether the last two bars of
+  each block differ in their notes from the phrase before, and "blocks that turn" asks the same of the last two
+  bars of a block's first half. A change of level or of a filter alone is not read, so a block marked only that
+  way fails the row and is still marked: say so in the notes and move on.
+- A studio that shows the piece draws the names and the block lines on its ruler, and a note pinned to a moment
+  says where it is in these words ("drop 1, block 2, bar 7").
+
+```js
+setcpm(172 / 4)
+sections('intro 16 | drop 32 | break 16 | drop 32 | outro 8')
+```
+
 ### A finished sound by name: `instrument()`
 
 `instrument(name, notes, { orbit, space })` plays layers, a bus chain and shared reverbs as one sound: `round-bass`,

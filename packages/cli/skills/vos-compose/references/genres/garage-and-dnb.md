@@ -80,6 +80,8 @@ piece, so read it as this genre's default, not as a law.
 - **A drop called repetitive is fixed by taking out before adding**: give two bars of the line to another member
   before you write a new part.
 - **Name every member** (`// part: Growl`) so that each can be heard alone.
+- **Name the sections** with `sections()` (`engine-controls.md`), so the checks can ask whether each block turns
+  at bars 7 and 8 and closes at 15 and 16.
 
 In the piece that was kept, every bar of the drop was within about 1 dB of a bar of the call, whoever held
 the seat, and the band under 90 Hz stayed within 3 dB from bar to bar.
@@ -87,6 +89,7 @@ the seat, and the band under 90 Hz stayed within 3 dB from bar to bar.
 ```js
 const BPM = 172
 setcpm(BPM / 4)
+sections('drop 16')
 // who holds each seat, a name a bar
 const bass = cast('bass', {
   call: note("e1@3 ~@2 e1 ~@2 g1@2 ~@2 e1@2 d1@2"),     // the line
