@@ -1,0 +1,22 @@
+{
+  "examples": [
+    { "file": "trailer-hybrid.js", "notes": "trailer-hybrid.md", "seconds": 50, "bpm": 115.2, "set": "cc0", "verdict": "human 5 of 5; taken for the human-made track and picked for the video", "method": "loop-first" },
+    { "file": "tech-house.js", "notes": "tech-house.md", "seconds": 48, "bpm": 124, "set": "cc0", "verdict": "human 5 of 5; heard as human until the ending", "method": "loop-first" },
+    { "file": "hopeful-build.js", "notes": "hopeful-build.md", "seconds": 50, "bpm": 86, "set": "cc0", "verdict": "human 5 of 5; the human-made track picked", "method": "loop-first" },
+    { "file": "disco-funk-rich.js", "notes": "disco-funk-rich.md", "seconds": 48, "bpm": 122, "set": "cc0", "verdict": "human 5 of 5; more rich than the version beside it", "method": "loop-first" },
+    { "file": "disco-funk-flute.js", "notes": "disco-funk-flute.md", "seconds": 48, "bpm": 115, "set": "cc0", "verdict": "human 4 of 5", "method": "loop-first" },
+    { "file": "disco-funk.js", "notes": "disco-funk.md", "seconds": 48, "bpm": 120, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "loop-first" },
+    { "file": "hopeful-cinematic.js", "notes": "hopeful-cinematic.md", "seconds": 50, "bpm": 102, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "loop-first" },
+    { "file": "feelgood-pop.js", "notes": "feelgood-pop.md", "seconds": 40, "bpm": 126, "set": "cc-by", "credited": ["salamander"], "verdict": "passed as human-made, use 5 of 5", "method": "loop-first" },
+    { "file": "neo-soul.js", "notes": "neo-soul.md", "seconds": 48, "bpm": 90, "set": "cc-by", "credited": ["rhodes"], "verdict": "marked AI-made, use 5 of 5", "method": "loop-first" },
+    { "file": "ambient-electronica.js", "notes": "ambient-electronica.md", "seconds": 45, "bpm": 112, "set": "cc0", "verdict": "marked AI-made, use 4 of 5", "method": "loop-first" },
+    { "file": "nu-disco.js", "notes": "nu-disco.md", "seconds": 50, "bpm": 118, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "cinematic-piano.js", "notes": "cinematic-piano.md", "seconds": 50, "bpm": 82, "set": "cc0", "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "downtempo.js", "notes": "downtempo.md", "seconds": 45, "bpm": 92, "set": "cc-by", "credited": ["rhodes"], "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "funk-hiphop.js", "notes": "funk-hiphop.md", "seconds": 30, "bpm": 90, "set": "cc-by", "credited": ["rhodes"], "verdict": "passed as human-made, use 5 of 5", "method": "through-written" },
+    { "file": "synth-funk-hook.js", "notes": "synth-funk.md", "seconds": 37, "bpm": 112, "set": "cc0", "verdict": "marked AI-made at use 4 of 5; human 4 of 5 with designed patches", "method": "through-written" },
+    { "file": "synth-funk-overfilled.js", "notes": "synth-funk.md", "seconds": 37, "bpm": 108, "set": "cc0", "verdict": "human 2 of 5, worse than the piece it replaced", "method": "rewritten to match numbers" },
+    { "file": "chillwave-one-cell.js", "notes": "chillwave.md", "seconds": 45, "bpm": 92, "set": "cc0", "verdict": "marked AI-made at use 4 of 5; human 3 of 5", "method": "through-written" },
+    { "file": "chillwave-recomposed.js", "notes": "chillwave.md", "seconds": 45, "bpm": 96, "set": "cc0", "verdict": "human 4 of 5", "method": "loop-first" }
+  ]
+}

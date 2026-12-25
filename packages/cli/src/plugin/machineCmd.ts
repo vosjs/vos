@@ -36,6 +36,7 @@ import { agentGuide, hostGuide } from './guide'
 import { filePendingStore, forgetPendingLogins } from './loginPending'
 import {
   BROWSER_INSTALL,
+  ENGINE_SKILLS,
   SETUP_UNDO,
   agentsFromFlag,
   applyRulesBlock,
@@ -469,8 +470,10 @@ export async function cmdSetup(argv: string[]): Promise<number> {
     // left exactly as it is and said; nothing is copied over it, through
     // it, or after removing it. A skills directory reached through a link
     // takes nothing. Answers the directories it copied into.
-    const copyBundled = (dir: string): string[] => {
-      const names = installedSkills(dir)
+    const copyBundled = (dir: string, only?: readonly string[]): string[] => {
+      const names = installedSkills(dir).filter(
+        (n) => !only || only.includes(n),
+      )
       const into: string[] = []
       for (const home of targets) {
         const dest = skillsDirFor(home)
@@ -505,6 +508,20 @@ export async function cmdSetup(argv: string[]): Promise<number> {
       })
       if (res.status === 0) {
         skillsVia = 'skills.sh'
+        // The catalog does not hold the skills that belong to the music
+        // engine: those come from the copy this package ships, which is the
+        // engine's own at the version this package depends on.
+        if (bundled) {
+          const names = installedSkills(bundled).filter((n) =>
+            ENGINE_SKILLS.includes(n),
+          )
+          if (names.length) {
+            const into = copyBundled(bundled, ENGINE_SKILLS)
+            r.log(
+              `copied ${names.join(', ')} from this package (the catalog does not hold ${names.length === 1 ? 'it' : 'them'}) ${copiedLine(into)}`,
+            )
+          }
+        }
       } else {
         // The catalog CLI did not answer (no network, no npx, an older npm):
         // the copy this package ships is the same files at its tag.

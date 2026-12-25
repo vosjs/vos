@@ -108,7 +108,7 @@ describe('the rules block is idempotent', () => {
       // the three things an agent makes, each with its way in
       'A recording of the real product',
       'A film written as code: the skill vos-authoring',
-      'A track composed as code: vos music make',
+      'A track composed as code: the skill vos-compose (installed by vos setup); vos music make',
       'vos open take',
       'Local by default',
       'never print one',
