@@ -31,6 +31,16 @@ dry. Pass the same sound on other notes with `--check`, and keep the patch only 
   sustained drum and bass line the sine sub and ladder saw of 3.2 (its `lpf` at 600) was picked over a detuned pair of saws with a moving
   filter, a phaser and drive, and the bed of 3.1 was picked over the same bed with strings and piano layered in. More layers
   helped a bass line, a stab, a pluck, a lead, keys and strings, and did not help a bed or a sub.
+- A whole piece was then heard blind both ways: one minute of nu-disco with the same notes, drums and loudness, its bass, strings,
+  keys, pluck and lead on this page's patches in one version and on the named instruments in the other. The named
+  instruments were picked in the groove, in the quiet middle, with everything in, and as the piece to keep.
+- Five more were heard the same way. Recorded trumpets, trombones and a baritone sax with a quiet saw were picked over the synth brass
+  of 3.7, and are `brass-stab`. The acid patch of 5.1 was picked over one with more resonance and drive, a sine sub, an echo and a
+  cutoff that climbs. The bass of 3.2 was picked a second time, now over itself with a gliding cutoff and tube warmth. An organ
+  with a click, warmth and a changing rotary was heard as alike with `organ_drawbar` through a slow `rotary`. The bed of 3.1 against itself
+  with a slower attack, more width and a long hall was left undecided: the wide one "like play in a large building", the plain one "more firm".
+- In these tests every addition to a held drum and bass line or an acid line lost to the plain patch. The bouncing line of `round-bass` is the one
+  bass that gained from layers.
 - Patches do not rescue a weak composition. A chill house piece whose hook and pad were moved to recorded guitar
   and strings was still "clearly AI ... terrible"; a synth-funk piece kept its good patches through an over-filled
   rewrite and fell to 2.
@@ -359,11 +369,13 @@ $: keys(comp.s("sine").add(note(12))).gain(0.08)
 Start with: `lpf` and `lpenv` together (a lower `lpf` with more `lpenv` plucks; a higher `lpf` with less holds
 open), `decay` (0.4 a stab to 1.5 a held chord), `chorus` (0.3 to 0.6).
 
-### 3.10 Six instruments by name
+### 3.10 Seven instruments by name
 
 `instrument(name, notes, { orbit, space })` plays a finished sound: its layers, the chain of its bus, and its share of a
-plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase. None has
-sat in a piece that was judged as a whole.
+plate, a hall and an echo. Each was picked blind over the patch of this page that is named beside it, by one listener on one phrase.
+Five of them (all but `chord-stab` and `brass-stab`) then carried a one-minute nu-disco piece that the same listener picked, section by section and
+whole, over the same piece on the patches in that column. Try them first when a part is one of these jobs, and design a patch
+when the part asks for something else. One piece in one style is what is known: other genres are unheard.
 
 | name | what it is | picked over | range it was heard in |
 |---|---|---|---|
@@ -371,6 +383,7 @@ sat in a piece that was judged as a whole.
 | `warm-strings` | two drifting saws under recorded strings, violins an octave up | 3.8 | A2 to F4 |
 | `glass-keys` | FM body and a glass partial over soft vibraphone and felt piano | the electric piano of 3.9 with the glassier tine | G3 to G5 |
 | `chord-stab` | two saws and a low pulse through a ladder, a hard piano on the front | the poly stab of 3.7 | A3 to B4 |
+| `brass-stab` | short trumpets, trombones an octave down, baritone sax, a quiet saw | the brass stab of 3.7 with `attack(0.03)` | G3 to B4 |
 | `pluck` | saw and narrow pulse with a short filter envelope, marimba and kalimba | 3.5 | D4 to E5 |
 | `lead` | gliding saw and pulse, late vibrato, a triangle below and a flute | the mono lead of 3.7 | A4 to F5 |
 
@@ -391,7 +404,7 @@ mix(10, { gain: 0 })
 - `mix()` changes any value of the bus and keeps the rest. The shared plate is bus 901 and the hall 902: `mix(902, { roomsize: 4 })`
   is a longer hall for all of them. `.duck(5)` on a kick ducks the instrument on orbit 5 and leaves its tail.
 - Controls written after `instrument(...)` reach every layer: `.late()` and `.mask()` are safe, `.lpf()` or `.gain()` replaces each layer's own.
-- One lead and one or two others a piece. The same six in every piece will be heard as the same piece.
+- One lead and one or two others a piece. The same few in every piece will be heard as the same piece.
 
 ## 4. Not recommended: the chillwave Juno pad
 
@@ -427,14 +440,15 @@ $: soft(tune)
 Start with: the pulse-to-triangle balance (more pulse is reedier), `pwm` (0.05 still to 0.25 wide), `delaytime`
 (0.489 is three sixteenths at 92 BPM; work it out again for the piece's tempo).
 
-## 5. Unheard: render it beside a tested alternative before it carries a part
+## 5. Unheard, but for 5.1: render it beside a tested alternative before it carries a part
 
 No listener has judged these. Each renders and was measured.
 
 ### 5.1 Acid bass
 
 For acid and techno lines. One saw through the diode model with high resonance; the accent is the velocity opening
-the envelope, and a note whose `clip` is over 1 overlaps the next and slides. Not heard by the listener.
+the envelope, and a note whose `clip` is over 1 overlaps the next and slides. Picked blind over a brighter, driven version with a
+sub and an echo, on one line alone and with drums; not judged in a piece.
 
 ```js
 setcpm(126 / 4)
