@@ -18,8 +18,10 @@ look-and-revise loop an image needs.
 A film of WORDS (a launch film, an explainer, a title, a what's-new clip:
 the product's claims, its mark, a number) is `references/film-of-words.md`:
 read it before writing one. It carries the data-and-knobs shape, the
-fonts, the frame's units and what keeps such a film from being slides,
-with `references/film-of-words.mjs` as a whole worked film.
+fonts, the frame's units, how to choose a film's shape from the product
+and what keeps such a film from being slides, with two whole worked films
+of different shapes (`references/film-of-words.mjs`,
+`references/film-of-words-bar.mjs`).
 
 ## Workflow
 

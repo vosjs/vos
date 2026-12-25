@@ -4,8 +4,33 @@ A launch film, an explainer, a title card, a what's-new clip: a few claims
 in the product's own words and colours, its mark, perhaps one number or one
 drawn shape. Most product films are this, and it is the kind an agent gets
 wrong by making slides. Read this page before you write one.
-`film-of-words.mjs` beside it is a whole film written this way (12 seconds,
-three claims and a close); it builds, checks and renders as it stands.
+Two whole films written this way sit beside it, 12 seconds each; both
+build, check and render as they stand:
+
+- `film-of-words.mjs`: a name and its claims. Centred; the mark travels to
+  a corner, the claims and a counted number pass, the mark comes home.
+- `film-of-words-bar.mjs`: a before and an after. Left-aligned; one bar is
+  the old figure, shrinks to the new one, and ends as the ground of the
+  closing card.
+
+They are two shapes, not two templates. Yours comes from the product.
+
+## Choose the shape from the product
+
+What carries the film across its cuts is decided by what the product has
+to say, before any code:
+
+| The product has | What carries the film |
+| --- | --- |
+| A name and two or three claims | Its mark: to a corner, and home for the close (`film-of-words.mjs`) |
+| A before and an after, or one figure | One shape that IS the figure, changes, and ends as the ground (`film-of-words-bar.mjs`) |
+| A list of things it does | Lines that stay: each arrives under the last, and the earlier ones step back |
+| One sentence with a part that varies | The sentence stays and one word is swapped |
+| Steps in an order | A marker that moves along them |
+
+Say which you chose and why when you show the film. An example's skeleton
+laid over a product it does not fit is the commonest failure here: three
+films made from one example are one film.
 
 ## The files
 
@@ -59,6 +84,18 @@ want to change is typed inside a function or an element.
   '40%' }, anchor: 'center'`. Numbers there are render pixels and do not
   scale, so keep to percentages.
 - `font.size` and `letterSpacing` are design pixels of a 1080-high frame.
+- **Type is read on a phone.** At that 1080: a claim is 72 or more, a line
+  that supports it 44 or more, and nothing is under 32. A claim too long
+  for one line at 72 loses words or takes a second line; it never gets
+  smaller type. Open a frame at a third of its size: what cannot be read
+  there is too small.
+- Sizes are of the frame's HEIGHT, so type set for 16:9 is about twice too
+  wide at 9:16. Another shape is another layout: set the sizes again and
+  look.
+- A line reads from the left when its `anchor` is `center-left` and every
+  line shares one `x`. One word of a line takes the accent when `content`
+  is runs: `[{ text: { $data: 'claim' } }, { text: { $data: 'claimKey' },
+  color: { $data: 'accent' } }]`.
 - In a function, `ctx.elements.get(id).props` is what you animate: `x` and
   `y` are RENDER pixels from the frame's centre with y down, `opacity`,
   `scale`, `rotation`. Multiply design numbers by
@@ -66,6 +103,13 @@ want to change is typed inside a function or an element.
 - A text element with `split: { type: 'chars' }` has `segments[i]`, one a
   letter, each animated from its own laid-out place (`s.y + dy`), while
   its `props` move or fade the whole word.
+- A drawn shape (a bar, a rule, a ground) is a mesh made in
+  `createContent` and coloured from `ctx.data`; only a text element binds
+  a colour. Under the fullscreen camera the frame is 2 units wide and 2
+  tall with y UP, whatever its shape, so a design pixel is `1 / halfW`
+  across and `1 / 540` down (`film-of-words-bar.mjs` has the arithmetic).
+  Elements draw over the scene: words on a shape need no `zIndex`.
+  `ctx.data` cannot be written to.
 
 ## Fonts
 
@@ -95,6 +139,8 @@ fallback face. Look at the letterforms in your first frame.
    stays; the first claim steps back and the second arrives under it; the
    number becomes the last point of the line. Start the arrival before the
    exit ends (a quarter of a second of overlap), so no frame is empty.
+   Two lines that share a PLACE are the exception: the first has left
+   before the second arrives, and what is carried holds the frame between.
 4. **One thing moves at a time, and it moves a short way.** Type rises 20
    to 40 design pixels over about 0.6 s on `power3.out`; it leaves faster
    than it came. A travel (the mark to its corner) eases in and out.
