@@ -15,6 +15,12 @@ A program meant to be looked at as ONE frame (a poster, an illustration, a
 print) is the vos-image skill's: it has the painting methods and the
 look-and-revise loop an image needs.
 
+A film of WORDS (a launch film, an explainer, a title, a what's-new clip:
+the product's claims, its mark, a number) is `references/film-of-words.md`:
+read it before writing one. It carries the data-and-knobs shape, the
+fonts, the frame's units and what keeps such a film from being slides,
+with `references/film-of-words.mjs` as a whole worked film.
+
 ## Workflow
 
 1. **Parse the prompt**: identify the animation concept, mood, colors, and
@@ -32,23 +38,27 @@ composition, lighting) and translate those qualities into the scene.
 
 ## Validate and render locally
 
-```bash
-npm i @vosjs/core        # compiler + lints
-node -e "import('@vosjs/core/compiler').then(async m => { \
-  const cfg = JSON.parse(require('fs').readFileSync('my-config.json','utf8')); \
-  m.compileVosConfig(cfg); console.error('compiles clean') })"
-```
-
-`compileVosConfig(config)` must not throw — it is the same compiler every
-player and render server runs. For visual checks, the CLI
-(`npm i -D @vosjs/cli`):
+Everything is the CLI's (`npm i -D @vosjs/cli`, run as `npx vos`); nothing
+else needs installing:
 
 ```bash
-vos render my-config.json out.webm     # deterministic video render
-vos still  my-config.json out.webp --time 2.5
-vos preview my-config.json             # local playback page
+vos check  my-config.json              # schema, syntax, compile, lints
+vos still  my-config.json out.png --time 2.5
+vos render my-config.json out.mp4      # deterministic video render
+vos preview my-config.json             # local playback page, until stopped
 vos info   my-config.json
 ```
+
+`vos check` must pass: it runs the compiler every player and render server
+runs. Then LOOK at stills before calling anything done; a config that
+compiles can still draw an empty frame.
+
+Functions are easier to write as real functions than as JSON strings:
+write `program.mjs` (`export default { ..., createContent, createTimeline }`
+with the functions declared in the file) and build it with
+`vos build program.mjs --out config.json`. A function may read only `ctx`,
+its arguments and what it declares itself; `vos build` refuses one that
+reaches a name at the module's top.
 
 ## Push it and give the link
 
@@ -117,12 +127,22 @@ the deliverable.
   "scene": { "background": "#0a0a1a", "fog": { "type": "exp2", "color": 0, "density": 0.02 } },
   "camera": { "preset": "perspective", "fov": 60, "position": [0, 2, 8] },
   "postprocessing": [{ "type": "bloom", "strength": 0.8 }, { "type": "output" }],
-  "elements": [{ "type": "text", "id": "title", "content": "Hello", "position": "center", "font": { "size": 64, "color": "#fff" } }],
+  "size": { "width": 1920, "height": 1080 },
+  "fonts": [{ "family": "Inter", "weight": 700, "url": "https://assets.vos.so/fonts/inter/700.woff2" }],
+  "data": { "title": "Hello", "ink": "#ffffff" },
+  "elements": [{ "type": "text", "id": "title", "content": { "$data": "title" }, "position": "center", "font": { "family": "Inter", "size": 64, "weight": 700, "color": { "$data": "ink" } } }],
   "setup": "async (ctx) => { ... return data }",
   "createContent": "(ctx, setupData?) => { ... return { objects, refs, dispose } }",
   "createTimeline": "(ctx, content, duration) => { ... return tl }"
 }
 ```
+
+`data` is the program's input: every word, colour and number a person might
+change lives there, bound into an element with `{ "$data": "<key>" }`
+(`content`, `font.family`, `font.color`; a top-level key) or read in a
+function as `ctx.data.<key>`. `fonts` declares each face by weight (the
+hosted catalog is `https://vos.so/api/fonts`); an undeclared or misspelt
+face falls back without a warning.
 
 Complete field reference: `references/schema-reference.md`. Working
 examples of every major type: `references/examples.md`.
