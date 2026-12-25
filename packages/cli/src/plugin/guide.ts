@@ -174,8 +174,9 @@ ${CONTRACT}
 Before you start, tell the person what you are about to do: install @vosjs/cli
 as a dev dependency (done, if you read this from the package), let \`vos setup\`
 add the vos skills and one block in AGENTS.md, write the film as files in this
-repo and render it on this machine, and upload only if they asked for a link.
-Then do the steps in order, saying what happened after each.
+repo, put a track from vos.so's music library under it, render it on this
+machine, and upload only if they asked for a link. Then do the steps in
+order, saying what happened after each.
 
 1. Install, in this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
    \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write). It
@@ -201,11 +202,16 @@ Then do the steps in order, saying what happened after each.
    Open each at full size and judge it as a viewer would: can the words be
    read, is anything cut off or overlapping, does the last frame hold the
    point. Fix and look again before the person sees anything.
-5. Show the person: \`npx vos render film/config.json film/film.mp4\` writes the
-   video on this machine, and \`npx vos check-video film/film.mp4\` reads the
-   file back. Say where it is, and name the knobs they can ask you to change.
-   Offer \`npx vos preview film/config.json\`, which serves the program to their
-   browser until it is stopped.
+5. Give it music and show the person. Unless they asked for none,
+   \`npx vos score film --track best --at <the second its main moment lands>\`
+   puts a track from vos.so's library under it, its swell on that moment
+   (\`npx vos music pick film\` lists others); if the library cannot be
+   reached, say so and go on without. \`npx vos render film/config.json
+   film/film.mp4\` writes the video on this machine, and \`npx vos check-video
+   film/film.mp4\` reads the file back. Say where it is, which track plays and
+   that you have not heard it (never say how it sounds), and name the knobs
+   they can ask you to change. Offer \`npx vos preview film/config.json\`,
+   which serves the program to their browser until it is stopped.
 6. Only when the person asks for a link, a watch page or the studio:
    \`npx vos push film/config.json --prompt "<their prompt>"\` (their words,
    never yours, on the watch page; they can take them off). The key is

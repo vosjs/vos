@@ -109,7 +109,9 @@ describe.each(GUIDES)('%s', (_name, text) => {
     expect(text.endsWith('\n\n')).toBe(false)
     // The first guide also settles where the agent is and which act fits,
     // so it is allowed the room for that and no more.
-    expect(lines.length - 1).toBeLessThan(_name === 'vos guide' ? 78 : 65)
+    const most =
+      { 'vos guide': 78, 'vos guide film': 72 }[_name as string] ?? 65
+    expect(lines.length - 1).toBeLessThan(most)
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(80)
     expect(text.startsWith('# ')).toBe(true)
   })
@@ -205,6 +207,29 @@ describe('the film guide', () => {
     expect(text.indexOf('vos check-video')).toBeGreaterThan(
       text.indexOf('vos render'),
     )
+  })
+  it('gives the film a track from the library unless the person asked for none', () => {
+    const flat = text.replace(/\s+/g, ' ')
+    const step5 = text.slice(text.indexOf('\n5. '), text.indexOf('\n6. '))
+    // After the frames are judged, and before the video is written.
+    expect(step5.indexOf('vos score')).toBeGreaterThan(0)
+    expect(text.indexOf('vos score')).toBeGreaterThan(text.indexOf('vos still'))
+    expect(step5.indexOf('vos render')).toBeGreaterThan(
+      step5.indexOf('vos score'),
+    )
+    expect(flat).toContain(
+      'Unless they asked for none, `npx vos score film --track best --at <the second its main moment lands>`',
+    )
+    expect(flat).toContain(
+      'if the library cannot be reached, say so and go on without',
+    )
+    // It cannot hear what it picked.
+    expect(flat).toContain(
+      'which track plays and that you have not heard it (never say how it sounds)',
+    )
+    // And the person is told before step 1 that the library is read.
+    const plan = text.slice(0, text.indexOf('\n1. ')).replace(/\s+/g, ' ')
+    expect(plan).toContain("put a track from vos.so's music library under it")
   })
   it('holds over the skill it sends the agent to', () => {
     expect(text.replace(/\s+/g, ' ')).toContain(
