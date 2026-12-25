@@ -160,12 +160,12 @@ add the vos skills and one block in AGENTS.md, write the film as files in this
 repo and render it on this machine, and upload only if they asked for a link.
 Then do the steps in order, saying what happened after each.
 
-1. Say that plan first, in a message of its own: setup writes files. Then, in
-   this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
-   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write, and
-   \`npx vos setup --remove\` undoes it). It copies the vos skills into your
-   skill directories and prints where (vos-authoring carries how a program is
-   written; open it by that path if your agent does not load it).
+1. Install, in this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
+   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write). It
+   copies the vos skills into your skill directories and prints where
+   (vos-authoring carries how a program is written; open it by that path if
+   your agent does not load it). When it has run, say in a message, and again
+   at the end, what it wrote and that \`npx vos setup --remove\` undoes it.
 2. Settle what the film is: what it is for, how long, what shape (16:9 unless
    asked). Take the name, words, colours and logo from this repo, and ask only
    for what it cannot tell you. Say nothing of the product that its own pages
@@ -223,12 +223,12 @@ and render it on this machine, and upload only if they asked. Tell them you
 cannot hear: you check by measurement, and they listen. Then do the steps in
 order, saying what happened after each.
 
-1. Say that plan first, in a message of its own: setup writes files. Then, in
-   this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
-   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write, and
-   \`npx vos setup --remove\` undoes it). It copies the vos skills into your
-   skill directories and prints where (vos-compose carries the method; open it
-   by that path if your agent does not load it).
+1. Install, in this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
+   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write). It
+   copies the vos skills into your skill directories and prints where
+   (vos-compose carries the method; open it by that path if your agent does
+   not load it). When it has run, say in a message, and again at the end, what
+   it wrote and that \`npx vos setup --remove\` undoes it.
 2. Fetch the sounds, once: \`npx vos music sounds fetch .vos-sounds\`, and add
    .vos-sounds/ to .gitignore. Put VOS_MUSIC_SOUNDS=.vos-sounds in front of
    every music command below. When that variable already names a folder, skip

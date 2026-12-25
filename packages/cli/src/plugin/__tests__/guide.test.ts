@@ -224,14 +224,15 @@ describe('the compose guide', () => {
 })
 
 describe('the guides send an agent to each other, never elsewhere', () => {
-  it('has the plan said in a message of its own before setup writes', () => {
+  it('has what setup wrote said in a message once it has run', () => {
     for (const text of [filmGuide(), composeGuide()]) {
       const flat = text.replace(/\s+/g, ' ')
       expect(flat).toContain(
-        '1. Say that plan first, in a message of its own: setup writes files.',
+        'When it has run, say in a message, and again at the end, what it wrote and that `npx vos setup --remove` undoes it.',
       )
     }
   })
+
   it('names the other acts by their own guide', () => {
     expect(filmGuide()).toContain('`npx vos guide compose`')
     expect(composeGuide()).toContain('`npx vos guide film`')
