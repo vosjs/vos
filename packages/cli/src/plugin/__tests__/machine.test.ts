@@ -291,7 +291,7 @@ describe('doctorReport says what is ready and what to do next', () => {
       'absent (vos login when you need hosting)',
     )
     expect(rep.next_step).toBe(
-      'Run: npx vos guide (the steps to record this product; the product-video skill carries the loop)',
+      'Run: npx vos guide for the steps to record this product (npx vos guide film for a film written as code, npx vos guide compose for a track)',
     )
   })
   it('no browser is the one thing that fails it, and the next step says the fix', () => {

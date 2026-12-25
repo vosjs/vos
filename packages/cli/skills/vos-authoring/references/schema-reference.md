@@ -8,17 +8,25 @@ Complete API reference for generating VosConfigJson configs.
 |-------|------|----------|---------|-------------|
 | `version` | `number` | Yes | — | Always `2` |
 | `duration` | `number` | Yes | — | Animation duration in seconds (typically 4-30) |
+| `size` | `{ width, height }` | No | host picks (16:9) | The canvas the program is designed for, in pixels: its ratio is the aspect, its pixels the default render size. Design units stay 1080-high at every size |
 | `scene` | `SceneConfig` | No | — | Background color and fog |
 | `camera` | `CameraConfig` | Yes | — | Camera preset and parameters |
 | `postprocessing` | `PostprocessingEffect[]` | No | — | Global post-processing effects |
 | `perLayerEffects` | `PostprocessingEffect[]` | No | — | Effects for objects with matching zIndex |
 | `dynamicLayers` | `boolean` | No | `false` | Rebuild render groups when zIndex changes at runtime |
 | `elements` | `ElementConfig[]` | No | — | 2D overlay elements |
+| `objects` | `ObjectConfig[]` | No | — | Declarative world-space 3D objects (primitives, GLB) |
+| `fonts` | `{ family, url, weight?, style? }[]` | No | — | Webfont faces loaded before any text is drawn, one entry per weight. The hosted catalog is `https://vos.so/api/fonts`. An undeclared family falls back silently |
+| `data` | `{ [key]: any }` | No | — | The program's input, read as `ctx.data` in every function and bound into a text element's `content`, `font.family` or `font.color` with `{ "$data": "<top-level key>" }`. Every word, colour and number a person might change lives here |
+| `params` | `ParamSpec[]` | No | — | Knobs over `data` keys (see SKILL.md, "Params and Looks"); kind `asset` is over a name in `assets` |
+| `presets` | `{ name, values }[]` | No | — | Looks: named sets of knob values |
 | `assets` | `{ [name]: { ref, kind? } }` | No | — | The files the program uses, by name (see Declared Files). Never type a file's URL or path inside a function |
 | `setup` | `string` | No | — | Async function for loading assets |
 | `createContent` | `string` | Yes | — | Function that builds scene content |
 | `createTimeline` | `string` | Yes | — | Function that creates GSAP timeline |
 | `onFrame` | `string` | No | — | Per-frame update callback (prefer onUpdate in timeline) |
+| `retime` | `string` | No | — | `(t, data) => number`: evaluate the program at another time (slow motion, reverse, a freeze) |
+| `stack` | `ProgramEntry[]` | No | — | More programs on the same context, run after the main one, each with its own `ctx.data` |
 
 ---
 
@@ -136,6 +144,7 @@ Objects without `userData.zIndex` stay on the default layer (no per-layer effect
 | `ctx.THREE` | `THREE` | Three.js library (r160+) |
 | `ctx.resolution` | `Resolution` | `{ width, height, pixelRatio, drawingBufferWidth, drawingBufferHeight }` |
 | `ctx.assets` | `{ [name]: string \| string[] }` | The URL (or URLs) of each file declared in `config.assets` |
+| `ctx.data` | `{ [key]: any }` | The program's input: `config.data`, or what a host or a knob has set over it. Read it where it is used, so a changed value shows without a rebuild |
 
 ### Available in setup
 

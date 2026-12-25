@@ -508,7 +508,7 @@ export function doctorReport(facts: DoctorFacts): DoctorReport {
   else if (!withSkills.length) next_step = 'Run: npx vos setup'
   else
     next_step =
-      'Run: npx vos guide (the steps to record this product; the product-video skill carries the loop)'
+      'Run: npx vos guide for the steps to record this product (npx vos guide film for a film written as code, npx vos guide compose for a track)'
   return { ok: nodeOk && browserOk, lines, next_step, facts }
 }
 

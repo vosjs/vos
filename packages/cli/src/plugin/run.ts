@@ -425,11 +425,13 @@ This machine (no account)
             what is ready, in words: node, browser, ffmpeg, the skills per
             agent, a credential (present or absent, never printed), and the
             dev server when --url names one. Exit 3 when no browser
-  vos guide [host] [--json]
+  vos guide [film|compose|host] [--json]
             the steps an agent follows, printed from this package as plain
             markdown (no network): vos guide takes a clean machine to a
-            recording of the product open in the studio; vos guide host
-            takes a video already made to a link on vos.so
+            recording of the product open in the studio; vos guide film to
+            a film written as a program and rendered here; vos guide
+            compose to a track composed as code and rendered here; vos
+            guide host takes a video already made to a link on vos.so
   vos whoami [--json]
             the account in use (its key's name, which rung resolved it) and
             every other account stored for the origin, never a key

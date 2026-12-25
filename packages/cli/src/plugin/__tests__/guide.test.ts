@@ -6,13 +6,15 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UsageError } from '../args'
-import { agentGuide, hostGuide } from '../guide'
+import { agentGuide, composeGuide, filmGuide, hostGuide } from '../guide'
 import * as entry from '../../index'
 import { cmdGuide } from '../machineCmd'
 import { verbHelp } from '../run'
 
 const GUIDES = [
   ['vos guide', agentGuide()],
+  ['vos guide film', filmGuide()],
+  ['vos guide compose', composeGuide()],
   ['vos guide host', hostGuide()],
 ] as const
 
@@ -61,6 +63,8 @@ describe.each(GUIDES)('%s', (_name, text) => {
     const steps = text.slice(text.indexOf('\n1. '))
     const commands = [...steps.matchAll(/`([^`]+)`/g)]
       .map((m) => m[1].replace(/\s+/g, ' ').trim())
+      // A variable set in front of a command is still that command.
+      .map((span) => span.replace(/^(?:[A-Z_][A-Z0-9_]*=\S* )+/, ''))
       .filter((span) =>
         ['npm', 'npx', 'pnpm', 'yarn', 'curl', 'wget', 'bash', 'node'].includes(
           span.split(' ')[0],
@@ -134,9 +138,103 @@ describe('the hosting guide', () => {
   })
 })
 
+describe('the film guide', () => {
+  const text = filmGuide()
+  it('checks and looks at frames before the person sees anything', () => {
+    const check = text.indexOf('vos check')
+    const still = text.indexOf('vos still')
+    const render = text.indexOf('vos render')
+    const push = text.indexOf('vos push')
+    expect(check).toBeGreaterThan(0)
+    expect(still).toBeGreaterThan(check)
+    expect(render).toBeGreaterThan(still)
+    expect(push).toBeGreaterThan(render)
+  })
+  it("pushes only on the person's ask, and with no account by a claim", () => {
+    const step6 = text.slice(text.indexOf('\n6. '))
+    expect(step6.replace(/\s+/g, ' ')).toContain(
+      'Only when the person asks for a link',
+    )
+    expect(step6).toContain('`--claimable --share`')
+    expect(step6.replace(/\s+/g, ' ')).toContain(
+      'give the claim link to the person alone',
+    )
+  })
+  it('builds the program from real functions and reads the rendered file back', () => {
+    const flat = text.replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      '`npx vos build film/program.mjs --out film/config.json`',
+    )
+    expect(text.indexOf('vos check-video')).toBeGreaterThan(
+      text.indexOf('vos render'),
+    )
+  })
+  it('holds over the skill it sends the agent to', () => {
+    expect(text.replace(/\s+/g, ' ')).toContain(
+      'the guide holds: install nothing else, upload nothing unasked',
+    )
+  })
+  it('keeps what a person may change as data', () => {
+    expect(text.replace(/\s+/g, ' ')).toContain(
+      'Every word, colour and timing is data, never a literal inside a function',
+    )
+  })
+})
+
+describe('the compose guide', () => {
+  const text = composeGuide()
+  const flat = text.replace(/\s+/g, ' ')
+  it('says before step 1 that the sounds are 1.1 GB and that it cannot hear', () => {
+    const plan = text.slice(0, text.indexOf('\n1. ')).replace(/\s+/g, ' ')
+    expect(plan).toContain('about 1.1 GB')
+    expect(plan).toContain('a folder of this repo that git ignores')
+    expect(plan).toContain('Tell them you cannot hear')
+  })
+  it('keeps the sounds inside the repo, as the contract says', () => {
+    expect(flat).toContain('`npx vos music sounds fetch .vos-sounds`')
+    expect(flat).toContain('add .vos-sounds/ to .gitignore')
+    expect(text).not.toMatch(/~\/|\$HOME/)
+  })
+  it('works the way the skill does: a loop first, the stock group named, the first render heard early', () => {
+    expect(flat).toContain('a loop of the main bars first')
+    expect(flat).toContain('--genre <group> --set cc0`')
+    expect(flat).toContain('`--stems groups`')
+    expect(flat).toContain('give the first whole render as a first pass')
+  })
+  it('holds over the skill it sends the agent to', () => {
+    expect(flat).toContain(
+      'the guide holds: its vos-music commands are `npx vos music` here, the CLI brought the engine so install nothing else, and the sounds stay here',
+    )
+  })
+  it('never lets the agent say how the piece sounds', () => {
+    expect(flat).toContain(
+      "The check's numbers are advice: change what the piece needs, never only its rows, and never say how it sounds",
+    )
+    expect(flat).toContain('ask the person to listen')
+  })
+  it('renders and checks before handing over, and pushes only on the ask', () => {
+    const render = text.indexOf('vos music render')
+    const check = text.indexOf('vos music check')
+    const push = text.indexOf('vos music push')
+    expect(render).toBeGreaterThan(0)
+    expect(check).toBeGreaterThan(render)
+    expect(push).toBeGreaterThan(check)
+    expect(flat).toContain('Only when they ask to keep it on vos.so')
+  })
+})
+
+describe('the guides send an agent to each other, never elsewhere', () => {
+  it('names the other acts by their own guide', () => {
+    expect(filmGuide()).toContain('`npx vos guide compose`')
+    expect(composeGuide()).toContain('`npx vos guide film`')
+  })
+})
+
 describe('the package entry', () => {
-  it('exports both guides as functions', () => {
+  it('exports every guide as a function', () => {
     expect(entry.agentGuide()).toBe(agentGuide())
+    expect(entry.filmGuide()).toBe(filmGuide())
+    expect(entry.composeGuide()).toBe(composeGuide())
     expect(entry.hostGuide()).toBe(hostGuide())
   })
 })
@@ -146,12 +244,18 @@ describe('vos guide', () => {
   afterEach(() => write.mockClear())
   const printed = () => write.mock.calls.map((c) => String(c[0])).join('')
 
-  it('prints the record guide, and the hosting one for host', () => {
+  it('prints the record guide, and each other one by its name', () => {
     expect(cmdGuide([])).toBe(0)
     expect(printed()).toBe(agentGuide())
-    write.mockClear()
-    expect(cmdGuide(['host'])).toBe(0)
-    expect(printed()).toBe(hostGuide())
+    for (const [name, text] of [
+      ['film', filmGuide()],
+      ['compose', composeGuide()],
+      ['host', hostGuide()],
+    ] as const) {
+      write.mockClear()
+      expect(cmdGuide([name])).toBe(0)
+      expect(printed()).toBe(text)
+    }
   })
 
   it('--json carries the same text in a done event', () => {
@@ -163,8 +267,14 @@ describe('vos guide', () => {
     })
   })
 
-  it('any other argument is a usage error naming the two', () => {
-    for (const argv of [['hosting'], ['record'], ['host', 'more']]) {
+  it('any other argument is a usage error naming them all', () => {
+    for (const argv of [
+      ['hosting'],
+      ['record'],
+      ['host', 'more'],
+      ['music'],
+      ['constructor'],
+    ]) {
       let error: unknown
       try {
         cmdGuide(argv)
@@ -173,13 +283,15 @@ describe('vos guide', () => {
       }
       expect(error).toBeInstanceOf(UsageError)
       expect((error as Error).message).toContain('vos guide prints')
+      expect((error as Error).message).toContain('vos guide film')
+      expect((error as Error).message).toContain('vos guide compose')
       expect((error as Error).message).toContain('vos guide host')
     }
     expect(printed()).toBe('')
   })
 
   it('is in the help, with setup’s plan and undo', () => {
-    expect(verbHelp('guide')).toContain('vos guide [host]')
+    expect(verbHelp('guide')).toContain('vos guide [film|compose|host]')
     const setup = verbHelp('setup')
     expect(setup).toContain('vos setup --plan')
     expect(setup).toContain('vos setup --remove')

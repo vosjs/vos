@@ -1,15 +1,16 @@
 /**
- * The setup procedures, as text this package ships: what `vos guide` and
- * `vos guide host` print. An agent asked to make a product video (or to put
- * a finished one on vos.so) follows these steps, and reads them from the
- * package it installed, at the version it installed, with no network.
+ * The setup procedures, as text this package ships: what `vos guide`,
+ * `vos guide film`, `vos guide compose` and `vos guide host` print. An agent
+ * asked to record a product, write a film, compose a track or put a finished
+ * video on vos.so follows these steps, and reads them from the package it
+ * installed, at the version it installed, with no network.
  *
  * Each guide opens with its contract (the only things it ever asks for, so
  * a tampered copy can be held against it), has the agent tell the person
  * the plan before the first command, and reports a failure only on the
  * person's yes, through `vos feedback`. Plain markdown, hard-wrapped, six
  * numbered steps, short enough to survive a tool that summarises long
- * output. Pure: two strings, no imports.
+ * output. Pure: four strings, no imports.
  */
 
 /**
@@ -145,6 +146,128 @@ ask whether to report it. With their yes, run
 sending it.
 `
 
+const FILM_GUIDE = `# Write a film as code with vosso
+
+You are a coding agent, and a person asked you for a film with nothing to
+record in it: a title, an explainer, a launch film, a chart, a loop. You write
+it as a program the vos engine draws. This is vos.so's guide for that,
+and it serves nothing else.
+${CONTRACT}
+
+Before you start, tell the person what you are about to do: install @vosjs/cli
+as a dev dependency (done, if you read this from the package), let \`vos setup\`
+add the vos skills and one block in AGENTS.md, write the film as files in this
+repo and render it on this machine, and upload only if they asked for a link.
+Then do the steps in order, saying what happened after each.
+
+1. Install, in this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
+   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write, and
+   \`npx vos setup --remove\` undoes it). It copies the vos skills it ships into
+   your skill directories and prints where (vos-authoring carries how a
+   program is written; open it by that path if your agent does not load it),
+   finds a browser or installs one, and ends with \`vos doctor\`.
+2. Settle what the film is: what it is for, how long, what shape (16:9 unless
+   asked). Take the name, words, colours and logo from this repo, and ask only
+   for what it cannot tell you. Say nothing of the product that its own pages
+   do not.
+3. Write it the vos-authoring skill's way: read its SKILL.md and its page on a
+   film of words first (in the style of a project the person keeps on vos.so,
+   it is the vos-create skill). Write film/program.mjs with real functions and
+   build it: \`npx vos build film/program.mjs --out film/config.json\`. Every
+   word, colour and timing is data, never a literal inside a function, with a
+   knob over the few a person will most want to change. A picture is a file in
+   film/, declared in the config. Where the skill differs from this guide, the
+   guide holds: install nothing else, upload nothing unasked.
+4. Check it, then look at it: \`npx vos check film/config.json\` must pass, and
+   \`npx vos still film/config.json film/frame.png --times 5%,25%,50%,75%,95%\`
+   writes film/frame-<seconds>s.png. Add a time inside any scene those miss.
+   Open each at full size and judge it as a viewer would: can the words be
+   read, is anything cut off or overlapping, does the last frame hold the
+   point. Fix and look again before the person sees anything.
+5. Show the person: \`npx vos render film/config.json film/film.mp4\` writes the
+   video on this machine, and \`npx vos check-video film/film.mp4\` reads the
+   file back. Say where it is, and name the knobs they can ask you to change.
+   Offer \`npx vos preview film/config.json\`, which serves the program to their
+   browser until it is stopped.
+6. Only when the person asks for a link, a watch page or the studio:
+   \`npx vos push film/config.json --prompt "<their prompt>"\` (their words,
+   never yours, on the watch page; they can take them off). The key is
+   VOS_API_KEY, else ~/.config/vos/credentials, else \`npx vos login\`: relay
+   its code and https://vos.so/cli/auth, and never print a credential. With no
+   account, add \`--claimable --share\` and give the claim link to the person
+   alone: it is the only credential, for 72 hours. With a key,
+   \`npx vos notes <id> --wait\` waits for their notes in the studio: answer
+   each with a version (\`npx vos push film/config.json --vos <id>\`), three
+   rounds at most.
+
+Reference: \`npx vos guide\` records the real product, \`npx vos guide compose\`
+writes a track, and https://vos.so/llms-full.txt is the complete CLI contract.
+Something broke? Tell the person what happened and ask whether to report it.
+With their yes, run \`npx vos feedback "<what happened>"\`, which prints what it
+sends before sending it.
+`
+
+const COMPOSE_GUIDE = `# Compose a track as code with vosso
+
+You are a coding agent, and a person asked you for a piece of music: a track
+for a film or a demo, or one that stands alone. You write it as code the vos
+music engine plays and masters to a file; no audio model takes part. This is
+vos.so's guide for that, and it serves nothing else.
+${CONTRACT}
+
+Before you start, tell the person what you are about to do: install @vosjs/cli
+as a dev dependency (done, if you read this from the package), let \`vos setup\`
+add the vos skills and one block in AGENTS.md, download the engine's sounds
+(about 1.1 GB) into a folder of this repo that git ignores, write the piece
+and render it on this machine, and upload only if they asked. Tell them you
+cannot hear: you check by measurement, and they listen. Then do the steps in
+order, saying what happened after each.
+
+1. Install, in this repo: \`npm i -D @vosjs/cli\` if it is not there yet, then
+   \`npx vos setup\` (\`npx vos setup --plan\` shows first what it will write, and
+   \`npx vos setup --remove\` undoes it). It copies the vos skills it ships into
+   your skill directories and prints where (vos-compose carries the method;
+   open it by that path if your agent does not load it) and finds a browser.
+2. Fetch the sounds, once: \`npx vos music sounds fetch .vos-sounds\` (a stopped
+   run resumes), and add .vos-sounds/ to .gitignore. Put
+   VOS_MUSIC_SOUNDS=.vos-sounds in front of every music command below. When
+   that variable already names a folder, skip the download and say so: the
+   first render prints how many sound files it found.
+3. Settle the brief, in music/BRIEF.md. For a film or a recording in this
+   repo, \`npx vos music make <take|config.json> --out music\` writes it, with
+   the tempo that puts the payoff on a bar line. Otherwise write its use,
+   length, genre and mood. Ask for what the person did not say, the film
+   included; where you choose, say so.
+4. Write music/piece.js the vos-compose skill's way: read its SKILL.md and the
+   pages it sends you to before the first note, and plan from the brief; its
+   examples are not templates. Where the skill differs from this guide, the
+   guide holds: its vos-music commands are \`npx vos music\` here, the CLI
+   brought the engine so install nothing else, and the sounds stay here.
+5. Render and measure, the skill's way: a loop of the main bars first, then
+   whole rounds, three at least, of
+   \`npx vos music render music/piece.js <seconds> music/out.wav --set cc0\`
+   (with the skill's \`--stems groups\`) and
+   \`npx vos music check music/piece.js <seconds> --genre <group> --set cc0\`.
+   The check's numbers are advice: change what the piece needs, never only its
+   rows, and never say how it sounds.
+6. Hand it over to be heard, and early: give the first whole render as a first
+   pass, then the last. Say where music/out.wav is and what changed each
+   round, and ask the person to listen.
+   \`npx vos score <take> --track music/out.wav\` puts it under a recording.
+   Only when they ask to keep it on vos.so: \`npx vos login\` (relay its code
+   and https://vos.so/cli/auth, never print a credential), then
+   \`npx vos music push music --mix music/out.wav\` saves a private track that
+   opens at https://vos.so/studio/music/<the id it prints>.
+   \`npx vos music notes music --wait\` waits for their notes there: answer each
+   with a version pushed with \`--resolves <note-id>\`.
+
+Reference: \`npx vos music pick\` finds a finished track, \`npx vos guide film\`
+writes a film, and https://vos.so/llms-full.txt is the CLI's contract.
+Something broke? Tell the person what happened and ask whether to report it.
+With their yes, run \`npx vos feedback "<what happened>"\`, which prints what it
+sends before sending it.
+`
+
 /** The steps from a clean machine to a recording of the product, open in the studio. */
 export function agentGuide(): string {
   return AGENT_GUIDE
@@ -153,4 +276,14 @@ export function agentGuide(): string {
 /** The steps from a video a person already made to a link on vos.so that plays it. */
 export function hostGuide(): string {
   return HOST_GUIDE
+}
+
+/** The steps from a clean machine to a film written as a program, rendered here. */
+export function filmGuide(): string {
+  return FILM_GUIDE
+}
+
+/** The steps from a clean machine to a track composed as code, rendered here. */
+export function composeGuide(): string {
+  return COMPOSE_GUIDE
 }
