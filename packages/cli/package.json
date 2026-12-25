@@ -1,6 +1,6 @@
 {
   "name": "@vosjs/cli",
-  "version": "0.130.0",
+  "version": "0.130.1",
   "description": "Video and music made as code, from the command line: your coding agent (Claude Code, Codex, Cursor) records a demo of the real app, writes a film as a program or composes a track, each one data it can change and render the same every time. Every vos verb. MIT.",
   "type": "module",
   "license": "MIT",
