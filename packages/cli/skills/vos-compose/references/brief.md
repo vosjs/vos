@@ -68,8 +68,9 @@ Do this on paper, in the notes, before writing code.
    rhythm, a level of contrast. "Classy" is clean playing and restraint, not a string pad. "Minimal" is few
    parts, not quiet ones.
 4. **The plan.** Write the form from the use, in bars: where the video needs its lift, which layers enter and
-   leave at each seam, the harmony clock, each lane's grid, the ending (`method.md` 3.2). The genre page gives the
-   ranges and several shapes; none of them is a template.
+   leave at each seam and what leads into it, the harmony clock, each lane's grid, the ending (`method.md` 3.2).
+   The form's sections and their bars become the piece's `sections()` line. The genre page gives the ranges and
+   several shapes; none of them is a template.
 5. **Key and chords.** Choose a key on purpose. Do not default to the one you used last time. Choose chord
    qualities after the durations are fixed.
 6. **Each part's job.** One line per part: its role, its sound, its register, its rhythm slots.

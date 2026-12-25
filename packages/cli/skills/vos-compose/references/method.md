@@ -98,7 +98,11 @@ In your notes, before any code, with bar numbers. This is the step that made pie
    and at each seam which whole layers enter and which leave. Which layers rest, and where: a human track rests
    whole layers for bars at a time, and the fewest layers in any bar is usually one to three. The one or two big
    moves and their size in dB between 4-bar blocks (the genre page gives the range: about 2 to 13 dB, 9 or more
-   in upbeat genres).
+   in upbeat genres). This form becomes the first line of the piece under its tempo, in your own names:
+   `sections('groove 4 | band 8 | move 4 | vamp 7 | hit 1', { block: 8, phrase: 4 })`. It is a label and changes
+   no note (`engine-controls.md`, "The sections of a piece"). A short bed reads well in blocks of 8 bars and
+   phrases of 4; a dance track in 16 and 4, which is what the line means with no second argument. When a
+   section moves in the plan, move it in this line too.
 2. **The harmony clock.** How long each chord holds and how the loop repeats: 1.5 to 2 bars or more per chord,
    3 or 4 chords, often a vamp of one or two. Then the chords, in a key chosen on purpose.
 3. **Each lane's 16th grid and feel.** Write the slots of the kick, the snare or clap, the hats, the bass and the
@@ -110,7 +114,16 @@ In your notes, before any code, with bar numbers. This is the step that made pie
    synth pieces had 6.5 to 8.2.
 5. **The ending.** A fade of the music that keeps playing, a soft resolution, or a phrase end that rings out
    (`engine-controls.md`, "Endings"). A big designed final hit only when the cue calls for one.
-6. **Against the genre page.** Lay the plan beside the page's ranges and shapes, and write where it differs and
+6. **The way into each section.** For every seam, write what tells the listener it is coming: a part heard only
+   in the bar or two before it (a riser, a reversed note, a pickup), a hit on its downbeat alone (a crash), a
+   part that rests before it (the kick leaves beat 4, the hats out for a bar), or a fill. Use a different one at
+   each seam where you can. A seam with none of these is a cut, and a cut can be right: choose it. The two plans
+   below do this in words ("bar 8 a clap fill and the kick leaves beat 4", "a gap at the end of 14"). The
+   "ways into a block" check reads the four from the notes. Read on three worked examples (`disco-funk`,
+   `feelgood-pop`, `hopeful-build`, each with its header's form written as sections), it found one at 7 of their
+   8 seams, and the eighth is a cut. No listener has compared a piece with its seams marked against the same
+   piece without, so as a rule this is unheard: it describes pieces that passed, it did not make them pass.
+7. **Against the genre page.** Lay the plan beside the page's ranges and shapes, and write where it differs and
    why. If it matches one shape bar for bar, change it to fit your use: that is a template.
 
 What a plan looks like (two pieces that a blind listener rated 5 of 5 for "how human"):

@@ -68,8 +68,10 @@ it misleads), `references/brief.md`.
 2. **The plan, in your notes, before any code.** You are the producer: the form comes from the use of the video,
    not from a template. Write down, with bar numbers:
    - the form: how long, where the video needs its lift (a cue, a reveal, the payoff), each section in bars and
-     the layers that enter and leave at each seam, which layers rest where, the one or two big moves and how
-     large they should be in dB;
+     the layers that enter and leave at each seam, what leads into each seam (a riser or pickup, a crash, a
+     rest, a fill; or a cut on purpose), which layers rest where, the one or two big moves and how large they
+     should be in dB. Write the sections and their bars as the piece's first line, `sections()`
+     (`references/engine-controls.md`), so the checks can read the form you planned;
    - the harmony clock: how long each chord holds and how the loop repeats (then the chords, in your key);
    - each lane's 16th grid and feel: the kick, the snare or clap, the hats, the bass, the riff or comp; the swing
      (one amount for the whole groove, or none); where the bass leaves the kick its slots;
