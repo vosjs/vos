@@ -81,7 +81,7 @@ piece, so read it as this genre's default, not as a law.
   before you write a new part.
 - **Name every member** (`// part: Growl`) so that each can be heard alone.
 - **Name the sections** with `sections()` (`engine-controls.md`), so the checks can ask whether each block turns
-  at bars 7 and 8 and closes at 15 and 16.
+  at bars 7 and 8 and closes at 15 and 16, and what leads into the next one.
 
 In the piece that was kept, every bar of the drop was within about 1 dB of a bar of the call, whoever held
 the seat, and the band under 90 Hz stayed within 3 dB from bar to bar.

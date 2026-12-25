@@ -731,6 +731,13 @@ sounds the same with it and without it. Write it once, at the top, under the tem
   each block differ in their notes from the phrase before, and "blocks that turn" asks the same of the last two
   bars of a block's first half. A change of level or of a filter alone is not read, so a block marked only that
   way fails the row and is still marked: say so in the notes and move on.
+- "ways into a block" asks what tells a listener that a block or a section is about to start. It reads four
+  things from the notes: a part heard only in the bars before the line (a riser, a reversed note; a pickup when
+  it then plays on), a hit on the line alone (a crash), a part that rests before the line (the kick leaves the
+  last beat, the hats sit out a bar), and a fill. It names each line nothing leads into. A seat is one voice
+  to this row: its members taking turns is the close, not a way in. A section shorter than a phrase (a last
+  hit, a button) is not asked. A line with none of the four is a cut. A cut can be right: make it a choice and
+  say so in the notes.
 - A studio that shows the piece draws the names and the block lines on its ruler, and a note pinned to a moment
   says where it is in these words ("drop 1, block 2, bar 7").
 
