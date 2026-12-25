@@ -225,7 +225,7 @@ describe('the film guide', () => {
     )
     // It cannot hear what it picked.
     expect(flat).toContain(
-      'which track plays (you cannot hear it, so never say how it sounds)',
+      'which track plays and that you have not heard it (never say how it sounds)',
     )
     // And the person is told before step 1 that the library is read.
     const plan = text.slice(0, text.indexOf('\n1. ')).replace(/\s+/g, ' ')

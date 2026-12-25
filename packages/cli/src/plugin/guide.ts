@@ -208,10 +208,10 @@ order, saying what happened after each.
    (\`npx vos music pick film\` lists others); if the library cannot be
    reached, say so and go on without. \`npx vos render film/config.json
    film/film.mp4\` writes the video on this machine, and \`npx vos check-video
-   film/film.mp4\` reads the file back. Say where it is and which track plays
-   (you cannot hear it, so never say how it sounds), and name the knobs they
-   can ask you to change. Offer \`npx vos preview film/config.json\`, which
-   serves the program to their browser until it is stopped.
+   film/film.mp4\` reads the file back. Say where it is, which track plays and
+   that you have not heard it (never say how it sounds), and name the knobs
+   they can ask you to change. Offer \`npx vos preview film/config.json\`,
+   which serves the program to their browser until it is stopped.
 6. Only when the person asks for a link, a watch page or the studio:
    \`npx vos push film/config.json --prompt "<their prompt>"\` (their words,
    never yours, on the watch page; they can take them off). The key is
