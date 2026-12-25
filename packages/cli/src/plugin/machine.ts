@@ -165,13 +165,16 @@ export const RULES_END = '<!-- vos:end -->'
 
 /**
  * The block `vos setup` writes into AGENTS.md (or CLAUDE.md). The few things
- * an agent needs every session and nothing more: the skill, the hand-back,
+ * an agent needs every session and nothing more: the three things it can
+ * make here and the way into each, the hand-back,
  * local by default, where a credential comes from, and how the block itself
  * is taken back out. The full contract is the reference it names, never a
  * wall inside a rules file.
  */
-export const RULES_BODY = `## Product videos (vosso)
-- Skill: product-video (installed by vos setup) records the real product from actions.json
+export const RULES_BODY = `## Video and music (vosso)
+- A recording of the real product: the skill product-video (installed by vos setup) records it from actions.json
+- A film written as code: the skill vos-authoring, or vos-create in the style of the person's own project; vos check, vos still and vos preview before a push
+- A track composed as code: vos music make writes the brief for a film, vos music render plays the piece, vos music check reads it back; you cannot hear it, so say what you changed and let the person listen
 - Look before you cut: vos frames take --at-zooms; edit take/doc.json and re-render, never re-record
 - Hand back: vos open take serves the take into the studio at vos.so, doc.json intact
 - Local by default: vos push only when asked for a link, the shelf or a cloud render
