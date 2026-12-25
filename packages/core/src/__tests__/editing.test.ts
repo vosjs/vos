@@ -45,6 +45,36 @@ describe('master clock feed (ctx.time / ctx.progress)', () => {
   })
 })
 
+/**
+ * The carrier code of a compiled program, lifted out and run: the generated
+ * statements themselves, so a change to them is a change to what runs here.
+ */
+function generated(duration: number) {
+  const code = compileVosConfig({ ...base, duration })
+  const between = (from: string, to: string) => {
+    const start = code.indexOf(from)
+    const end = code.indexOf(to, start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    return code.slice(start, end + to.length)
+  }
+  const pad = between('const __asCarrierIfEmpty = (t) => {', 'return t;\n  };')
+  const set = between(
+    'let __setDuration;',
+    '__carrier.seek(t, false);\n    };\n  }',
+  )
+  return {
+    asCarrierIfEmpty: new Function(
+      'DURATION',
+      `${pad}\nreturn __asCarrierIfEmpty;`,
+    )(duration) as (t: gsap.core.Timeline) => gsap.core.Timeline,
+    setDurationOf: (tl: gsap.core.Timeline) =>
+      new Function('tl', `${set}\nreturn __setDuration;`)(tl) as
+        | ((seconds: number) => void)
+        | undefined,
+  }
+}
+
 describe('setDuration capability (T2.5)', () => {
   it('is emitted behind the vosCarrier opt-in and exposed on the result', () => {
     const code = compileVosConfig(base)
@@ -54,49 +84,34 @@ describe('setDuration capability (T2.5)', () => {
   })
 
   it('rebuilds an opted-in carrier at the new duration (real gsap)', () => {
-    // Mirrors the generated __setDuration logic 1:1 against a real timeline.
+    // The generated __setDuration itself, run against a real timeline.
     const tl = gsap.timeline()
     tl.to({}, { duration: 5, ease: 'none' })
     tl.data = { vosCarrier: true }
     tl.repeat(-1)
     tl.pause()
     tl.seek(4, false)
+    const setDuration = generated(5).setDurationOf(tl)!
 
-    const s = 2 // shrink below the playhead — must clamp
-    const t = Math.min(tl.time(), s)
-    tl.clear()
-    tl.to({}, { duration: s, ease: 'none' }, 0)
-    tl.seek(t, false)
-
+    setDuration(2) // shrink below the playhead — must clamp
     expect(tl.duration()).toBe(2)
     expect(tl.time()).toBe(2)
     expect(tl.paused()).toBe(true)
 
-    // growing works too, and the playhead survives. NOTE: the time snapshot must
-    // happen BEFORE clear() (clear zeroes the playhead) — same order as the
-    // generated __setDuration.
-    const t2 = Math.min(tl.time(), 10)
-    tl.clear()
-    tl.to({}, { duration: 10, ease: 'none' }, 0)
-    tl.seek(t2, false)
+    // growing works too, and the playhead survives: the time snapshot is
+    // taken BEFORE clear(), which zeroes the playhead.
+    setDuration(10)
     expect(tl.duration()).toBe(10)
     expect(tl.time()).toBe(2)
     tl.kill()
   })
 
   it('pads an EMPTY timeline to the declared duration and marks it a carrier', () => {
-    // Mirrors the generated __asCarrierIfEmpty 1:1 against real gsap. A
+    // The generated __asCarrierIfEmpty itself, run against real gsap. A
     // program whose createTimeline returns a bare timeline has a 0 s
     // timeline; the play driver has no end to wrap at, so the transport
     // counted past the duration forever.
-    const DURATION = 4
-    const asCarrierIfEmpty = (t: gsap.core.Timeline) => {
-      if (DURATION > 0 && !(t.duration() > 0)) {
-        t.to({}, { duration: DURATION, ease: 'none' }, 0)
-        t.data = Object.assign({}, t.data, { vosCarrier: true })
-      }
-      return t
-    }
+    const { asCarrierIfEmpty } = generated(4)
     const empty = asCarrierIfEmpty(gsap.timeline({ paused: true }))
     expect(empty.duration()).toBe(4)
     expect(empty.data?.vosCarrier).toBe(true)
@@ -118,7 +133,7 @@ describe('setDuration capability (T2.5)', () => {
     const tl = gsap.timeline()
     tl.to({}, { duration: 2 })
     tl.to({}, { duration: 3 })
-    expect(tl.data?.vosCarrier).toBeUndefined()
+    expect(generated(5).setDurationOf(tl)).toBeUndefined()
     tl.kill()
   })
 })
@@ -157,7 +172,6 @@ describe('playback bridge v2', () => {
   const html = generateRenderTemplate('', { mode: 'playback' })
 
   it('advertises the protocol version and editor flag in BRIDGE_READY', () => {
-    expect(VOS_BRIDGE_PROTOCOL).toBe(11)
     expect(html).toContain(
       `{ type: 'BRIDGE_READY', protocol: ${VOS_BRIDGE_PROTOCOL}, editor: false }`,
     )

@@ -122,7 +122,7 @@ describe('the recorder keeps frame times in order', () => {
     const result = await recordTake(
       fakeBrowser([100, 150, 140, 150, 200]),
       'http://127.0.0.1/',
-      { steps: [{ do: 'wait', ms: 300 }] },
+      { steps: [{ do: 'wait', ms: 1 }] },
       { frame: (file) => void seen.push(file) },
       () => {},
       { env: {} },

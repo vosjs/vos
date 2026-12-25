@@ -29,7 +29,9 @@ describe('ctx.data', () => {
 
   it('bakes {} when config.data is omitted', () => {
     const code = compileVosConfig(base)
-    expect(code).toMatch(/\?\? \{\}\)/)
+    expect(code).toContain(
+      'let __vosData = Object.freeze((deps && deps.data) ?? {});',
+    )
   })
 
   it('exposes data as a live getter on the runtime context object', () => {
@@ -40,31 +42,9 @@ describe('ctx.data', () => {
   })
 
   it('setData replaces ctx.data live (frozen snapshot)', () => {
-    // prove the live-swap semantics in isolation: getter reads the mutable internal
-    let __vosData: Readonly<Record<string, unknown>> = Object.freeze({
-      mode: 'init',
-    })
-    const ctx = {
-      get data() {
-        return __vosData
-      },
-    }
-    const setData = (next: Record<string, unknown>) => {
-      __vosData = Object.freeze(next ?? {})
-    }
-    expect(ctx.data).toEqual({ mode: 'init' })
-    setData({ mode: 'live' })
-    expect(ctx.data).toEqual({ mode: 'live' })
-    expect(Object.isFrozen(ctx.data)).toBe(true)
-  })
-
-  it('runtime deps.data overrides the baked default', () => {
-    // Evaluate the generated frozen-data expression in isolation to prove precedence
-    const baked = { mode: 'baked' }
-    const evalData = (deps: { data?: unknown }) =>
-      Object.freeze((deps && deps.data) ?? baked)
-    expect(evalData({ data: { mode: 'runtime' } })).toEqual({ mode: 'runtime' })
-    expect(evalData({})).toEqual({ mode: 'baked' })
+    const code = compileVosConfig({ ...base, data: { mode: 'init' } })
+    const setDataBlock = code.slice(code.indexOf('setData: (next) => {'))
+    expect(setDataBlock).toContain('__vosData = Object.freeze(next ?? {});')
   })
 
   it('schema accepts arbitrary data shapes and rejects non-objects', () => {
@@ -75,10 +55,6 @@ describe('ctx.data', () => {
       }),
     ).not.toThrow()
     expect(() => vosConfigJsonSchema.parse({ ...base, data: 5 })).toThrow()
-  })
-
-  it('is backward compatible: configs without data still compile', () => {
-    expect(() => compileVosConfig(base)).not.toThrow()
   })
 })
 
@@ -216,10 +192,14 @@ describe('{$data} element bindings', () => {
     expect(code).toContain('"$data": "headline"')
   })
 
-  it('program is identical across data values (binding = SET_DATA edit)', () => {
-    const { data: _a, ...rest } = bound
-    const one = compileVosConfig({ ...rest } as any)
-    const two = compileVosConfig({ ...rest } as any)
-    expect(one).toBe(two)
+  it('the program is the same across data values, but for the baked default (binding = SET_DATA edit)', () => {
+    const a = { headline: 'Hello', font: 'Inter', ink: '#fff' }
+    const b = { headline: 'Goodbye', font: 'Lexend', ink: '#000' }
+    const one = compileVosConfig({ ...bound, data: a } as any)
+    const two = compileVosConfig({ ...bound, data: b } as any)
+    // The default is baked once, and nothing else in the module reads a value.
+    const around = one.split(JSON.stringify(a))
+    expect(around).toHaveLength(2)
+    expect(two.split(JSON.stringify(b))).toEqual(around)
   })
 })

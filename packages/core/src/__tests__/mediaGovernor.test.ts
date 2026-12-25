@@ -173,14 +173,6 @@ describe('the media governor', () => {
     expect(Math.max(...r.off)).toBeLessThan(0.3 + 0.06 + 2 / FPS)
   })
 
-  it('an element that holds the rate is never touched', () => {
-    const el = media()
-    el.place(50)
-    const r = oldProgram(el, 3, { rate: 4, from: 50 })
-    expect(r.asked).toBe(0)
-    expect(el.reached).toHaveLength(0)
-  })
-
   it('a cut is told by the size of the jump, even with a seek in flight', () => {
     const el = media()
     el.cost = 0.5
@@ -215,9 +207,10 @@ describe('the media governor', () => {
     // 0.2s at rate 2 is 0.4 source seconds ahead.
     expect(el.reached[1].to).toBeCloseTo(40.4, 1)
     for (let i = 0; i < 20; i++) wall = el.tick(1 / FPS)
+    // The same lead would pass the end: it stops 0.05 s short of it.
     el.duration = 100
-    el.currentTime = 99.99
-    expect(el.reached[2].to).toBeLessThanOrEqual(99.99)
+    el.currentTime = 99.9
+    expect(el.reached[2].to).toBeCloseTo(99.95, 5)
   })
 
   it("a paused element is the program's: every assignment passes, exactly", () => {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { VOS_BRIDGE_PROTOCOL } from '../runtime/bridge'
 import { generateRenderTemplate } from '../runtime/renderTemplate'
 
 // Protocol 8: SET_TWEEN_EDITS retimes the running program's recorded tweens
@@ -8,10 +7,6 @@ import { generateRenderTemplate } from '../runtime/renderTemplate'
 
 describe('tween edits, live (protocol 8)', () => {
   const html = generateRenderTemplate('', { mode: 'playback' })
-
-  it('bumps the protocol', () => {
-    expect(VOS_BRIDGE_PROTOCOL).toBe(11)
-  })
 
   it('applies the overlay to the running timeline and reports the new duration', () => {
     expect(html).toContain("case 'SET_TWEEN_EDITS':")

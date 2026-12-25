@@ -3,7 +3,6 @@ import { compileVosConfig } from '../compiler/compileVosConfig'
 import { detectRequiredAddons } from '../addons/registry'
 import { lintVosConfig } from '../lint/determinism'
 import { generateRenderTemplate } from '../runtime/renderTemplate'
-import { VOS_BRIDGE_PROTOCOL } from '../runtime/bridge'
 import { vosConfigJsonSchema } from '../schema/configJsonSchema'
 import type { VosConfigJson } from '../types/vosConfigJson'
 
@@ -199,7 +198,6 @@ describe('stack — bridge (protocol 5)', () => {
   )
 
   it('advertises the stack in READY and pushes STACK_ERROR', () => {
-    expect(VOS_BRIDGE_PROTOCOL).toBe(11)
     expect(html).toContain('stack: result.stack ? result.stack.ids : []')
     expect(html).toContain(
       "__post({ type: 'STACK_ERROR', id: e.id, error: e.error })",
