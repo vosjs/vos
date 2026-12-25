@@ -402,6 +402,9 @@ This machine (no account)
             copied over. It ends with a receipt: every path it created or
             changed (done carries them as changed[]), what it left as it
             was (skills.kept[]), and the line that undoes it.
+            It refuses to run in your home directory or at the top of
+            the disk, which are not projects: --global asks for the home
+            on purpose.
             NDJSON whenever stdout is not a TTY; done carries next_step
   vos setup --plan [the same flags] [--json]
             what setup WOULD do, and nothing done: no file written, nothing
@@ -428,7 +431,9 @@ This machine (no account)
   vos guide [film|compose|host] [--json]
             the steps an agent follows, printed from this package as plain
             markdown (no network): vos guide takes a clean machine to a
-            recording of the product open in the studio; vos guide film to
+            video of the product, settling first where it stands and what
+            fits (a recording where the product has a screen, opened in
+            the studio; a film where it has none); vos guide film to
             a film written as a program and rendered here; vos guide
             compose to a track composed as code and rendered here; vos
             guide host takes a video already made to a link on vos.so

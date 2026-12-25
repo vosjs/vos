@@ -340,6 +340,30 @@ function storedAccounts(
  * every path it changed and doctor. `--plan` prints all of that as what it
  * WOULD do and touches nothing; `--remove` takes it back out.
  */
+/**
+ * Why `vos setup` will not write here, or null when it will: the directory
+ * is the person's home, or the top of the disk. Both paths are read through
+ * their links, so a home reached by another name is still the home.
+ */
+export function notAProject(root: string, home: string): string | null {
+  const real = (path: string) => {
+    try {
+      return realpathSync(path)
+    } catch {
+      return path
+    }
+  }
+  const here = real(root)
+  const which =
+    here === real(home)
+      ? 'your home directory'
+      : dirname(here) === here
+        ? 'the top of the disk'
+        : null
+  if (!which) return null
+  return `this is ${which}, not a project: vos setup writes skills and an AGENTS.md block into the folder it runs in. Run it in the product's folder, or make one for the work first (mkdir vos-video && cd vos-video). To put the skills in your home on purpose, run vos setup --global`
+}
+
 export async function cmdSetup(argv: string[]): Promise<number> {
   const { flags } = parseArgs(argv, BOOLEAN_FLAGS)
   const r = reporterFor(flags)
@@ -356,6 +380,15 @@ export async function cmdSetup(argv: string[]): Promise<number> {
   const noBrowser = flags['no-browser'] === true
   const planOnly = flags.plan === true
   const remove = flags.remove === true
+
+  // A home directory is not a project. An agent started there (no folder
+  // opened, a session begun from the home screen) would be handed skills, a
+  // rules file and a package in the person's home. --global is the way to
+  // ask for the home on purpose, and an undo is never refused.
+  if (!remove && !global) {
+    const where = notAProject(root, homedir())
+    if (where) throw new UsageError(where)
+  }
 
   // 1. Which agents.
   const wanted = strFlag(flags, 'agent')
