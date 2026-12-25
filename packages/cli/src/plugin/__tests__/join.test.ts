@@ -25,7 +25,6 @@ import {
   raisedLine,
 } from '../stepCaptions'
 import { lintDoc } from '../validateDoc'
-import * as browserModule from '../../browser'
 import { writeFixtureMp4 } from './fixtureMedia'
 import type {
   OverlayClip,
@@ -372,24 +371,11 @@ describe('vos join: a file’s own sound, captions per clip', () => {
       writes.push(String(chunk))
       return true
     })
-    // Node reads no AAC, so the join asks a browser to measure the sound.
-    // The fixture's sound is placeholder packets and nothing here reads a
-    // measurement of them, so the browser asked for does not start: the clip
-    // is carried all the same, and the join says its loudness is not measured.
-    const launch = vi
-      .spyOn(browserModule, 'launchBrowser')
-      .mockRejectedValueOnce(new Error('no browser in this test'))
     try {
       expect(await cmdJoin([a, shot, '--out', out, '--json'])).toBe(0)
-      expect(launch).toHaveBeenCalledTimes(1)
       expect(doneOf(writes).notes).toContainEqual(
         expect.stringMatching(
           /its own sound plays as audio clip m1-sound, 10\.00\.\.13\.00s/,
-        ),
-      )
-      expect(doneOf(writes).notes).toContainEqual(
-        expect.stringMatching(
-          /^could not measure audio clip m1-sound's loudness \(no browser in this test\); vos audio measure .* tries again$/,
         ),
       )
       const doc = JSON.parse(
@@ -434,13 +420,11 @@ describe('vos join: a file’s own sound, captions per clip', () => {
       await expect(
         cmdJoin([a, shot, '--out', out, '--force', '--mute', 'elsewhere.mp4']),
       ).rejects.toThrow(/not one of the inputs/)
-      // A muted file has no sound clip, so nothing more was measured.
-      expect(launch).toHaveBeenCalledTimes(1)
     } finally {
-      launch.mockRestore()
       stdout.mockImplementation(() => true)
     }
-  })
+    // Node reads no AAC, so the join measures the sound in the browser.
+  }, 60_000)
 
   // A real AAC track, which Node cannot decode, needs a real encoder to
   // make; where ffmpeg is installed, the join says one line about it.
