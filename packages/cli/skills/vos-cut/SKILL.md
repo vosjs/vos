@@ -349,7 +349,7 @@ vos frames <take> --times <every caption start + 1>   # each caption on its own 
 vos render <take> check.webm --range a..b --draft     # the beat that changed most
 ```
 
-Judge the stills against the quality loop in https://vos.so/llms-full.txt
+Judge the stills against the quality loop (the `product-video` skill's taste reference, also published at https://vos.so/llms-full.txt)
 and the folder's bar: blur, chrome, cursor, text legibility, first and last
 frame as posters; the money shot inside 3s; the end settled; ≤1 full-frame
 bang per ~5s (`ffmpeg -vf "select='gt(scene,0.12)'"` counts them). A

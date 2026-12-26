@@ -26,10 +26,16 @@ signs in with no human. Look before you ask anyone anything:
 
 - `playwright/.auth/*.json`, an `auth.setup.ts`, a `storageState` in
   `playwright.config.*`
-- `@clerk/testing`; a Supabase service key in `.env.test`
+- `@clerk/testing`; a Supabase admin sign-in the tests already make
   (`auth.admin.generateLink`); a Firebase custom token
-- a seed script, a test-only sign-in route, a session table plus a signing
-  secret in the dev env
+- a seed script, a test-only sign-in route, a helper that signs a session
+  for a test user
+
+These are signs that the project can sign itself in, not files to read.
+Never open an env file to look at a key, a token or a signing secret, and
+never print or copy one: the project's setup reads its own environment by
+name, and so does any short script you add beside it (`process.env.NAME`).
+All the recorder needs is the state file the setup writes.
 
 Run what is there, WITH THE APP ALREADY RUNNING: a project's auth setup
 signs in through the real page, so it needs the server up first (usually
