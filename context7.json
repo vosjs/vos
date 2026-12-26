@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "vos",
-  "description": "The open programmatic video engine and the vos CLI: compile a declarative config into deterministic video, and record a real product into an editable demo with zooms planned from the cursor track.",
+  "description": "The open programmatic video engine and the vos CLI: compile a declarative config into deterministic video, record a real product into an editable demo with zooms planned from the cursor track, and compose a track as code with the vos music engine.",
   "excludeFiles": [
     "CHANGELOG.md",
     "CODE_OF_CONDUCT.md",
@@ -10,9 +10,11 @@
   ],
   "rules": [
     "Install the CLI into the project with `npm i -D @vosjs/cli` and run it as `npx vos`.",
+    "Run `npx vos guide` for a recording, `npx vos guide film` for a film written as code and `npx vos guide compose` for a track; each prints its steps in order.",
     "Functions in a vos config are strings (`createContent: \"(ctx) => { ... }\"`), written without TypeScript syntax.",
     "A config states its `version`; the current version is 2.",
     "Record with `vos record --strict`, so a step that misses fails the take instead of being skipped.",
-    "Change a take by editing `doc.json` and rendering again; a zoom, a trim or a caption never needs a new recording."
+    "Change a take by editing `doc.json` and rendering again; a zoom, a trim or a caption never needs a new recording.",
+    "A track is code the music engine renders: `vos music sounds fetch <dir>` downloads the sound files once, and `VOS_MUSIC_SOUNDS` names that folder."
   ]
 }

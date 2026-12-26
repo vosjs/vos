@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://vos.so/engine">
+  <a href="https://vos.so/video/create">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/lockup-dark.svg">
       <img alt="vos" src=".github/assets/lockup-light.svg" height="56">
@@ -15,11 +15,11 @@
 </p>
 
 <p align="center">
-  <a href="https://vos.so/engine">Website</a>
+  <a href="https://vos.so/video/create">Website</a>
   &nbsp;·&nbsp;
   <a href="https://vos.so/docs">Docs</a>
   &nbsp;·&nbsp;
-  <a href="https://vos.so/gallery">Gallery</a>
+  <a href="https://vos.so/video/gallery">Gallery</a>
   &nbsp;·&nbsp;
   <a href="https://vos.so/agents">For agents</a>
 </p>

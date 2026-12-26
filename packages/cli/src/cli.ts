@@ -58,7 +58,7 @@ import { prepareOutput, writeOutput } from './plugin/safeWrite'
 
 const BOOLEAN_FLAGS = new Set(['json', 'help', 'version'])
 
-const HELP_ENGINE = `vos — command line for the vos programmatic video engine (https://vos.so/engine)
+const HELP_ENGINE = `vos — command line for the vos programmatic video engine (https://vos.so/video/create)
 
 Engine verbs (local, no account, no network beyond the render page's CDN deps)
   vos render <config.json|url|take> [out.mp4|out.webm|out.png] [--width] [--height] [--fps 30]

@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "author": "vosso",
-  "homepage": "https://vos.so/cli",
+  "homepage": "https://vos.so/agents",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vosjs/vos.git",
@@ -23,6 +23,8 @@
     "headless",
     "agent",
     "animation",
+    "motion-graphics",
+    "music",
     "three",
     "screen-recording",
     "screen-recorder",

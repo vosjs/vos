@@ -25,9 +25,10 @@ binary with the engine verbs, the take pipeline used here (record / plan /
 frames / render on screen recordings) and the vos.so platform verbs. (Until
 0.9 the take pipeline shipped separately as `@vosso/vos-plugin`; a project
 that still lists it can drop it.) `npx vos setup` (0.48 and later) readies
-the machine: the skills into your directories, a browser found or
-installed, one block in `AGENTS.md`, then `vos doctor`, which says in
-words what is ready and what to do next (`--url <dev server>` checks the
+the machine. What it writes: the vos skills into the agent directories it finds, a Chromium
+when no browser is found, and one marked block in `AGENTS.md` (`CLAUDE.md` when only that exists);
+`npx vos setup --plan` shows all of it first and `--remove` undoes it (0.96 and later). It ends with
+`vos doctor`, which says in words what is ready and what to do next (`--url <dev server>` checks the
 product answers). On an older CLI, or to check by hand:
 
 - **A Chromium**: system Chrome is found automatically; otherwise
@@ -160,8 +161,8 @@ person before recording**; an answer that does neither was not an answer.
    the take before a browser opens unless the command names the step
    (`--confirm <id>`), and the done event records that it was pressed.
    Name the spend to the person in words ("one generation") and get the
-   yes before the record; the consent then lives in the file and the
-   command line, where a reviewer can read it.
+   yes before the record: `--confirm` writes down THEIR yes for that one step and is never
+   yours to give. The consent then lives in the file and the command line, where a reviewer can read it.
 5. **Is the result async, and how long.** A product that finishes later (a
    render, a generation, a deploy) is ONE take with an `await` step: the
    capture stops, the page is polled off camera, the capture resumes when

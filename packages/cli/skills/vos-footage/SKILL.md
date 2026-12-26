@@ -29,7 +29,7 @@ vos record --actions actions.json --out take --strict --json
 ```
 
 The product is behind a login? Settle the session BEFORE the script, by
-the `product-video` skill's ladder (in full at https://vos.so/llms-full.txt, "Sessions"): mint
+the `product-video` skill's ladder (its sessions reference has every rung, also published at https://vos.so/llms-full.txt under "Sessions"): mint
 one from the test auth the project already has, else script the form off
 camera, else the human signs in once (`vos session open <url> --name
 <app>`, then `--session <app>` on record), else they record it with the extension from

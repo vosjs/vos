@@ -109,7 +109,7 @@ navigates, put a `wait` for the load, so the cut never dwells on a spinner.
   `actions.json` in the repo: it is the next release's script.
 - **The shipped feature is behind a login**: settle the session before
   the script, by the `product-video` skill's ladder
-  (in full at https://vos.so/llms-full.txt, "Sessions"): mint one from the test auth the repo
+  (its sessions reference has every rung, also published at https://vos.so/llms-full.txt under "Sessions"): mint one from the test auth the repo
   already has, else script the form off camera, else the human signs in
   once (`vos session open <url> --name <app>`, then `--session <app>`), else they
   record with the extension and you cut it. Record with
