@@ -298,6 +298,10 @@ describe('the guides send an agent to each other, never elsewhere', () => {
   it('names the other acts by their own guide', () => {
     expect(filmGuide()).toContain('`npx vos guide compose`')
     expect(composeGuide()).toContain('`npx vos guide film`')
+    // A piece goes under a film as it does under a recording.
+    expect(composeGuide()).toContain(
+      '`npx vos score <take|film> --track music/out.wav` puts it under a video.',
+    )
   })
 })
 

@@ -276,7 +276,7 @@ order, saying what happened after each.
 6. Hand it over to be heard, and early: give the first whole render as a first
    pass, then the last. Say where music/out.wav is and what changed each
    round, and ask the person to listen.
-   \`npx vos score <take> --track music/out.wav\` puts it under a recording.
+   \`npx vos score <take|film> --track music/out.wav\` puts it under a video.
    Only when they ask to keep it on vos.so: \`npx vos login\` (relay its code
    and https://vos.so/cli/auth, never print a credential), then
    \`npx vos music push music --mix music/out.wav\` saves a private track that
