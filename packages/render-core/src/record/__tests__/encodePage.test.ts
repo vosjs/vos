@@ -23,6 +23,28 @@ describe('buildEncodePage', () => {
     expect(html).toContain(`import(${JSON.stringify(url)})`)
     expect(html).not.toContain('esm.sh')
   })
+
+  it('tries a second address when the first cannot be loaded', () => {
+    const first =
+      'https://assets.example/esm/mediabunny@1.55.7/dist/bundles/mediabunny.mjs'
+    const second = 'https://esm.sh/mediabunny@1.55.7?target=es2022'
+    const html = buildEncodePage({
+      ...opts,
+      mediabunnyUrl: first,
+      mediabunnyFallbackUrl: second,
+    })
+    expect(html).toContain(
+      `await import(${JSON.stringify(first)}).catch(() => import(${JSON.stringify(second)}))`,
+    )
+    // Naming the same address twice is one import.
+    expect(
+      buildEncodePage({
+        ...opts,
+        mediabunnyUrl: first,
+        mediabunnyFallbackUrl: first,
+      }),
+    ).not.toContain('.catch(() => import(')
+  })
 })
 
 /**

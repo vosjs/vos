@@ -54,6 +54,8 @@ import {
   platformOrigin,
   resolveCredential,
 } from './plugin/platform'
+import { coreAudioUrl } from '@vosjs/render-core'
+import { engineMirror } from './plugin/engineMirror'
 import { prepareOutput, writeOutput } from './plugin/safeWrite'
 
 const BOOLEAN_FLAGS = new Set(['json', 'help', 'version'])
@@ -174,8 +176,12 @@ async function cmdRender(argv: string[]): Promise<number> {
   const timeoutMs = timeoutFlag(flags.timeout)
   const out = positionals[1] ?? outName(source, format)
 
+  // The engine's dependencies come from vos.so's mirror where it holds them.
+  const moduleMirror = await engineMirror()
+
   // A program document's sound rides its studio entry; mix it like a take's.
   const audio = await programAudio(config as Record<string, unknown>, {
+    coreAudioUrl: coreAudioUrl(moduleMirror),
     baseDir:
       existsSync(source) && statSync(source).isDirectory()
         ? source
@@ -200,6 +206,7 @@ async function cmdRender(argv: string[]): Promise<number> {
     const result = await renderVideo(browser, {
       config,
       assets,
+      moduleMirror,
       width,
       height,
       fps,
@@ -278,6 +285,7 @@ async function cmdStill(
   // once, never a second time over a WebP.
   const lossless = encoding !== 'webp'
   const assets = await assetsFor(source, config, (line) => r.log(line))
+  const moduleMirror = await engineMirror()
   await prepareOutput(out)
 
   // One browser for every time: each still is its own capture page.
@@ -294,6 +302,7 @@ async function cmdStill(
       const result = await renderStill(browser, {
         config,
         assets,
+        moduleMirror,
         width,
         height,
         time,
@@ -481,7 +490,11 @@ async function cmdPreview(argv: string[]): Promise<number> {
   const { config, warnings } = await loadVosConfig(source)
   for (const w of warnings) r.log(`note: ${w}`)
   const assets = await assetsFor(source, config, (line) => r.log(line))
-  const { hostHtml, playerHtml } = previewPages(config, assets)
+  const { hostHtml, playerHtml } = previewPages(
+    config,
+    assets,
+    await engineMirror(),
+  )
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname
     // The program's declared files, served from disk under their route.

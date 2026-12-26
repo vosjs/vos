@@ -26,6 +26,8 @@ export interface ProgramAudioOptions {
   /** For a clip keyed by a hosted asset: where it lives and who may read it. */
   origin?: string
   key?: string | null
+  /** Where the page loads the mixer from; absent, the harness's default. */
+  coreAudioUrl?: string
   log: (line: string) => void
 }
 
@@ -98,7 +100,10 @@ export async function programAudio(
     : []
   const plan = studioAudioPlan(reached, duckEnv, opts.duration)
   return {
-    producerCode: audioProducerCode({ plan }),
+    producerCode: audioProducerCode({
+      plan,
+      ...(opts.coreAudioUrl ? { coreAudioUrl: opts.coreAudioUrl } : {}),
+    }),
     clips: reached.length,
   }
 }

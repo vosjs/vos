@@ -19,6 +19,7 @@ import { configDuration, loadVosConfig } from '../loadConfig'
 import { parseTimes } from '../outputs'
 import { programAssets } from '../programAssets'
 import { reencodeStill, renderStill } from '../render'
+import { engineMirror } from './engineMirror'
 import { keyForDirectory, platformOrigin, resolveCredential } from './platform'
 
 const BOOLEAN_FLAGS = new Set(['json', 'help'])
@@ -165,6 +166,7 @@ export async function cmdCompare(argv: string[]): Promise<number> {
       const still = await renderStill(browser, {
         config,
         assets,
+        moduleMirror: await engineMirror(),
         width,
         height,
         time: t,

@@ -8,6 +8,7 @@
 import { compileVosConfig } from '@vosjs/core'
 import {
   audioProducerCode,
+  coreAudioUrl,
   dataHasAudio,
   studioEntryData,
 } from '@vosjs/render-core'
@@ -19,6 +20,7 @@ import {
 import { loadTake } from './take'
 import { prepareOutput, writeOutput } from './safeWrite'
 import { renderAnimation } from './renderAnimation'
+import { engineMirror } from './engineMirror'
 import {
   applyAndValidate,
   hasOverrides,
@@ -174,7 +176,10 @@ export async function renderTake(
     bitrate: opts.bitrate ?? (opts.draft ? 3_000_000 : undefined),
     audio: audioWanted
       ? {
-          producerCode: audioProducerCode({ plan: audioPlan }),
+          producerCode: audioProducerCode({
+            plan: audioPlan,
+            coreAudioUrl: coreAudioUrl(await engineMirror()),
+          }),
           data: lowered.data,
           duration,
         }

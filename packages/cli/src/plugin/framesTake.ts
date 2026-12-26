@@ -25,7 +25,7 @@ import {
 } from '@vosjs/studio-core'
 import { loadTake } from './take'
 import { startTakeServer, waitForPageDone } from './server'
-import { renderPageHtml } from './renderAnimation'
+import { renderPageHtml, takeModules } from './renderAnimation'
 import {
   applyAndValidate,
   applyDocOverrides,
@@ -504,7 +504,7 @@ export async function framesTake(
   const zoomShots = named.filter((n) => n.kind === 'zoom')
 
   const server = await startTakeServer(dir, {
-    '/render.html': renderPageHtml(),
+    '/render.html': renderPageHtml(await takeModules()),
   })
   const ss = stillSupersample(width, height)
   const context = await browser.newContext({
