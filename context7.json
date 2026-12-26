@@ -1,5 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
+  "url": "https://context7.com/vosjs/vos",
+  "public_key": "pk_ltBQgnKJP2jZf2xXUR4pe",
   "projectTitle": "vos",
   "description": "The open programmatic video engine and the vos CLI: compile a declarative config into deterministic video, record a real product into an editable demo with zooms planned from the cursor track, and compose a track as code with the vos music engine.",
   "excludeFiles": [
