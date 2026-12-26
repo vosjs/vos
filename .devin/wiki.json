@@ -1,0 +1,115 @@
+{
+  "repo_notes": [
+    {
+      "content": "vos is an open-source (MIT) engine for video made as code, and this repository is its monorepo: the engine packages under packages/ and the `vos` command line in packages/cli. A video is a program: a declarative config (VosConfigJson, whose functions are strings) is compiled into a module in which every frame is a pure function of time, so a render is deterministic and resolution-independent. The same engine records a real product (a web app through a scripted browser, a Mac app through a helper) into a take: footage plus a JSON document (doc.json) that holds every editing decision, so a zoom, a trim or a caption is a data edit and never a new recording."
+    },
+    {
+      "content": "Name things as the code does. The config format is VosConfigJson at version 2. The take's editable document is the ProjectDoc (doc.json), defined in @vosjs/studio-core. The CLI is installed into a project with `npm i -D @vosjs/cli` and run as `npx vos`; `vos guide`, `vos guide film` and `vos guide compose` print the procedure for a recording, a film written as code and a track written as code. Music is rendered by a separate package, @vosjs/music, in the vosjs/music repository; this repository holds the CLI verbs that drive it (`vos music`, `vos score`)."
+    },
+    {
+      "content": "Boundary: a fact about the hosted service vos.so lives only in packages/cli/src/plugin. The other packages carry mechanisms and are handed such facts by their host. Describe the engine packages without reference to the hosted service."
+    }
+  ],
+  "pages": [
+    {
+      "title": "Overview",
+      "purpose": "What vos is, the idea of a video as a program whose frames are a pure function of time, the two kinds of work (a program written as code, and a take recorded from a real product), and how the packages fit together.",
+      "parent": null
+    },
+    {
+      "title": "Getting started with the CLI",
+      "purpose": "Installing @vosjs/cli into a project, `vos setup` and `vos doctor`, and the three guides an agent or a person follows: `vos guide` (a recording), `vos guide film` (a film written as code) and `vos guide compose` (a track written as code).",
+      "parent": null
+    },
+    {
+      "title": "The config format",
+      "purpose": "VosConfigJson version 2: its fields, functions written as strings, declared assets and fonts, data and params, and how a config is validated.",
+      "parent": null
+    },
+    {
+      "title": "Compiler and runtime",
+      "purpose": "@vosjs/core: how compileVosConfig turns a config into a module, the render template, the runtime's clock and transport, addon detection, and what makes a render deterministic.",
+      "parent": "The config format"
+    },
+    {
+      "title": "Elements",
+      "purpose": "@vosjs/elements: the text, image, SVG, video and audio elements, the text layout, and how elements are injected into a running program.",
+      "parent": "The config format"
+    },
+    {
+      "title": "Tweens and timelines",
+      "purpose": "@vosjs/tween and @vosjs/timeline: the GSAP-dialect authoring surface recorded as data, pure easings and keyframe sampling, timeline edits applied as an overlay, and source-time remapping.",
+      "parent": "The config format"
+    },
+    {
+      "title": "Recording a product",
+      "purpose": "`vos record`: a scripted take from actions.json, a performed take, selectors and steps, `--strict`, signed-in sessions, masks, and what a take directory holds.",
+      "parent": null
+    },
+    {
+      "title": "Recording desktop apps",
+      "purpose": "`vos record --app` on macOS: one app's window, several named apps as a stage on one display, floating windows with a matte, scripted and played takes, and what is and is not encoded.",
+      "parent": "Recording a product"
+    },
+    {
+      "title": "The take document",
+      "purpose": "The ProjectDoc (doc.json) in @vosjs/studio-core: segments, zoom spans, tilt, speed, overlays, audio clips, the frame and its look, the cursor, and the rule that source-anchored and output-anchored times are different things.",
+      "parent": null
+    },
+    {
+      "title": "Auto-zoom and camera styles",
+      "purpose": "The planner that proposes zooms from the cursor track and steps, click clustering, camera styles and their curves, motion blur, and how a manual edit differs from an automatic span.",
+      "parent": "The take document"
+    },
+    {
+      "title": "Lowering a take to a program",
+      "purpose": "lowerToComposition and lowerStudioDoc: how a ProjectDoc becomes a vos composition of constant function strings with all editable state in data, the compositor's layers, and why edits apply live.",
+      "parent": "The take document"
+    },
+    {
+      "title": "Editing infrastructure",
+      "purpose": "@vosjs/editor: the patch-based document store with undo and coalescing, the live-edit classifier, the editor bridge, and timeline view-model math.",
+      "parent": "The take document"
+    },
+    {
+      "title": "Rendering",
+      "purpose": "@vosjs/render-core and `vos render`: the render harness, chunk planning and concatenation, frame capture in a browser, export formats and sizes, and the host-free recorder.",
+      "parent": null
+    },
+    {
+      "title": "Cutting and delivering",
+      "purpose": "The CLI verbs that work on a take after it is recorded: `vos digest`, `vos look`, `vos open`, `vos deliver` and the per-channel video specifications.",
+      "parent": "Rendering"
+    },
+    {
+      "title": "Music from the CLI",
+      "purpose": "`vos music` and `vos score`: fetching the sound files, writing a brief for a film, rendering a piece with the music engine, checking it by measurement, and placing a track under a film or a take.",
+      "parent": null
+    },
+    {
+      "title": "Shared catalogs",
+      "purpose": "@vosjs/shared: the font and typeface catalogs, the params and presets contract, frontmatter, and the timeline-edit wrapper.",
+      "parent": null
+    },
+    {
+      "title": "CLI reference",
+      "purpose": "Every `vos` verb grouped by what it does, its flags, the JSON output convention (logs on stderr, results on stdout, `--json`), exit codes, and the flags that grant a script reach on the machine.",
+      "parent": null
+    },
+    {
+      "title": "Hosting on vos.so",
+      "purpose": "The CLI's plugin for the hosted service: `vos login`, accounts, `vos push` and `vos fetch`, folders and recipes, notes, and what a directory fetched from another account may and may not run.",
+      "parent": "CLI reference"
+    },
+    {
+      "title": "Agent skills",
+      "purpose": "The skills the CLI bundles and installs with `vos setup`, what each is for, and how they are kept in step with the skills catalog.",
+      "parent": null
+    },
+    {
+      "title": "Contributing and releases",
+      "purpose": "The monorepo layout, building and testing, changesets, how packages are published, and the security policy.",
+      "parent": null
+    }
+  ]
+}
