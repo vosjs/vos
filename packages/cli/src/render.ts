@@ -27,6 +27,11 @@ export interface RenderCommonOptions {
    * `STILL_TIMEOUT_MS`).
    */
   timeoutMs?: number
+  /**
+   * A mirror of the engine's dependencies for the page to load from
+   * (`engineMirrorLayout`), as an absolute base. Absent or null, esm.sh.
+   */
+  moduleMirror?: string | null
 }
 
 /** What a single frame is allowed when nobody says otherwise. */
@@ -272,6 +277,7 @@ export async function renderVideo(
     elementsBundleCode,
     tweenEngine: 'vos',
     tweenBundleCode: tweenRuntimeCode,
+    moduleMirror: opts.moduleMirror,
   })
   opts.onPhase?.('render')
   // Generous ceiling: startup + CDN module fetch + ~4× realtime per frame batch.
@@ -308,6 +314,7 @@ export async function renderStill(
     elementsBundleCode,
     tweenEngine: 'vos',
     tweenBundleCode: tweenRuntimeCode,
+    moduleMirror: opts.moduleMirror,
   })
   opts.onPhase?.('render')
   const done = await runCapturePage(browser, html, {
@@ -419,6 +426,8 @@ export function previewPages(
   config: Record<string, unknown>,
   /** Declared files, served by the preview server under `ASSET_ROUTE`. */
   assets?: ProgramAssets | null,
+  /** A mirror of the engine's dependencies; absent or null, esm.sh. */
+  moduleMirror?: string | null,
 ): PreviewPages {
   const code = compile(config, assets)
   const playerHtml = generateRenderTemplate(code, {
@@ -426,6 +435,7 @@ export function previewPages(
     elementsBundleCode,
     tweenEngine: 'vos',
     tweenBundleCode: tweenRuntimeCode,
+    moduleMirror,
   })
   const codeJson = JSON.stringify(code).replace(/<\//g, '<\\/')
   // A program that declares its size plays letterboxed at that aspect, the

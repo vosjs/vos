@@ -18,17 +18,16 @@ import { readFile, rm } from 'node:fs/promises'
 import { tweenRuntimeCode } from '@vosjs/tween/bundle'
 import { elementsBundleCode } from '@vosjs/elements/bundle'
 import { concatEncodedVideo, planChunks } from '@vosjs/render-core'
-import { esmShModules } from '@vosjs/core/addons'
+import { engineModules } from '@vosjs/core/addons'
+import { engineMirror } from './engineMirror'
 import { startTakeServer, waitForPageDone } from './server'
+import type { EngineModules } from '@vosjs/core/addons'
 import type { RenderChunk } from '@vosjs/render-core'
 import type { Browser } from 'playwright'
 
-// The engine's pinned dependencies, from esm.sh (the engine's own default
-// source), so this page and the engine's templates can never drift apart.
-const MODULES = esmShModules()
-const MEDIABUNNY_URL = MODULES.mediabunny
-const THREE_URL = MODULES.three
-const THREE_ADDONS = MODULES.threeAddons
+// The engine's pinned dependencies, resolved by the engine itself (from a
+// mirror, or esm.sh, its default), so this page and the engine's templates
+// can never drift apart.
 
 export interface RenderAnimationOptions {
   /** Compiled vos animation code (module exporting initVos). */
@@ -65,6 +64,11 @@ export interface RenderAnimationOptions {
   onProgress?: (fraction: number) => void
 }
 
+/** The engine's modules for a page on this machine: the mirror, or esm.sh. */
+export async function takeModules(): Promise<EngineModules> {
+  return engineModules(await engineMirror())
+}
+
 export interface RenderAnimationResult {
   bytes: Uint8Array
   totalFrames: number
@@ -72,9 +76,22 @@ export interface RenderAnimationResult {
   chunks: number
 }
 
-export function renderPageHtml(): string {
-  const importmap = JSON.stringify({
-    imports: { three: THREE_URL, 'three/addons/': THREE_ADDONS },
+/**
+ * The page a take is drawn in, loading the engine from `modules`. The
+ * source is named by the caller on purpose: a page that defaulted to
+ * esm.sh was one a new caller forgot to hand the mirror to.
+ */
+export function renderPageHtml(modules: EngineModules): string {
+  // Every name the engine's own template maps: a mirror serves the
+  // packages' own files, and three's addons import `three` by that name.
+  const importmap = JSON.stringify({ imports: modules.imports })
+  // What code that imports by itself reads (a lowered take's mediabunny):
+  // the engine's template says the same four, so it follows this page.
+  const runtimeModules = JSON.stringify({
+    source: modules.source,
+    mediabunny: modules.mediabunny,
+    mp4box: modules.mp4box,
+    draco: modules.draco,
   })
   return `<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,">
 <style>html,body{margin:0;padding:0;background:#000;overflow:hidden}canvas{display:block}</style>
@@ -89,6 +106,7 @@ export function renderPageHtml(): string {
   // this the elements silently never draw.
   ${elementsBundleCode}
   window.__vos__ = window.__vos__ || {}
+  window.__vos__.modules = ${runtimeModules}
   window.__vos__.elements = __vosElementsFactory.createVosElements(THREE)
   window.__gsap__ = globalThis.__vosTween.createTweenRecorder()
   window.__THREE__ = THREE
@@ -347,6 +365,7 @@ async function renderChunk(
   serverBase: string,
   chunk: RenderChunk,
   opts: RenderAnimationOptions,
+  modules: EngineModules,
   onChunkProgress: (fraction: number) => void,
 ): Promise<string> {
   const outName = `render-chunk-${chunk.index}.tmp`
@@ -385,7 +404,7 @@ async function renderChunk(
         endFrame: chunk.endFrame + frameOffset,
         format: opts.format,
         bitrate: opts.bitrate ?? 10_000_000,
-        mediabunnyUrl: MEDIABUNNY_URL,
+        mediabunnyUrl: modules.mediabunny,
         outName,
         debug: process.env.VOS_DEBUG_CHUNKS === '1',
         audioProducerCode: audio?.producerCode,
@@ -421,8 +440,9 @@ export async function renderAnimation(
   const effOpts: RenderAnimationOptions =
     opts.audio && chunks.length > 1 ? { ...opts, audio: undefined } : opts
 
+  const modules = await takeModules()
   const server = await startTakeServer(opts.workDir, {
-    '/render.html': renderPageHtml(),
+    '/render.html': renderPageHtml(modules),
   })
   // One context for all chunk pages: they share the HTTP cache, so CDN
   // module imports (three, mediabunny) are fetched once, not per chunk.
@@ -441,10 +461,17 @@ export async function renderAnimation(
 
     const outNames = await Promise.all(
       chunks.map((chunk) =>
-        renderChunk(context, server.base, chunk, effOpts, (fraction) => {
-          progress[chunk.index] = fraction
-          reportProgress()
-        }),
+        renderChunk(
+          context,
+          server.base,
+          chunk,
+          effOpts,
+          modules,
+          (fraction) => {
+            progress[chunk.index] = fraction
+            reportProgress()
+          },
+        ),
       ),
     )
 

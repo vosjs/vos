@@ -19,17 +19,30 @@ import {
   statSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { esmShModules, mirroredModules } from '@vosjs/core/addons'
 import { buildEncodePage } from '@vosjs/render-core/record'
+import { mirrorChoice } from './engineMirror'
 import { startTakeServer, waitForPageDone } from './server'
 import { RECORDING_NAME, takePaths } from './take'
 import type { Browser } from 'playwright'
 
-const ENCODE_HTML = buildEncodePage({
-  framesIndexUrl: '/frames.json',
-  metaUrl: '/meta.json',
-  framesBaseUrl: '/frames/',
-  save: { method: 'POST', url: `/save?name=${RECORDING_NAME}` },
-})
+/**
+ * The encode page. It loads mediabunny from `mirror` when one is named and
+ * from esm.sh when that cannot be loaded, finding out by itself: a
+ * recording reads nothing from the platform, so the mirror is never asked
+ * from here first, as a render's is (`engineMirror`).
+ */
+export function encodePageHtml(mirror: string | null): string {
+  const esmSh = esmShModules().mediabunny
+  return buildEncodePage({
+    framesIndexUrl: '/frames.json',
+    metaUrl: '/meta.json',
+    framesBaseUrl: '/frames/',
+    save: { method: 'POST', url: `/save?name=${RECORDING_NAME}` },
+    mediabunnyUrl: mirror ? mirroredModules(mirror).mediabunny : esmSh,
+    ...(mirror ? { mediabunnyFallbackUrl: esmSh } : {}),
+  })
+}
 
 /** The least an encode is given, whatever the take's length. */
 export const ENCODE_MIN_MS = 600_000
@@ -146,7 +159,11 @@ export async function encodeRecording(
   onProgress: (fraction: number) => void,
 ): Promise<{ bytes: number }> {
   dropStaleParts(takeDir)
-  const server = await startTakeServer(takeDir, { '/encode.html': ENCODE_HTML })
+  const server = await startTakeServer(takeDir, {
+    '/encode.html': encodePageHtml(
+      mirrorChoice(process.env.VOS_ENGINE_MODULES).base,
+    ),
+  })
   const page = await browser.newPage()
   try {
     await page.goto(`${server.base}/encode.html`)

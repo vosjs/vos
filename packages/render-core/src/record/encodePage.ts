@@ -23,15 +23,26 @@ export interface EncodePageOptions {
   frameQuery?: string
   /** Where mediabunny loads from (a host's mirror); esm.sh by default. */
   mediabunnyUrl?: string
+  /**
+   * Where the page loads it from when `mediabunnyUrl` cannot be loaded. A
+   * host that must not ask its mirror anything before the page runs (the
+   * CLI, whose recording reads nothing from the platform) names the mirror
+   * first and esm.sh here, and the page finds out by itself.
+   */
+  mediabunnyFallbackUrl?: string
 }
 
 export function buildEncodePage(o: EncodePageOptions): string {
   const q = o.frameQuery ? `?${o.frameQuery}` : ''
   const mediabunnyUrl = o.mediabunnyUrl ?? MEDIABUNNY_URL
+  const fallback =
+    o.mediabunnyFallbackUrl && o.mediabunnyFallbackUrl !== mediabunnyUrl
+      ? `.catch(() => import(${JSON.stringify(o.mediabunnyFallbackUrl)}))`
+      : ''
   return `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script type="module">
 try {
-  const MB = await import(${JSON.stringify(mediabunnyUrl)})
+  const MB = await import(${JSON.stringify(mediabunnyUrl)})${fallback}
   const frames = await (await fetch(${JSON.stringify(o.framesIndexUrl)})).json()
   const meta = await (await fetch(${JSON.stringify(o.metaUrl)})).json()
   const W = meta.captureWidth ?? meta.width, H = meta.captureHeight ?? meta.height
